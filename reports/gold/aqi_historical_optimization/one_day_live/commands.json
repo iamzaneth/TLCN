@@ -1,0 +1,346 @@
+{
+  "recorded_at_utc": "2026-10-31T14:33:46.020350+00:00",
+  "pilot_status": "passed_real_data",
+  "scope": "One local day plus computation halo; isolated Gold writes only",
+  "commands": [
+    {
+      "name": "initial-service-inventory",
+      "command": [
+        "docker",
+        "compose",
+        "ps"
+      ],
+      "exit_code": 0,
+      "output": "services.txt",
+      "note": null
+    },
+    {
+      "name": "writer-exclusivity",
+      "command": [
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "spark-master",
+        "sh",
+        "-c",
+        "ps -eo pid,args | grep -E \"gold/|spark-submit\" | grep -v grep || true; python3 -c \"import fcntl; f=open(\"/tmp/tlcn-gold-writer.lock\",\"a\"); fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB); print(\"GOLD_WRITER_LOCK_FREE\")\""
+      ],
+      "exit_code": 0,
+      "output": null,
+      "note": "Tool output: GOLD_WRITER_LOCK_FREE; no competing Gold process listed."
+    },
+    {
+      "name": "discover",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "discover"
+      ],
+      "exit_code": 0,
+      "output": "trino-evidence.json",
+      "note": null
+    },
+    {
+      "name": "initial-select-script-indentation",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "select"
+      ],
+      "exit_code": 1,
+      "output": null,
+      "note": "IndentationError before execution, fixed; no query or mutation occurred."
+    },
+    {
+      "name": "select-real-day",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "select"
+      ],
+      "exit_code": 0,
+      "output": "selection.json",
+      "note": null
+    },
+    {
+      "name": "real-one-day-build",
+      "command": [
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "spark-master",
+        "/opt/spark/bin/spark-submit",
+        "--master",
+        "local[1]",
+        "--driver-memory",
+        "2g",
+        "/opt/spark/work-dir/jobs/gold/run.py",
+        "--schema",
+        "gold_test_model_aqi_1day",
+        "--channel",
+        "model_aqi_1day",
+        "--silver-schema",
+        "silver",
+        "--adapter",
+        "cams",
+        "--contract",
+        "/opt/spark/work-dir/lakehouse/gold/contracts/cams-eac4-hourly-model-v1.json",
+        "--dataset-id",
+        "5ca22d69be491cfe59e338e641c6b2238fbfb9555358ae440e0ce1e05c4c5f5f",
+        "--start-date",
+        "2003-01-03",
+        "--end-date",
+        "2003-01-04"
+      ],
+      "exit_code": 0,
+      "output": "spark-build-1.txt",
+      "note": null
+    },
+    {
+      "name": "verify-1",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "verify"
+      ],
+      "exit_code": 1,
+      "output": "trino-verify-1.txt",
+      "note": "REAL JSON transport precision mismatch in independent oracle; fixed with ARRAY(DOUBLE) before JSON."
+    },
+    {
+      "name": "verify-2",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "verify"
+      ],
+      "exit_code": 0,
+      "output": "trino-verify-2.txt",
+      "note": "All values/AQI/marts passed; independent geometry check added later."
+    },
+    {
+      "name": "verify-3",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "verify"
+      ],
+      "exit_code": 1,
+      "output": "trino-verify-3.txt",
+      "note": "Independent geometry oracle incorrectly included commune children; restricted to declared reporting policy."
+    },
+    {
+      "name": "verify-4",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "verify"
+      ],
+      "exit_code": 0,
+      "output": "trino-verify-4.txt",
+      "note": "Independent declared-geometry check passed."
+    },
+    {
+      "name": "schema-audit",
+      "command": [
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "spark-master",
+        "/opt/spark/bin/spark-submit",
+        "--master",
+        "local[1]",
+        "--driver-memory",
+        "2g",
+        "/opt/spark/work-dir/jobs/gold/tests/audit_schema.py",
+        "--schemas",
+        "gold_test_model_aqi_1day"
+      ],
+      "exit_code": 0,
+      "output": "schema-audit.txt",
+      "note": null
+    },
+    {
+      "name": "replay-identical-build",
+      "command": [
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "spark-master",
+        "/opt/spark/bin/spark-submit",
+        "--master",
+        "local[1]",
+        "--driver-memory",
+        "2g",
+        "/opt/spark/work-dir/jobs/gold/run.py",
+        "--schema",
+        "gold_test_model_aqi_1day",
+        "--channel",
+        "model_aqi_1day",
+        "--silver-schema",
+        "silver",
+        "--adapter",
+        "cams",
+        "--contract",
+        "/opt/spark/work-dir/lakehouse/gold/contracts/cams-eac4-hourly-model-v1.json",
+        "--dataset-id",
+        "5ca22d69be491cfe59e338e641c6b2238fbfb9555358ae440e0ce1e05c4c5f5f",
+        "--start-date",
+        "2003-01-03",
+        "--end-date",
+        "2003-01-04"
+      ],
+      "exit_code": 0,
+      "output": "spark-replay.txt",
+      "note": null
+    },
+    {
+      "name": "daily-serving-build",
+      "command": [
+        "docker",
+        "compose",
+        "exec",
+        "-T",
+        "spark-master",
+        "/opt/spark/bin/spark-submit",
+        "--master",
+        "local[1]",
+        "--driver-memory",
+        "2g",
+        "/opt/spark/work-dir/jobs/gold/historical_projection.py",
+        "--schema",
+        "gold_test_model_aqi_1day",
+        "--channel",
+        "model_aqi_1day"
+      ],
+      "exit_code": 0,
+      "output": "serving-build.txt",
+      "note": null
+    },
+    {
+      "name": "gold-regressions",
+      "command": [
+        "backend/.venv/bin/python",
+        "-m",
+        "pytest",
+        "-q",
+        "spark/jobs/gold/tests"
+      ],
+      "exit_code": 0,
+      "output": "gold-regressions.txt",
+      "note": "PYTHONPATH=spark/jobs/gold"
+    },
+    {
+      "name": "initial-stats-cli",
+      "command": [
+        "docker",
+        "compose",
+        "stats",
+        "--no-stream",
+        "spark-master",
+        "spark-worker",
+        "trino"
+      ],
+      "exit_code": 1,
+      "output": null,
+      "note": "Compose stats accepts at most one SERVICE; corrected to unfiltered read-only stats."
+    },
+    {
+      "name": "resource-sample",
+      "command": [
+        "docker",
+        "compose",
+        "stats",
+        "--no-stream"
+      ],
+      "exit_code": 0,
+      "output": "container-resources.txt",
+      "note": null
+    },
+    {
+      "name": "serving-equality",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "serving"
+      ],
+      "exit_code": 0,
+      "output": "serving-verify.txt",
+      "note": null
+    },
+    {
+      "name": "final-numerical-verification",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "verify"
+      ],
+      "exit_code": 0,
+      "output": "trino-verify-final.txt",
+      "note": null
+    },
+    {
+      "name": "final-serving-and-all-snapshot-heads",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/one_day_gold_live.py",
+        "serving"
+      ],
+      "exit_code": 0,
+      "output": "serving-verify-final.txt",
+      "note": null
+    },
+    {
+      "name": "final-service-inventory",
+      "command": [
+        "docker",
+        "compose",
+        "ps"
+      ],
+      "exit_code": 0,
+      "output": "services.txt",
+      "note": null
+    },
+    {
+      "name": "python-compilation",
+      "command": [
+        "python3",
+        "-m",
+        "compileall",
+        "-q",
+        "scripts/one_day_gold_live.py",
+        "scripts/one_day_gold_verify.py",
+        "scripts/one_day_gold_geometry.py"
+      ],
+      "exit_code": 0,
+      "output": null,
+      "note": null
+    },
+    {
+      "name": "report-generation",
+      "command": [
+        "backend/.venv/bin/python",
+        "scripts/report_one_day_gold_pilot.py"
+      ],
+      "exit_code": 0,
+      "output": null,
+      "note": null
+    },
+    {
+      "name": "whitespace-check",
+      "command": [
+        "git",
+        "diff",
+        "--check"
+      ],
+      "exit_code": 0,
+      "output": null,
+      "note": null
+    }
+  ],
+  "query_details": "All executed Trino SQL, timing and returned evidence are in trino-evidence.json."
+}

@@ -1,0 +1,14 @@
+{
+  "selection": 1,
+  "detailLink": "/user/province/01?source=cams&timeline_id=647f9cc7ce16571e8cc5904268506f846a16f123b0176c063ce630fa585023e5&compatibility_id=725ad392dbdfe5c87d97a713dea2d9ed92f045f145047e0800671544ad191c70",
+  "lazyCalendar": 365,
+  "dailyFilter": true,
+  "resize": {
+    "width": 341,
+    "height": 449
+  },
+  "adminDetailMonths": 12,
+  "outage": "Không thể tải dữ liệu theo dõi. Vui lòng kiểm tra kết nối và thử lại.\n\nThử lại",
+  "outageMetrics": 0,
+  "errors": []
+}

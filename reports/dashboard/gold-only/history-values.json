@@ -1,0 +1,35 @@
+[
+  {
+    "resolution": "monthly",
+    "start": "2020-01-01",
+    "end": "2020-12-31",
+    "points": 408,
+    "fields_compared": 9384,
+    "baseline_seconds": 3.606,
+    "optimized_seconds": 0.667,
+    "same_values": true,
+    "published_timeline_id": "647f9cc7ce16571e8cc5904268506f846a16f123b0176c063ce630fa585023e5"
+  },
+  {
+    "resolution": "daily",
+    "start": "2020-01-01",
+    "end": "2020-01-31",
+    "points": 1054,
+    "fields_compared": 24242,
+    "baseline_seconds": 0.491,
+    "optimized_seconds": 0.236,
+    "same_values": true,
+    "published_timeline_id": "647f9cc7ce16571e8cc5904268506f846a16f123b0176c063ce630fa585023e5"
+  },
+  {
+    "resolution": "hourly",
+    "start": "2020-01-01T00:00:00Z",
+    "end": "2020-01-02T23:00:00Z",
+    "points": 1632,
+    "fields_compared": 37536,
+    "baseline_seconds": 0.579,
+    "optimized_seconds": 0.364,
+    "same_values": true,
+    "published_timeline_id": "647f9cc7ce16571e8cc5904268506f846a16f123b0176c063ce630fa585023e5"
+  }
+]

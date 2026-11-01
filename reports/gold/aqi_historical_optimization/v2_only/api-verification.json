@@ -1,0 +1,16 @@
+{
+  "gold_test_model_aqi_six_1day": {
+    "method": "cams-model-aqi-trapezoidal-v2",
+    "province": "48",
+    "daily_aqi": 41,
+    "calendar_valid_days": 1,
+    "included_pollutants": [
+      "pm25",
+      "pm10",
+      "co",
+      "no2",
+      "so2",
+      "o3"
+    ]
+  }
+}

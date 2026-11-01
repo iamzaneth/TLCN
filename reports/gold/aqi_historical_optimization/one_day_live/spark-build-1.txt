@@ -1,0 +1,75 @@
+26/10/31 14:20:32 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/10/31 14:20:33 INFO SparkContext: Running Spark version 3.5.4
+26/10/31 14:20:33 INFO SparkContext: OS info Linux, 7.0.0-42-generic, amd64
+26/10/31 14:20:33 INFO SparkContext: Java version 11.0.31
+26/10/31 14:20:33 INFO ResourceUtils: ==============================================================
+26/10/31 14:20:33 INFO ResourceUtils: No custom resources configured for spark.driver.
+26/10/31 14:20:33 INFO ResourceUtils: ==============================================================
+26/10/31 14:20:33 INFO SparkContext: Submitted application: gold-hourly-v1
+26/10/31 14:20:33 INFO ResourceProfile: Default ResourceProfile created, executor resources: Map(cores -> name: cores, amount: 1, script: , vendor: , memory -> name: memory, amount: 1024, script: , vendor: , offHeap -> name: offHeap, amount: 0, script: , vendor: ), task resources: Map(cpus -> name: cpus, amount: 1.0)
+26/10/31 14:20:33 INFO ResourceProfile: Limiting resource is cpu
+26/10/31 14:20:33 INFO ResourceProfileManager: Added ResourceProfile id: 0
+26/10/31 14:20:33 INFO SecurityManager: Changing view acls to: spark
+26/10/31 14:20:33 INFO SecurityManager: Changing modify acls to: spark
+26/10/31 14:20:33 INFO SecurityManager: Changing view acls groups to: 
+26/10/31 14:20:33 INFO SecurityManager: Changing modify acls groups to: 
+26/10/31 14:20:33 INFO SecurityManager: SecurityManager: authentication disabled; ui acls disabled; users with view permissions: spark; groups with view permissions: EMPTY; users with modify permissions: spark; groups with modify permissions: EMPTY
+26/10/31 14:20:33 INFO Utils: Successfully started service 'sparkDriver' on port 37241.
+26/10/31 14:20:33 INFO SparkEnv: Registering MapOutputTracker
+26/10/31 14:20:33 INFO SparkEnv: Registering BlockManagerMaster
+26/10/31 14:20:33 INFO BlockManagerMasterEndpoint: Using org.apache.spark.storage.DefaultTopologyMapper for getting topology information
+26/10/31 14:20:33 INFO BlockManagerMasterEndpoint: BlockManagerMasterEndpoint up
+26/10/31 14:20:33 INFO SparkEnv: Registering BlockManagerMasterHeartbeat
+26/10/31 14:20:34 INFO DiskBlockManager: Created local directory at /tmp/blockmgr-0f79cdf6-f490-4b49-8a4c-86570fbd4311
+26/10/31 14:20:34 INFO MemoryStore: MemoryStore started with capacity 1048.8 MiB
+26/10/31 14:20:34 INFO SparkEnv: Registering OutputCommitCoordinator
+26/10/31 14:20:34 INFO JettyUtils: Start Jetty 0.0.0.0:4040 for SparkUI
+26/10/31 14:20:34 INFO Utils: Successfully started service 'SparkUI' on port 4040.
+26/10/31 14:20:34 INFO SparkContext: Added JAR file:///opt/spark/custom-jars/iceberg-spark-runtime-3.5_2.12-1.7.1.jar at spark://4f263bd74037:37241/jars/iceberg-spark-runtime-3.5_2.12-1.7.1.jar with timestamp 1793456433699
+26/10/31 14:20:34 INFO SparkContext: Added JAR file:///opt/spark/custom-jars/iceberg-aws-bundle-1.7.1.jar at spark://4f263bd74037:37241/jars/iceberg-aws-bundle-1.7.1.jar with timestamp 1793456433699
+26/10/31 14:20:34 INFO SparkContext: Added JAR file:///opt/spark/custom-jars/hadoop-aws-3.3.4.jar at spark://4f263bd74037:37241/jars/hadoop-aws-3.3.4.jar with timestamp 1793456433699
+26/10/31 14:20:34 INFO SparkContext: Added JAR file:///opt/spark/custom-jars/aws-java-sdk-bundle-1.12.262.jar at spark://4f263bd74037:37241/jars/aws-java-sdk-bundle-1.12.262.jar with timestamp 1793456433699
+26/10/31 14:20:34 INFO Executor: Starting executor ID driver on host 4f263bd74037
+26/10/31 14:20:34 INFO Executor: OS info Linux, 7.0.0-42-generic, amd64
+26/10/31 14:20:34 INFO Executor: Java version 11.0.31
+26/10/31 14:20:34 INFO Executor: Starting executor with user classpath (userClassPathFirst = false): ''
+26/10/31 14:20:34 INFO Executor: Created or updated repl class loader org.apache.spark.util.MutableURLClassLoader@7a7e05c3 for default.
+26/10/31 14:20:34 INFO Executor: Fetching spark://4f263bd74037:37241/jars/aws-java-sdk-bundle-1.12.262.jar with timestamp 1793456433699
+26/10/31 14:20:34 INFO TransportClientFactory: Successfully created connection to 4f263bd74037/172.19.0.5:37241 after 18 ms (0 ms spent in bootstraps)
+26/10/31 14:20:34 INFO Utils: Fetching spark://4f263bd74037:37241/jars/aws-java-sdk-bundle-1.12.262.jar to /tmp/spark-7a1e281b-3a07-47f8-a792-a42e5c367a67/userFiles-7d1d7113-a6ae-4d75-ab3d-64de0c05e364/fetchFileTemp120230203449367767.tmp
+26/10/31 14:20:34 INFO Executor: Adding file:/tmp/spark-7a1e281b-3a07-47f8-a792-a42e5c367a67/userFiles-7d1d7113-a6ae-4d75-ab3d-64de0c05e364/aws-java-sdk-bundle-1.12.262.jar to class loader default
+26/10/31 14:20:34 INFO Executor: Fetching spark://4f263bd74037:37241/jars/iceberg-aws-bundle-1.7.1.jar with timestamp 1793456433699
+26/10/31 14:20:34 INFO Utils: Fetching spark://4f263bd74037:37241/jars/iceberg-aws-bundle-1.7.1.jar to /tmp/spark-7a1e281b-3a07-47f8-a792-a42e5c367a67/userFiles-7d1d7113-a6ae-4d75-ab3d-64de0c05e364/fetchFileTemp8101105231468234435.tmp
+26/10/31 14:20:34 INFO Executor: Adding file:/tmp/spark-7a1e281b-3a07-47f8-a792-a42e5c367a67/userFiles-7d1d7113-a6ae-4d75-ab3d-64de0c05e364/iceberg-aws-bundle-1.7.1.jar to class loader default
+26/10/31 14:20:34 INFO Executor: Fetching spark://4f263bd74037:37241/jars/iceberg-spark-runtime-3.5_2.12-1.7.1.jar with timestamp 1793456433699
+26/10/31 14:20:34 INFO Utils: Fetching spark://4f263bd74037:37241/jars/iceberg-spark-runtime-3.5_2.12-1.7.1.jar to /tmp/spark-7a1e281b-3a07-47f8-a792-a42e5c367a67/userFiles-7d1d7113-a6ae-4d75-ab3d-64de0c05e364/fetchFileTemp1037671132007079680.tmp
+26/10/31 14:20:34 INFO Executor: Adding file:/tmp/spark-7a1e281b-3a07-47f8-a792-a42e5c367a67/userFiles-7d1d7113-a6ae-4d75-ab3d-64de0c05e364/iceberg-spark-runtime-3.5_2.12-1.7.1.jar to class loader default
+26/10/31 14:20:34 INFO Executor: Fetching spark://4f263bd74037:37241/jars/hadoop-aws-3.3.4.jar with timestamp 1793456433699
+26/10/31 14:20:34 INFO Utils: Fetching spark://4f263bd74037:37241/jars/hadoop-aws-3.3.4.jar to /tmp/spark-7a1e281b-3a07-47f8-a792-a42e5c367a67/userFiles-7d1d7113-a6ae-4d75-ab3d-64de0c05e364/fetchFileTemp5020419963509969696.tmp
+26/10/31 14:20:34 INFO Executor: Adding file:/tmp/spark-7a1e281b-3a07-47f8-a792-a42e5c367a67/userFiles-7d1d7113-a6ae-4d75-ab3d-64de0c05e364/hadoop-aws-3.3.4.jar to class loader default
+26/10/31 14:20:34 INFO Utils: Successfully started service 'org.apache.spark.network.netty.NettyBlockTransferService' on port 41763.
+26/10/31 14:20:34 INFO NettyBlockTransferService: Server created on 4f263bd74037:41763
+26/10/31 14:20:34 INFO BlockManager: Using org.apache.spark.storage.RandomBlockReplicationPolicy for block replication policy
+26/10/31 14:20:34 INFO BlockManagerMaster: Registering BlockManager BlockManagerId(driver, 4f263bd74037, 41763, None)
+26/10/31 14:20:34 INFO BlockManagerMasterEndpoint: Registering block manager 4f263bd74037:41763 with 1048.8 MiB RAM, BlockManagerId(driver, 4f263bd74037, 41763, None)
+26/10/31 14:20:34 INFO BlockManagerMaster: Registered BlockManager BlockManagerId(driver, 4f263bd74037, 41763, None)
+26/10/31 14:20:34 INFO BlockManager: Initialized BlockManager: BlockManagerId(driver, 4f263bd74037, 41763, None)
+26/10/31 14:20:38 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+GOLD_BEGIN {"release_id": "89b7c5dd86042eef34ceadaf13e6a2ef7f9127b1c4d7d48279354830d54f5d49", "inputs": {"nessie.silver.admin_unit": 6072349120931029302, "nessie.silver.admin_boundary": 2881525427966311540, "nessie.silver.ingestion_run": 7855398175343449892, "nessie.silver.dataset": 4178771060506678062, "nessie.silver.cams_grid": 1059032710422897454, "nessie.silver.cams_grid_point": 249329265874789882, "nessie.silver.cams_cube_standard_source": 8078056174898903242, "nessie.silver.cams_cube_standard": 5172333380665022782}}
+26/10/31 14:20:44 WARN TaskSetManager: Stage 10 contains a task of very large size (1464 KiB). The maximum recommended task size is 1000 KiB.
+26/10/31 14:20:44 WARN TaskSetManager: Stage 13 contains a task of very large size (1464 KiB). The maximum recommended task size is 1000 KiB.
+GOLD_PHASE foundation_dimensions_ok
+26/10/31 14:20:59 WARN TaskSetManager: Stage 202 contains a task of very large size (1545 KiB). The maximum recommended task size is 1000 KiB.
+26/10/31 14:21:00 WARN TaskSetManager: Stage 205 contains a task of very large size (1545 KiB). The maximum recommended task size is 1000 KiB.
+GOLD_PHASE concentration_materialized 4896
+26/10/31 14:21:06 WARN TaskSetManager: Stage 246 contains a task of very large size (2249 KiB). The maximum recommended task size is 1000 KiB.
+26/10/31 14:21:09 WARN TaskSetManager: Stage 286 contains a task of very large size (5140 KiB). The maximum recommended task size is 1000 KiB.
+26/10/31 14:21:09 WARN TaskSetManager: Stage 289 contains a task of very large size (5140 KiB). The maximum recommended task size is 1000 KiB.
+26/10/31 14:21:09 WARN TaskSetManager: Stage 292 contains a task of very large size (1166 KiB). The maximum recommended task size is 1000 KiB.
+26/10/31 14:21:09 WARN TaskSetManager: Stage 295 contains a task of very large size (1167 KiB). The maximum recommended task size is 1000 KiB.
+GOLD_PHASE aqi_materialized
+26/10/31 14:21:10 WARN DataSourceV2Strategy: Can't translate true to source filter, unsupported expression
+26/10/31 14:21:10 WARN DataSourceV2Strategy: Can't translate true to source filter, unsupported expression
+26/10/31 14:21:10 WARN DataSourceV2Strategy: Can't translate true to source filter, unsupported expression
+GOLD_TIMINGS {"phases": {"foundation_seconds": 4.878410585999973, "spatial_seconds": 8.43930692899994, "adapter_seconds": 19.115046042999893, "aqi_seconds": 4.642330078000214, "marts_seconds": 2.296910544000184, "validation_seconds": 3.1342253940001683, "publish_seconds": 1.4672408060000635}, "metrics": {"driver_collect_rows": 7344, "driver_collect_calls": 1}}
+GOLD_PUBLISHED {"counts": {"aqi_daily_valid": 0, "aqi_hourly_valid": 0, "bridge_source_variable_metric": 6, "dim_admin_unit": 36, "dim_air_quality_series": 34, "dim_aqi_method": 1, "dim_date": 2, "dim_geo_component": 36, "dim_hour": 35, "dim_location": 34, "dim_metric": 6, "fact_air_quality_hourly": 4896, "fact_air_quality_hourly_estimated": 4896, "fact_air_quality_hourly_estimated_valid": 4896, "fact_aqi_daily": 34, "fact_aqi_hourly": 816, "fact_aqi_pollutant_daily": 238, "fact_aqi_pollutant_hourly": 4896, "fact_measurement_provenance": 0, "fact_model_aqi_daily": 34, "fact_model_aqi_daily_valid": 34, "fact_model_aqi_hourly": 816, "fact_model_aqi_hourly_valid": 816, "mart_air_quality_daily": 204, "mart_air_quality_hourly": 4896, "mart_air_quality_monthly": 204, "mart_source_quality_daily": 204, "ref_aqi_breakpoint": 102}, "elapsed_seconds": 43.673, "release_id": "89b7c5dd86042eef34ceadaf13e6a2ef7f9127b1c4d7d48279354830d54f5d49", "snapshots": {"bridge_cams_region_weight": 5028243905363465372, "bridge_source_variable_metric": 6721837908107668961, "dim_admin_unit": 4222321700983089627, "dim_air_quality_series": 620296321038898683, "dim_aqi_method": 3611841039753588593, "dim_date": 3783849533679545772, "dim_geo_component": 2649359131439197455, "dim_hour": 815208436647852076, "dim_location": 1406778326709888160, "dim_metric": 8307216046959143880, "fact_air_quality_hourly": 2430592793257746054, "fact_air_quality_hourly_estimated": 8206709970294016359, "fact_aqi_daily": 784242777854346009, "fact_aqi_hourly": 6307906261199142261, "fact_aqi_pollutant_daily": 4948825589911569420, "fact_aqi_pollutant_hourly": 857446377902372585, "fact_environmental_hourly": 5646372254808732871, "fact_model_aqi_daily": 2319679747599699087, "fact_model_aqi_hourly": 3838536707559027284, "mart_air_quality_daily": 206814876537506163, "mart_air_quality_hourly": 7895776651849511781, "mart_air_quality_monthly": 5649496400391079862, "mart_environmental_daily": 3991740000001795688, "mart_environmental_monthly": 473593433001646097, "mart_source_quality_daily": 8633568753265404980, "ref_aqi_breakpoint": 7743703851259491154}}

@@ -1,0 +1,12 @@
+{
+  "status": "passed_real_data",
+  "timeline_id": "818e6ef284d2791884d5bbb46fc0f450f5be1c2dca74ecbb9b08089359255261",
+  "serving_snapshot": 6696705487351496423,
+  "rows": 204,
+  "canonical_equal": true,
+  "reference_aqi_valid": 0,
+  "model_aqi_integrated": false,
+  "monthly_concentration_rows_verified": 204,
+  "silver_heads_unchanged": true,
+  "replay_output_heads_unchanged": true
+}

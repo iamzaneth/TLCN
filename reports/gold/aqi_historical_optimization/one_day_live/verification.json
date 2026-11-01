@@ -1,0 +1,504 @@
+{
+  "concentration_samples": [
+    {
+      "admin_code": "56",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "pm25",
+      "instantaneous": 20.61539057866066,
+      "next_instantaneous": 21.162540574587126,
+      "estimated_interval": 20.888965576623892
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "pm10",
+      "instantaneous": 31.350497943662596,
+      "next_instantaneous": 32.121408314503114,
+      "estimated_interval": 31.735953129082855
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "co",
+      "instantaneous": 332.2693940473174,
+      "next_instantaneous": 340.65102703591754,
+      "estimated_interval": 336.46021054161747
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "t2m",
+      "instantaneous": 22.977977733876944,
+      "next_instantaneous": 22.811944016024903,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "q_model",
+      "instantaneous": 0.015265879375905492,
+      "next_instantaneous": 0.015287141669072649,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "u10",
+      "instantaneous": -2.6685915940830176,
+      "next_instantaneous": -2.562061153443068,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "pm25",
+      "instantaneous": 18.09081116023254,
+      "next_instantaneous": 18.258874067254713,
+      "estimated_interval": 18.17484261374363
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "pm10",
+      "instantaneous": 28.179765659724797,
+      "next_instantaneous": 28.38869017553244,
+      "estimated_interval": 28.28422791762862
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "co",
+      "instantaneous": 246.03417873797764,
+      "next_instantaneous": 248.919697363243,
+      "estimated_interval": 247.47693805061033
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "t2m",
+      "instantaneous": 22.90974294308902,
+      "next_instantaneous": 22.714157327618622,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "q_model",
+      "instantaneous": 0.01477370448259389,
+      "next_instantaneous": 0.014774841713681923,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "56",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "u10",
+      "instantaneous": -3.099914789952019,
+      "next_instantaneous": -3.1340409174385084,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "pm25",
+      "instantaneous": 29.68685634034318,
+      "next_instantaneous": 29.59898942726088,
+      "estimated_interval": 29.64292288380203
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "pm10",
+      "instantaneous": 43.10613340222407,
+      "next_instantaneous": 43.19901232285181,
+      "estimated_interval": 43.15257286253794
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "co",
+      "instantaneous": 457.77547282753346,
+      "next_instantaneous": 460.798398303618,
+      "estimated_interval": 459.28693556557573
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "t2m",
+      "instantaneous": 19.514069054573817,
+      "next_instantaneous": 18.933063027683435,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "q_model",
+      "instantaneous": 0.013621761705917265,
+      "next_instantaneous": 0.013527190785836776,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "u10",
+      "instantaneous": -0.9063099073231782,
+      "next_instantaneous": -0.7370708083436186,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "pm25",
+      "instantaneous": 20.350674582348805,
+      "next_instantaneous": 19.062726442080727,
+      "estimated_interval": 19.706700512214766
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "pm10",
+      "instantaneous": 29.675187992295733,
+      "next_instantaneous": 27.900929638008787,
+      "estimated_interval": 28.78805881515226
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "co",
+      "instantaneous": 730.6407607561057,
+      "next_instantaneous": 719.0129891798639,
+      "estimated_interval": 724.8268749679848
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "t2m",
+      "instantaneous": 17.464185427203038,
+      "next_instantaneous": 17.425310208231203,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "q_model",
+      "instantaneous": 0.011942574001740688,
+      "next_instantaneous": 0.011942222066996766,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "48",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "u10",
+      "instantaneous": -0.5401111774451219,
+      "next_instantaneous": -0.6345480500352277,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "pm25",
+      "instantaneous": 90.92433917930943,
+      "next_instantaneous": 88.43799914799528,
+      "estimated_interval": 89.68116916365236
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "pm10",
+      "instantaneous": 128.39850191272026,
+      "next_instantaneous": 124.93786590932291,
+      "estimated_interval": 126.66818391102159
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "co",
+      "instantaneous": 1160.0955630559338,
+      "next_instantaneous": 1158.8682545059614,
+      "estimated_interval": 1159.4819087809476
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "t2m",
+      "instantaneous": 13.198983850638102,
+      "next_instantaneous": 13.169290003834444,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "q_model",
+      "instantaneous": 0.007452111992265986,
+      "next_instantaneous": 0.007185962241749055,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-02T17:00:00+00:00",
+      "metric": "u10",
+      "instantaneous": -0.3877327357994606,
+      "next_instantaneous": -0.24772564963319701,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "pm25",
+      "instantaneous": 514.6493580345889,
+      "next_instantaneous": 527.6932632011279,
+      "estimated_interval": 521.1713106178584
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "pm10",
+      "instantaneous": 726.7858837206128,
+      "next_instantaneous": 745.6759322974938,
+      "estimated_interval": 736.2309080090533
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "co",
+      "instantaneous": 4967.122127377973,
+      "next_instantaneous": 5399.202705868042,
+      "estimated_interval": 5183.162416623008
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "t2m",
+      "instantaneous": 13.81951998366488,
+      "next_instantaneous": 13.58556691071477,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "q_model",
+      "instantaneous": 0.0065567727848391336,
+      "next_instantaneous": 0.0065641557938671035,
+      "estimated_interval": null
+    },
+    {
+      "admin_code": "01",
+      "time": "2003-01-03T16:00:00+00:00",
+      "metric": "u10",
+      "instantaneous": -0.3405603116983709,
+      "next_instantaneous": -0.37528021115173155,
+      "estimated_interval": null
+    }
+  ],
+  "numeric_errors": {
+    "comparisons": 27540,
+    "max_absolute_error": 5.820766091346741e-11,
+    "max_scaled_error": 1.756458374628881e-15
+  },
+  "geometry_checks": {
+    "48": {
+      "intersecting_cells": 13,
+      "max_fraction_error": 1.4918899449156697e-12,
+      "coverage": 1.0000000001869043
+    },
+    "01": {
+      "intersecting_cells": 4,
+      "max_fraction_error": 2.6287444443440222e-12,
+      "coverage": 1.0000000017222488
+    },
+    "56": {
+      "intersecting_cells": 45,
+      "max_fraction_error": 2.0131396549771807e-12,
+      "coverage": 1.000000001799052
+    }
+  },
+  "status": "passed_real_data",
+  "release_id": "89b7c5dd86042eef34ceadaf13e6a2ef7f9127b1c4d7d48279354830d54f5d49",
+  "timeline_id": "818e6ef284d2791884d5bbb46fc0f450f5be1c2dca74ecbb9b08089359255261",
+  "counts": {
+    "bridge_cams_region_weight": 265,
+    "bridge_source_variable_metric": 6,
+    "dim_admin_unit": 36,
+    "dim_air_quality_series": 34,
+    "dim_aqi_method": 1,
+    "dim_date": 2,
+    "dim_geo_component": 36,
+    "dim_hour": 35,
+    "dim_location": 34,
+    "dim_metric": 6,
+    "fact_air_quality_hourly": 4896,
+    "fact_air_quality_hourly_estimated": 4896,
+    "fact_aqi_daily": 34,
+    "fact_aqi_hourly": 816,
+    "fact_aqi_pollutant_daily": 238,
+    "fact_aqi_pollutant_hourly": 4896,
+    "fact_environmental_hourly": 11424,
+    "fact_model_aqi_daily": 34,
+    "fact_model_aqi_hourly": 816,
+    "mart_air_quality_daily": 204,
+    "mart_air_quality_hourly": 4896,
+    "mart_air_quality_monthly": 204,
+    "mart_environmental_daily": 476,
+    "mart_environmental_monthly": 476,
+    "mart_source_quality_daily": 204,
+    "ref_aqi_breakpoint": 102
+  },
+  "valid_per_metric": {
+    "co": 816,
+    "no2": 816,
+    "o3": 816,
+    "pm10": 816,
+    "pm25": 816,
+    "so2": 816,
+    "aod550": 816,
+    "co_column": 816,
+    "d2m": 816,
+    "mslp": 816,
+    "no2_column": 816,
+    "o3_column": 816,
+    "pm1": 816,
+    "q_model": 816,
+    "so2_column": 816,
+    "sp": 816,
+    "t2m": 816,
+    "t_model": 816,
+    "u10": 816,
+    "v10": 816
+  },
+  "category_counts": {
+    "hourly/moderate": 282,
+    "hourly/good": 291,
+    "hourly/poor": 149,
+    "hourly/unhealthy": 62,
+    "hourly/very_unhealthy": 22,
+    "hourly/hazardous": 10,
+    "daily/moderate": 11,
+    "daily/very_unhealthy": 1,
+    "daily/good": 10,
+    "daily/unhealthy": 6,
+    "daily/poor": 6
+  },
+  "numerical_samples": [
+    {
+      "period": "hourly",
+      "admin_code": "01",
+      "time": "2003-01-02T17:00:00.000Z",
+      "aqi": 165,
+      "components": {
+        "pm25": 164.67525437604138,
+        "pm10": 95.94637839180697
+      }
+    },
+    {
+      "period": "hourly",
+      "admin_code": "01",
+      "time": "2003-01-03T16:00:00.000Z",
+      "aqi": 500,
+      "components": {
+        "pm25": 494.7307988096813,
+        "pm10": 500.0
+      }
+    },
+    {
+      "period": "hourly",
+      "admin_code": "48",
+      "time": "2003-01-02T17:00:00.000Z",
+      "aqi": 58,
+      "components": {
+        "pm25": 58.09657432085604,
+        "pm10": 42.21397532456874
+      }
+    },
+    {
+      "period": "hourly",
+      "admin_code": "48",
+      "time": "2003-01-03T16:00:00.000Z",
+      "aqi": 40,
+      "components": {
+        "pm25": 39.98935455449365,
+        "pm10": 29.139855559675553
+      }
+    },
+    {
+      "period": "hourly",
+      "admin_code": "56",
+      "time": "2003-01-02T17:00:00.000Z",
+      "aqi": 40,
+      "components": {
+        "pm25": 39.98351645496791,
+        "pm10": 30.189901475988226
+      }
+    },
+    {
+      "period": "hourly",
+      "admin_code": "56",
+      "time": "2003-01-03T16:00:00.000Z",
+      "aqi": 34,
+      "components": {
+        "pm25": 34.29717570355136,
+        "pm10": 27.135794020732728
+      }
+    },
+    {
+      "period": "daily",
+      "admin_code": "01",
+      "time": "2003-01-03",
+      "aqi": 216,
+      "components": {
+        "pm25": 216.21849530323007,
+        "pm10": 142.26914249992535
+      }
+    },
+    {
+      "period": "daily",
+      "admin_code": "48",
+      "time": "2003-01-03",
+      "aqi": 37,
+      "components": {
+        "pm25": 37.309900128920056,
+        "pm10": 27.544011153141945
+      }
+    },
+    {
+      "period": "daily",
+      "admin_code": "56",
+      "time": "2003-01-03",
+      "aqi": 37,
+      "components": {
+        "pm25": 36.767293346333126,
+        "pm10": 29.12577531208775
+      }
+    }
+  ],
+  "storage": {
+    "fact_air_quality_hourly": {
+      "files": 1,
+      "bytes": 48442,
+      "records": 4896
+    },
+    "fact_environmental_hourly": {
+      "files": 2,
+      "bytes": 105520,
+      "records": 11424
+    },
+    "fact_air_quality_hourly_estimated": {
+      "files": 1,
+      "bytes": 189745,
+      "records": 4896
+    },
+    "fact_model_aqi_hourly": {
+      "files": 1,
+      "bytes": 85146,
+      "records": 816
+    },
+    "fact_model_aqi_daily": {
+      "files": 1,
+      "bytes": 14972,
+      "records": 34
+    }
+  },
+  "independent_concentration_values_checked": 16320,
+  "independent_estimates_checked": 4896,
+  "independent_hourly_aqi_checked": 816,
+  "independent_daily_aqi_checked": 34,
+  "production_pointers_unchanged": true
+}

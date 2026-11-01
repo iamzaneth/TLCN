@@ -1,0 +1,188 @@
+[
+  {
+    "route": "/user",
+    "width": 360,
+    "scroll": 345,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 450,
+    "alerts": [],
+    "selectedCards": 1,
+    "tooltip": 1,
+    "errors": []
+  },
+  {
+    "route": "/admin",
+    "width": 360,
+    "scroll": 345,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 340,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user/province/01",
+    "width": 360,
+    "scroll": 345,
+    "months": 12,
+    "days": 365,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user",
+    "width": 390,
+    "scroll": 375,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 450,
+    "alerts": [],
+    "selectedCards": 1,
+    "tooltip": 0,
+    "errors": []
+  },
+  {
+    "route": "/admin",
+    "width": 390,
+    "scroll": 375,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 340,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user/province/01",
+    "width": 390,
+    "scroll": 375,
+    "months": 12,
+    "days": 365,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user",
+    "width": 768,
+    "scroll": 753,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 550,
+    "alerts": [],
+    "selectedCards": 1,
+    "tooltip": 0,
+    "errors": []
+  },
+  {
+    "route": "/admin",
+    "width": 768,
+    "scroll": 753,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 420,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user/province/01",
+    "width": 768,
+    "scroll": 753,
+    "months": 12,
+    "days": 365,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user",
+    "width": 1024,
+    "scroll": 1009,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 550,
+    "alerts": [],
+    "selectedCards": 1,
+    "tooltip": 0,
+    "errors": []
+  },
+  {
+    "route": "/admin",
+    "width": 1024,
+    "scroll": 1009,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 597,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user/province/01",
+    "width": 1024,
+    "scroll": 1009,
+    "months": 12,
+    "days": 365,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user",
+    "width": 1440,
+    "scroll": 1425,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 600,
+    "alerts": [],
+    "selectedCards": 1,
+    "tooltip": 0,
+    "errors": []
+  },
+  {
+    "route": "/admin",
+    "width": 1440,
+    "scroll": 1425,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 581,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user/province/01",
+    "width": 1440,
+    "scroll": 1425,
+    "months": 12,
+    "days": 365,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user",
+    "width": 1920,
+    "scroll": 1905,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 600,
+    "alerts": [],
+    "selectedCards": 1,
+    "tooltip": 0,
+    "errors": []
+  },
+  {
+    "route": "/admin",
+    "width": 1920,
+    "scroll": 1905,
+    "months": 0,
+    "days": 0,
+    "mapHeight": 581,
+    "alerts": [],
+    "errors": []
+  },
+  {
+    "route": "/user/province/01",
+    "width": 1920,
+    "scroll": 1905,
+    "months": 12,
+    "days": 365,
+    "alerts": [],
+    "errors": []
+  }
+]
