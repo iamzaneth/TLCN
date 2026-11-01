@@ -12,7 +12,8 @@ interface ProvinceBoundaryLayerProps {
   colorScale: MapColorScale | null
   layerVisible: boolean
   metricsByProvince: Map<string, ProvinceSnapshot>
-  onProvinceHover?: (province: ProvinceSnapshot | null, x?: number, y?: number) => void
+  onProvinceHover?: (province: ProvinceSnapshot, x: number, y: number) => void
+  onProvinceLeave?: (nextTarget: EventTarget | null) => void
   onProvinceSelect?: (province: ProvinceSnapshot) => void
 }
 
@@ -30,7 +31,7 @@ function getProvinceStyle(metrics: ProvinceSnapshot | undefined, metric: MapMetr
 }
 
 // Selection is controlled by the dashboard; province paths stay mounted during selection changes.
-export function ProvinceBoundaryLayer({ data, selectedProvinceCode, metric, colorScale, layerVisible, metricsByProvince, onProvinceSelect, onProvinceHover }: ProvinceBoundaryLayerProps) {
+export function ProvinceBoundaryLayer({ data, selectedProvinceCode, metric, colorScale, layerVisible, metricsByProvince, onProvinceSelect, onProvinceHover, onProvinceLeave }: ProvinceBoundaryLayerProps) {
   const highlightedFeatures = data.features.filter((feature) =>
     (feature.properties.parentProvinceCode ?? feature.id) === selectedProvinceCode)
 
@@ -54,13 +55,13 @@ export function ProvinceBoundaryLayer({ data, selectedProvinceCode, metric, colo
                 element?.setAttribute('role', 'button')
                 element?.setAttribute('aria-label', feature.properties.fullName)
                 element?.addEventListener('focus', () => { const rect = element.getBoundingClientRect(); if (metrics) onProvinceHover?.(metrics, rect.right, rect.top) })
-                element?.addEventListener('blur', () => onProvinceHover?.(null))
+                element?.addEventListener('blur', (event) => onProvinceLeave?.((event as FocusEvent).relatedTarget))
               })
             }}
             eventHandlers={{
               click: selectProvince,
               mouseover: (event) => { event.target.setStyle({ weight: 2.5, color: 'var(--color-map-selection)' }); if (metrics) onProvinceHover?.(metrics, event.originalEvent.clientX, event.originalEvent.clientY) },
-              mouseout: (event) => { event.target.setStyle(getProvinceStyle(metrics, metric, layerVisible, colorScale)); onProvinceHover?.(null) },
+              mouseout: (event) => { event.target.setStyle(getProvinceStyle(metrics, metric, layerVisible, colorScale)); onProvinceLeave?.(event.originalEvent.relatedTarget) },
               keydown: (event) => {
                 if (event.originalEvent.key === 'Enter' || event.originalEvent.key === ' ') {
                   event.originalEvent.preventDefault()

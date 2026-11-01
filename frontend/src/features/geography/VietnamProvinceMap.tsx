@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import { ProvinceInformation } from '../dashboard/components/ProvinceInformation'
 import { aggregationLabel } from '../../utils/labels'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { formatDateTime } from '../../utils/dates'
 import { MapContainer, Pane, useMap, ZoomControl } from 'react-leaflet'
 import { DataState } from '../../components/ui/DataState'
@@ -128,15 +128,39 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
   const metricsByProvince = useMemo(() => new Map<string, ProvinceSnapshot>(provinceSnapshots.map((item) => [item.provinceCode, item])), [provinceSnapshots])
 
   const [hover, setHover] = useState<{ code: string; x: number; y: number } | null>(null)
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const keepHover = () => clearTimeout(hideTimer.current)
-  const provinceHover = useCallback((province: ProvinceSnapshot | null, x = 0, y = 0) => {
-    clearTimeout(hideTimer.current)
-    if (province) setHover({ code: province.provinceCode, x, y })
-    else hideTimer.current = setTimeout(() => setHover(null), 180)
+  const popoverRef = useRef<HTMLDivElement>(null)
+  const closeHover = useCallback(() => setHover(null), [])
+  const leaveProvince = useCallback((nextTarget: EventTarget | null) => {
+    const popover = popoverRef.current
+    if (nextTarget instanceof Node && popover?.contains(nextTarget)) return
+    if (popover?.contains(document.activeElement)) return
+    closeHover()
+  }, [closeHover])
+  const provinceHover = useCallback((province: ProvinceSnapshot, x: number, y: number) => {
+    setHover({ code: province.provinceCode, x, y })
   }, [])
-  useEffect(() => () => clearTimeout(hideTimer.current), [])
   const hovered = hover ? metricsByProvince.get(hover.code) : undefined
+
+  useLayoutEffect(() => {
+    const popover = popoverRef.current
+    if (!hover || !hovered || !popover) return
+
+    const positionPopover = () => {
+      const { width, height } = popover.getBoundingClientRect()
+      // Put the pointer inside the card so the next movement enters its content,
+      // then clamp the measured card to the viewport rather than guessing its height.
+      popover.style.left = `${Math.max(12, Math.min(hover.x - 8, window.innerWidth - width - 12))}px`
+      popover.style.top = `${Math.max(12, Math.min(hover.y - 8, window.innerHeight - height - 12))}px`
+    }
+    positionPopover()
+    const observer = new ResizeObserver(positionPopover)
+    observer.observe(popover)
+    window.addEventListener('resize', positionPopover)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', positionPopover)
+    }
+  }, [hover, hovered])
   const concentrationScale = metric === 'aqi' ? undefined : metricMetadata?.[metric]?.mapScale
   const colorScale = useMemo(() => getMapColorScale(metric, concentrationScale), [metric, concentrationScale])
   const unit = metric === 'aqi' ? '' : metricMetadata?.[metric]?.unit ?? METRIC_META[metric].unit
@@ -171,6 +195,7 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
             <WorldBasemap />
             <Pane name="province-selection" className="pointer-events-none z-[450]" />
             <ProvinceBoundaryLayer onProvinceHover={provinceHover}
+              onProvinceLeave={leaveProvince}
               data={geoJson}
               selectedProvinceCode={selectedProvinceCode}
               metric={metric}
@@ -184,8 +209,19 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
         )}
       </DataState>
 
-      {hover && hovered && createPortal(<div role="region" aria-label="Thông tin tỉnh trên bản đồ" className="province-map-popover" onMouseEnter={keepHover} onMouseLeave={() => provinceHover(null)} style={{ left: Math.max(12, Math.min(hover.x + 16, window.innerWidth - 308)), top: Math.max(12, Math.min(hover.y + 12, window.innerHeight - Math.min(480, window.innerHeight * .65))) }}>
-        <button className="absolute right-3 top-2 z-10 min-h-8 px-2 text-muted" aria-label="Đóng thông tin trên bản đồ" onClick={() => setHover(null)}>×</button>
+      {hover && hovered && createPortal(<div
+        ref={popoverRef}
+        role="region"
+        aria-label="Thông tin tỉnh trên bản đồ"
+        className="province-map-popover"
+        onMouseLeave={(event) => leaveProvince(event.relatedTarget)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(':hover')) closeHover()
+        }}
+        onKeyDown={(event) => { if (event.key === 'Escape') closeHover() }}
+        style={{ left: hover.x, top: hover.y }}
+      >
+        <button className="absolute right-3 top-2 z-10 min-h-8 px-2 text-muted" aria-label="Đóng thông tin trên bản đồ" onClick={closeHover}>×</button>
         <ProvinceInformation province={hovered} metadata={metadata} detailHref={`/${variant}/province/${hovered.provinceCode}?${new URLSearchParams({ source: metadata?.source ?? '', timeline_id: metadata?.publishedTimelineId ?? '', compatibility_id: metadata?.compatibilityId ?? '' })}`} />
       </div>, document.body)}
 
@@ -194,7 +230,7 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
         {colorScale?.labels.map((label, index) => <span key={label} className="inline-flex items-center gap-1.5 text-secondary"><i className="size-3.5 shrink-0 rounded-sm" style={{ backgroundColor: colorScale.colors[index] }} />{colorScale.ranges[index]}</span>)}
         {!colorScale && <span className="inline-flex items-center gap-1.5 text-muted"><i className="size-2.5 rounded-sm bg-map-unclassified" />Có giá trị · chưa có thang nồng độ</span>}
         <span className="inline-flex items-center gap-1.5 text-muted"><i className="size-2.5 shrink-0 rounded-sm border border-map-province-border bg-map-province-fill" />Chưa có dữ liệu</span>
-        <details className="basis-full text-muted"><summary className="cursor-pointer text-[.65rem]">{metric === 'aqi' ? 'Thang AQI ⓘ' : 'Thang nồng độ ⓘ'}</summary><p className="mt-1">{metric === 'aqi' ? 'Sáu mức VN_AQI 1459.' : `${concentrationScale?.note ?? 'Màu nồng độ, không phải mức AQI.'} ${aggregationLabel(concentrationScale?.statistic ?? '')}`}</p></details>
+        <details className="basis-full text-muted"><summary className="cursor-pointer text-[.65rem]">{metric === 'aqi' ? 'Thang AQI ⓘ' : 'Thang nồng độ ⓘ'}</summary><p className="mt-1">{metric === 'aqi' ? 'Sáu mức chất lượng không khí theo thang AQI Việt Nam.' : `Màu thể hiện nồng độ, không phải phân loại mức nguy cơ sức khỏe. ${aggregationLabel(concentrationScale?.statistic)}`}</p></details>
       </div>
     </section>
   )

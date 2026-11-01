@@ -1,3 +1,5 @@
+import { queryErrorMessage } from '../model/presentation'
+
 export interface CalendarDay {
   date: string; aqi: number | null; category?: string | null; quality_status?: string | null
   missing_reason?: string | null; source?: string | null; series_id?: string | null
@@ -14,7 +16,7 @@ export async function goldRead(path: string, signal?: AbortSignal): Promise<unkn
   const response = await fetch(`/api/gold/${path}`, { signal })
   if (!response.ok) {
     const body = await response.json().catch(() => null)
-    throw new Error(typeof body?.detail === 'string' ? body.detail : `Gold unavailable (HTTP ${response.status})`)
+    throw new Error(response.status === 422 ? queryErrorMessage(body?.detail) : 'Chưa tải được dữ liệu. Vui lòng thử lại sau.')
   }
   return response.json()
 }
@@ -28,7 +30,7 @@ export async function loadAQICalendar(code: string, params: URLSearchParams, sig
   const raw = await goldRead(key, signal) as Partial<AQICalendar>
   if (!Array.isArray(raw.rows) || typeof raw.start !== 'string' || typeof raw.end !== 'string'
     || typeof raw.published_timeline_id !== 'string' || raw.rows.some(r => typeof r.date !== 'string'
-      || (r.aqi !== null && (typeof r.aqi !== 'number' || !Number.isFinite(r.aqi))))) throw new Error('Gold calendar contract không hợp lệ')
+      || (r.aqi !== null && (typeof r.aqi !== 'number' || !Number.isFinite(r.aqi))))) throw new Error('Dữ liệu lịch AQI chưa hợp lệ. Vui lòng thử lại sau.')
   const result = raw as AQICalendar
   if (calendars.size >= 16) calendars.delete(calendars.keys().next().value!)
   if (pinned) calendars.set(key, result)

@@ -27,7 +27,7 @@ export function createDashboardLoader<T extends DashboardData>(endpoint: string,
       const promise = fetch(`${endpoint}?${key}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]) })
         .then(async (response) => {
           if (!response.ok) {
-            if (response.status === 422 || response.status === 503) {
+            if (response.status === 422) {
               const body = await response.json() as { detail: unknown }
               throw new Error(queryErrorMessage(body.detail))
             }

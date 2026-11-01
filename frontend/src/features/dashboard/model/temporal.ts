@@ -41,7 +41,7 @@ export function calendarPeriod(filters: DashboardFiltersValue, years: number[], 
 }
 
 export function trendDescription(resolution: DashboardFiltersValue['resolution']) {
-  if (resolution === 'hourly') return 'Ước tính mô hình · UTC+7 · khoảng trống là slot thiếu'
+  if (resolution === 'hourly') return 'Ước tính mô hình · giờ Việt Nam (UTC+7) · khoảng trống thể hiện dữ liệu thiếu'
   return resolution === '3h' ? 'Số liệu mỗi 3 giờ theo giờ quốc tế (UTC). Giá trị toàn quốc là trung bình các tỉnh, thành phố có dữ liệu tại cùng thời điểm.'
     : `Giá trị trung bình theo ${resolution === 'daily' ? 'ngày' : 'tháng'} trong phạm vi đang chọn.`
 }
