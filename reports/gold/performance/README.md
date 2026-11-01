@@ -149,7 +149,7 @@ Fresh-namespace history launch was also denied Docker access before any work.
 
 Silver production hourly mean/EAC4 archive, station/proxy succeeded inputs,
 unknown-clock migration, verified emission units/mapping and safe Airflow submit
-transport remain upstream/runtime blockers. See `OBSERVATION-TIME-MIGRATION.md`
+transport remain upstream/runtime blockers. See `lakehouse/silver/README.md` for the current observation-clock contract
 and the operational runbook. No production source or scheduler was enabled.
 
 Additional read-only inventories: `retention-native.json` protects50 snapshots in

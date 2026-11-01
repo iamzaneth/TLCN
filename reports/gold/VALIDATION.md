@@ -167,8 +167,9 @@ Spark đã xác nhận từ audit trước, không thêm Docker socket/DAG giả
 5. **Unknown observation clock failure không rõ:** current fact NOT NULL chưa
    cho phép source snapshot không có actual timestamp. Adapter chặn sớm, không
    substitute collected/scheduled. Pure regression và interval-end observations
-   của benchmark được kiểm tra. [Migration plan](../../lakehouse/gold/OBSERVATION-TIME-MIGRATION.md)
-   additive có record-presence/quality semantics; chưa chạy production migration.
+   của benchmark được kiểm tra. Kế hoạch additive có record-presence/quality
+   semantics chưa chạy production migration. Contract đang dùng được mô tả trong
+   [Silver contracts](../../lakehouse/silver/README.md).
 6. **Gold metric/no-data presentation:** published metric contracts nay quyết
    định options, không lấy stale PM1/weather values làm bằng chứng đã onboard.
    AQI NULL giữ neutral; monthly descriptor thực `monthly_sample_weighted_mean`

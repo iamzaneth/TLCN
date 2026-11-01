@@ -1,8 +1,5 @@
 # Silver layer
 
-> Migration update (2026-10-31): see [dataset-aware operations](../../docs/lakehouse/medallion-modernization.md). CAMS Silver 4.1 accepts hourly instantaneous analyses under `EAC4-hourly-v1`; historical three-hour contracts remain separate. Current validation is recorded in `reports/medallion_migration/VALIDATION.md`. Older run counts and cadence descriptions below refer to retained historical evidence.
-
-
 `silver.sql` defines the cleaned, standardized layer as Apache Iceberg tables
 in the `nessie.silver` namespace. It is Spark SQL, not PostgreSQL SQL.
 
@@ -152,7 +149,7 @@ city proxy location keeps the exact queried coordinates and a checked
   Array position is zero-based `cams_grid_point.grid_point_id`. Float32 reduces
   storage; conversion uses decoded float64 before rounding. The unchanged GRIB is the
   exact-value source of record.
-- Pipeline v4 uses new standard tables to keep legacy native cube values
+- Pipeline 4.1.0 uses standard tables to keep legacy native cube values
   separate. No historical rows are automatically converted or backfilled.
 - `cams_cube_standard_source` stores one row per original GRIB file, its SHA-256, unit,
   variable ID, and conversion `native * standard_scale + standard_offset`.
@@ -168,7 +165,8 @@ city proxy location keeps the exact queried coordinates and a checked
   concentration fabrication. See [job contract and formulas](../../spark/jobs/silver/README.md#cams-cube).
 - GRIB validity times are UTC instants. Spark displays `cams_cube_standard.valid_time`
   in Vietnam time. Duplicate or out-of-order source times fail the run.
-  Instantaneous analysis step zero and 3-hour UTC timestamps are required;
+  Instantaneous analysis step zero on aligned UTC hours is required;
+  the current source version is `EAC4-hourly-v1`, with historical 3h inputs kept separate;
   gaps are kept without interpolation. Read standard cube rows only when
   their `ingestion_run` has `status='succeeded'`, since failed runs can have
   already committed earlier valid chunks. Provenance quality is interpreted

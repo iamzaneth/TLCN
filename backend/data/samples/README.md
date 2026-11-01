@@ -1,19 +1,17 @@
-# Thư mục Parquet phục vụ dashboard
+# Dữ liệu Parquet nghiên cứu và kiểm thử
 
-`cams/eac4_provinces/` là vị trí phục vụ hiện tại, được giữ tên để tương thích
-cấu hình. Đây là dữ liệu dashboard độc lập, không phải một lớp Lakehouse.
+`cams/eac4_provinces/` chứa generation Parquet dùng bởi ETL/repository nghiên
+cứu và các test cô lập. Dashboard runtime hiện chỉ đọc Gold qua Trino; `CURRENT`
+ở đây không điều khiển publication của API đang chạy.
 
 | Thành phần | Ý nghĩa |
 | --- | --- |
-| `CURRENT` | Mã generation API đang đọc |
-| `runs/<id>/manifest.json` | Nguồn, hash, đơn vị, phương pháp và phạm vi thời gian |
-| `runs/<id>/observations/<metric>/<year>/*.parquet` | Giá trị giờ theo vùng, độ phủ và chất lượng |
-| `runs/<id>/monthly/<metric>.parquet` | Trung bình tháng và số mẫu |
-| `runs/<id>/weights/*.parquet` | Trọng số vùng / ô lưới |
+| `CURRENT` | ID generation dùng bởi Parquet reader nghiên cứu |
+| `runs/<id>/manifest.json` | Source/hash, units, phương pháp và scope |
+| `runs/<id>/observations/` | Giá trị giờ và QC/coverage |
+| `runs/<id>/monthly/` | Thống kê tháng và số mẫu |
+| `runs/<id>/weights/` | Trọng số grid–region |
 
-Các partition giờ lớn và trọng số được tạo cục bộ, không đi kèm bản clone Git.
-Tạo hoặc kiểm tra chúng theo [hướng dẫn xử lý dữ liệu](../../../docs/dashboard/data-processing.md).
-Không sửa trực tiếp các tệp trong generation đã công bố.
-
-- [Chạy backend và frontend](../../../docs/dashboard/run-dashboard.md).
-- [Phương pháp và biên bản kiểm chứng](../../../docs/dashboard/scientific-hourly-validation.md).
+Các file lớn được tạo cục bộ, không đi kèm clone. Code ETL ở `backend/app/etl/`.
+Luồng runtime xem [dashboard](../../../docs/dashboard/data-processing.md);
+lệnh mở web xem [chạy FE/BE](../../../docs/dashboard/run-dashboard.md).

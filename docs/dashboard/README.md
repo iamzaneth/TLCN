@@ -1,41 +1,29 @@
-# Tài liệu dashboard
+# Dashboard chất lượng không khí
 
-[← Mục lục dự án](../README.md)
+[Danh mục tài liệu](../README.md)
 
-Dashboard gồm FastAPI và React, đọc Parquet được tạo từ CAMS EAC4 theo giờ.
-Chạy dashboard độc lập không cần Docker, Spark, Airflow, MinIO hay Trino.
-
-## Chọn tài liệu theo công việc
-
-| Bạn muốn làm gì? | Tài liệu |
-| --- | --- |
-| Cài môi trường, chạy backend và frontend, mở `/user` hoặc `/admin` | **[Chạy dashboard từ backend đến frontend](run-dashboard.md)** |
-| Tạo lại Parquet, kiểm tra `CURRENT`, tìm hiểu cấu trúc dữ liệu hoặc chạy kiểm thử | [Xử lý và kiểm tra dữ liệu dashboard](data-processing.md) |
-| Hiểu đơn vị, mật độ khí, áp suất tầng mô hình và giới hạn dữ liệu | [Phương pháp và kết quả kiểm chứng](scientific-hourly-validation.md) |
-| Tra code backend hoặc frontend | [Backend README](../../backend/README.md) · [Frontend README](../../frontend/README.md) |
-
-Nếu bạn chỉ muốn mở web, bắt đầu ở **[hướng dẫn chạy FE–BE](run-dashboard.md)**.
-Chỉ đọc phần xử lý dữ liệu khi thiếu Parquet hoặc cần tạo một phiên bản mới.
-
-## Luồng hoạt động
+Dashboard React/TypeScript có hai vai trò User và Admin, dùng chung FastAPI.
+API truy vấn các snapshot Gold đã công bố qua Trino. FE/BE cần đường kết nối
+đến Lakehouse và publication hợp lệ để hiển thị dữ liệu.
 
 ```text
-GRIB EAC4_hourly → ETL dashboard → Parquet → FastAPI → React
-                  chạy theo đợt             đọc khi mở web
+Silver → Spark Gold → Iceberg release/timeline → Trino → FastAPI → React
 ```
 
-ETL thực hiện chuyển đổi đơn vị và tổng hợp theo vùng trước khi web chạy.
-API không đọc GRIB trực tiếp; frontend không tính lại mật độ hoặc nồng độ khí.
+| Nội dung | Tài liệu |
+| --- | --- |
+| Cài môi trường, chạy FE/BE, build và xử lý lỗi | [Chạy dashboard](run-dashboard.md) |
+| Dữ liệu, endpoint và quy ước thời gian | [Luồng xử lý](data-processing.md) |
+| Gold, source contracts và AQI | [Mô tả Gold](../lakehouse/GOLD.md) |
+| Cấu trúc code frontend | [Frontend README](../../frontend/README.md) |
+| Cấu hình và code backend | [Backend README](../../backend/README.md) |
 
-## Cách hiểu số liệu
+Giao diện có bản đồ, nồng độ, xu hướng, phân tích chất lượng và lịch AQI 12 tháng
+ở trang tỉnh. CAMS mặc định chọn AQI mô hình sáu chất v2; người dùng có thể chọn
+VN_AQI tham chiếu ở lịch. Nồng độ và 14 chỉ số môi trường được trình bày theo
+đơn vị trong metadata, tách biệt với chỉ số AQI.
 
-- Mặc định xem từng giờ trong bảy ngày cuối **có trong nguồn**, không phải dữ liệu hôm nay.
-- API dùng UTC; giao diện hiển thị thời điểm theo giờ Việt Nam, UTC+7.
-- Dữ liệu giờ được nội suy từ phân tích EAC4 ba giờ; không phải số đo trạm theo giờ.
-- CO dùng mg/m³; PM1, PM2.5, PM10, NO₂, SO₂ và O₃ dùng µg/m³.
-- Khí tổng cột/AOD và khí tượng nằm trong nhóm phân tích riêng. AQI không được tự suy ra.
-- Có 34 tỉnh/thành: Hoàng Sa thuộc Đà Nẵng, Trường Sa thuộc Khánh Hòa. Hai quần đảo
-  được vẽ riêng nhưng không được đếm như hai tỉnh; số liệu khi chọn là số liệu toàn tỉnh chủ quản.
-
-Tài liệu này chỉ hướng dẫn dashboard Parquet độc lập. Nếu chủ động dùng Gold mode,
-xem [hướng dẫn vận hành Gold](../operations/RUN.md#silver--gold).
+Phạm vi hành chính gồm 34 tỉnh/thành. Hoàng Sa thuộc Đà Nẵng (`48`), Trường Sa
+thuộc Khánh Hòa (`56`); bản đồ hiển thị riêng hình học quần đảo nhưng chọn theo
+tỉnh chủ quản. API trao đổi UTC, giao diện hiển thị giờ Việt Nam. Dữ liệu thiếu
+không được thay bằng 0.

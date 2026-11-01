@@ -1,22 +1,38 @@
-# Backend Gold dashboard
+# Backend FastAPI
 
-FastAPI chỉ phục vụ dashboard từ published Gold qua Trino. Không dùng sample runtime.
+Backend phục vụ User/Admin dashboard từ Gold đã công bố qua Trino. Runtime chỉ
+đăng ký `GoldDashboardRepository`; thiếu publication hoặc lỗi Trino trả 503.
 
-Xem [hướng dẫn chạy](../docs/dashboard/run-dashboard.md), [Gold runbook](../lakehouse/gold/RUNBOOK.md) và [báo cáo kiểm thử](../reports/dashboard/gold-only/REPORT.md).
+Cài và chạy từ repository root, khi Lakehouse đã sẵn:
 
-Parquet repositories và ETL được giữ cho test/nghiên cứu; không được đăng ký trong runtime factory.
+```bash
+python3.12 -m venv backend/.venv
+backend/.venv/bin/python -m pip install -r backend/requirements.txt
 
-Gold model AQI: `/api/gold/model-aqi?resolution=daily&start=<offset timestamp>&end=<offset timestamp>&admin_code=<code>`
-returns the separately versioned CAMS six-pollutant model method (v2), explicit origin/profile/derivation,
-status/reason, earliest computability, provenance and pinned timeline. Add
-`timeline_id` and `compatibility_id` for reproducible lane selection. Hourly
-requests are bounded to 31 days, daily to 366; response and snapshot budgets
-remain enforced. An unpublished model method is reported as unavailable scope.
+DASHBOARD_DATA_SOURCE=gold GOLD_SCHEMA=gold GOLD_CHANNEL=air_quality \
+GOLD_TRINO_URI=http://127.0.0.1:8083 PYTHONPATH=backend \
+backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-`/api/gold/history` daily/monthly uses `gold_serving_manifest` only for an exact
-resolved timeline. Projected v3 cursors pin the snapshot and use keysets; old
-cursors retain the canonical path. Monthly statistics remain sample-weighted;
-AQI is never averaged monthly. Projection availability does not imply that model
-AQI has been integrated into reference concentration marts.
+Hướng dẫn đầy đủ, biến môi trường, proxy FE và xử lý lỗi:
+[Chạy dashboard](../docs/dashboard/run-dashboard.md).
+API docs tại [http://localhost:8000/docs](http://localhost:8000/docs).
 
-Model AQI defaults to `cams-model-aqi-trapezoidal-v2` (PM2.5, PM10, CO, NO2, SO2, O3). Retired PM-only requests are rejected with 422; only v2 is supported. The route never combines versions or substitutes one for the other. Gas model-level support remains explicit in provenance.
+| Thư mục | Vai trò |
+| --- | --- |
+| `app/api/` | Routes dashboard, Gold, health và dependencies |
+| `app/core/config.py` | Cấu hình từ environment |
+| `app/repositories/gold/` | Trino, snapshot/timeline, history, calendar và model AQI |
+| `app/services/`, `app/schemas/` | Xử lý response và hợp đồng dữ liệu |
+| `app/etl/`, `app/repositories/parquet/` | Công cụ nghiên cứu và test cô lập |
+| `tests/` | Kiểm thử backend |
+
+History pin timeline/snapshots và phân trang; daily/monthly projection dùng
+`gold_serving_manifest` cho đúng timeline. Calendar có AQI reference/model v2;
+model endpoint chỉ hỗ trợ `cams-model-aqi-trapezoidal-v2`. Environmental metrics
+đọc cùng release/thời điểm, không ghép table heads vào publication cũ.
+
+Cài dependencies kiểm thử và chạy tests theo
+[scripts README](../scripts/README.md). Chi tiết dữ liệu/API trong
+[luồng dashboard](../docs/dashboard/data-processing.md) và
+[Gold runbook](../lakehouse/gold/RUNBOOK.md).

@@ -1,4 +1,4 @@
-# Gold physical schema — 28/10/2026
+# Gold physical schema
 
 This file documents the executable implementation only. [gold.sql](gold.sql) is the Spark/Iceberg DDL. There is no `gold_build_id` column or wide concentration fact in this implementation.
 
@@ -33,8 +33,7 @@ Quality now distinguishes `absent_slots` (expected minus observed records),
 Concentration facts continue to require an actual observation timestamp. Provider
 AQI facts use additive nullable clocks: WAQI supplies actual observation time;
 API Ninjas deliberately leaves it NULL and keeps scheduled/collection clocks
-separate. This does not activate unknown-clock concentration onboarding in
-[unknown-clock migration](OBSERVATION-TIME-MIGRATION.md).
+separate. Unknown-clock concentration onboarding remains unsupported.
 
 For declared sources, serving spine uses contract metric scope even when every observation of a pollutant is withdrawn; concentration facts remain sparse. Per-pollutant QC/observation clocks survive the dashboard wide projection in `metricQuality`. Wide QC summary is partial when a declared pollutant is unavailable; shared spatial coverage is NULL when no single complete per-metric value applies. YoY uses matched province/calendar slots with valid values in both periods; a non-leap-year Feb28 is not reused for Feb29. Long marts repeat overall AQI across pollutant rows. Distribution reads exactly one canonical PM2.5 row per series/day/method (present even for missing PM2.5); it does not count six copies. `/history/aqi-distribution` and `/history/quality` expose pinned timeline identity and missing publication scopes. Quality expected counts describe published series-days, not ingestion attempts or national spatial representativeness. Collection counters remain NULL when unavailable.
 
@@ -44,14 +43,17 @@ Computed AQI method remains `vn-aqi-1459-2019-project-v1`. Instantaneous/provide
 
 ## Physical tables
 
-The field lists below are copied from the executable DDL. Per-table partition clauses are exact. Tiny registry/native reference tables are unpartitioned where no partition clause is shown.
+The following definitions mirror [gold.sql](gold.sql), including columns,
+nullability and partition clauses. `{{schema}}` is substituted by the job.
+Logical keys are validated by ETL rather than enforced by Iceberg.
 
 ### `dim_admin_unit`
 
 Logical key: `release_id, admin_unit_version_id`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.dim_admin_unit (
+    release_id STRING NOT NULL,
     admin_unit_version_id STRING NOT NULL,
     admin_code STRING NOT NULL,
     name_vi STRING NOT NULL,
@@ -59,6 +61,10 @@ release_id STRING NOT NULL,
     admin_level INT NOT NULL,
     snapshot_date DATE NOT NULL,
     boundary_hash STRING
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/dim_admin_unit'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `dim_geo_component`
@@ -66,7 +72,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, geo_component_id`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.dim_geo_component (
+    release_id STRING NOT NULL,
     geo_component_id STRING NOT NULL,
     parent_admin_unit_version_id STRING NOT NULL,
     component_kind STRING NOT NULL,
@@ -75,6 +82,10 @@ release_id STRING NOT NULL,
     area_m2 DOUBLE NOT NULL,
     boundary_wkb BINARY NOT NULL,
     geography_policy_version STRING NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/dim_geo_component'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `dim_location`
@@ -82,7 +93,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, location_id`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.dim_location (
+    release_id STRING NOT NULL,
     location_id STRING NOT NULL,
     admin_unit_version_id STRING,
     name STRING NOT NULL,
@@ -90,6 +102,10 @@ release_id STRING NOT NULL,
     location_kind STRING NOT NULL,
     spatial_representation STRING NOT NULL,
     mapping_status STRING NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/dim_location'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `dim_air_quality_series`
@@ -97,7 +113,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.dim_air_quality_series (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     dataset_id STRING NOT NULL,
     location_id STRING NOT NULL,
@@ -107,6 +124,10 @@ release_id STRING NOT NULL,
     temporal_support STRING NOT NULL,
     applicability_profile STRING NOT NULL,
     spatial_policy_version STRING NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/dim_air_quality_series'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `dim_metric`
@@ -114,13 +135,18 @@ release_id STRING NOT NULL,
 Logical key: `release_id, metric_id`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.dim_metric (
+    release_id STRING NOT NULL,
     metric_id STRING NOT NULL,
     pollutant STRING NOT NULL,
     measurement_kind STRING NOT NULL,
     unit STRING NOT NULL,
     vertical_support STRING NOT NULL,
     unit_policy_version STRING NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/dim_metric'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `bridge_source_variable_metric`
@@ -128,7 +154,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, dataset_id, variable_id, metric_id`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.bridge_source_variable_metric (
+    release_id STRING NOT NULL,
     dataset_id STRING NOT NULL,
     variable_id STRING NOT NULL,
     source_column STRING NOT NULL,
@@ -136,6 +163,10 @@ release_id STRING NOT NULL,
     source_unit STRING NOT NULL,
     standard_unit STRING NOT NULL,
     metric_policy_version STRING NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/bridge_source_variable_metric'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `dim_date`
@@ -143,12 +174,17 @@ release_id STRING NOT NULL,
 Logical key: `release_id, calendar_date`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.dim_date (
+    release_id STRING NOT NULL,
     calendar_date DATE NOT NULL,
     calendar_year INT NOT NULL,
     calendar_month INT NOT NULL,
     calendar_quarter INT NOT NULL,
     days_in_month INT NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/dim_date'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `dim_hour`
@@ -156,12 +192,17 @@ release_id STRING NOT NULL,
 Logical key: `release_id, hour_start_utc`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.dim_hour (
+    release_id STRING NOT NULL,
     hour_start_utc TIMESTAMP NOT NULL,
     hour_end_utc TIMESTAMP NOT NULL,
     date_utc DATE NOT NULL,
     date_vn DATE NOT NULL,
     hour_vn INT NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/dim_hour'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `dim_aqi_method`
@@ -169,12 +210,17 @@ release_id STRING NOT NULL,
 Logical key: `release_id, method_version`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.dim_aqi_method (
+    release_id STRING NOT NULL,
     method_version STRING NOT NULL,
     reference_url STRING NOT NULL,
     reference_sha256 STRING NOT NULL,
     calendar_timezone STRING NOT NULL,
     policies_json STRING NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/dim_aqi_method'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `ref_aqi_breakpoint`
@@ -182,13 +228,18 @@ release_id STRING NOT NULL,
 Logical key: `release_id, method_version, pollutant, averaging_basis, breakpoint_order`. Partition: `(release_id)`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.ref_aqi_breakpoint (
+    release_id STRING NOT NULL,
     method_version STRING NOT NULL,
     pollutant STRING NOT NULL,
     averaging_basis STRING NOT NULL,
     breakpoint_order INT NOT NULL,
     concentration_breakpoint DOUBLE NOT NULL,
     index_breakpoint INT NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/ref_aqi_breakpoint'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `fact_air_quality_hourly`
@@ -196,7 +247,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id, hour_start_utc, metric_id`. Partition: `(release_id, months(hour_start_utc))`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_air_quality_hourly (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     hour_start_utc TIMESTAMP NOT NULL,
     metric_id STRING NOT NULL,
@@ -217,6 +269,10 @@ release_id STRING NOT NULL,
     effective_cells DOUBLE,
     input_run_ids ARRAY<STRING> NOT NULL,
     input_snapshot_id BIGINT NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id, months(hour_start_utc))
+LOCATION 's3a://lakehouse/{{schema}}/fact_air_quality_hourly'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `fact_aqi_pollutant_hourly`
@@ -224,7 +280,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id, hour_start_utc, pollutant, basis, method_version, applicability_profile`. Partition: `(release_id, months(hour_start_utc))`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_aqi_pollutant_hourly (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     pollutant STRING NOT NULL,
     basis STRING NOT NULL,
@@ -255,6 +312,10 @@ release_id STRING NOT NULL,
     collected_at_utc TIMESTAMP,
     observation_time_kind STRING,
     hour_start_utc TIMESTAMP NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id, months(hour_start_utc))
+LOCATION 's3a://lakehouse/{{schema}}/fact_aqi_pollutant_hourly'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `fact_aqi_hourly`
@@ -262,7 +323,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id, hour_start_utc, method_version, applicability_profile`. Partition: `(release_id, months(hour_start_utc))`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_aqi_hourly (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     aqi INT,
     dominant_pollutants ARRAY<STRING> NOT NULL,
@@ -282,6 +344,10 @@ release_id STRING NOT NULL,
     collected_at_utc TIMESTAMP,
     observation_time_kind STRING,
     hour_start_utc TIMESTAMP NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id, months(hour_start_utc))
+LOCATION 's3a://lakehouse/{{schema}}/fact_aqi_hourly'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `fact_aqi_pollutant_daily`
@@ -289,7 +355,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id, aqi_date_local, pollutant, basis, method_version, applicability_profile`. Partition: `(release_id, months(aqi_date_local))`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_aqi_pollutant_daily (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     pollutant STRING NOT NULL,
     basis STRING NOT NULL,
@@ -315,6 +382,10 @@ release_id STRING NOT NULL,
     aqi_provider STRING,
     provider_aqi_scheme STRING,
     aqi_date_local DATE NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id, months(aqi_date_local))
+LOCATION 's3a://lakehouse/{{schema}}/fact_aqi_pollutant_daily'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `fact_aqi_daily`
@@ -322,7 +393,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id, aqi_date_local, method_version, applicability_profile`. Partition: `(release_id, months(aqi_date_local))`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_aqi_daily (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     aqi INT,
     dominant_pollutants ARRAY<STRING> NOT NULL,
@@ -338,6 +410,10 @@ release_id STRING NOT NULL,
     aqi_provider STRING,
     provider_aqi_scheme STRING,
     aqi_date_local DATE NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id, months(aqi_date_local))
+LOCATION 's3a://lakehouse/{{schema}}/fact_aqi_daily'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `mart_air_quality_hourly`
@@ -345,7 +421,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id, hour_start_utc, pollutant`. Partition: `(release_id, months(hour_start_utc))`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.mart_air_quality_hourly (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     location_id STRING NOT NULL,
     admin_code STRING,
@@ -376,6 +453,10 @@ release_id STRING NOT NULL,
     observation_time TIMESTAMP,
     grid_cells INT,
     effective_cells DOUBLE
+) USING iceberg
+PARTITIONED BY (release_id, months(hour_start_utc))
+LOCATION 's3a://lakehouse/{{schema}}/mart_air_quality_hourly'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `mart_air_quality_daily`
@@ -383,7 +464,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id, aqi_date_local, pollutant`. Partition: `(release_id, months(aqi_date_local))`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.mart_air_quality_daily (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     location_id STRING NOT NULL,
     admin_code STRING,
@@ -419,6 +501,10 @@ release_id STRING NOT NULL,
     minimum DOUBLE,
     maximum DOUBLE,
     aggregation_policy STRING NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id, months(aqi_date_local))
+LOCATION 's3a://lakehouse/{{schema}}/mart_air_quality_daily'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `mart_air_quality_monthly`
@@ -426,7 +512,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id, month_local, pollutant`. Partition: `(release_id, months(month_local))`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.mart_air_quality_monthly (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     location_id STRING NOT NULL,
     admin_code STRING,
@@ -443,6 +530,10 @@ release_id STRING NOT NULL,
     aqi_category_counts MAP<STRING,BIGINT> NOT NULL,
     completeness_ratio DOUBLE NOT NULL,
     aggregation_policy STRING NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id, months(month_local))
+LOCATION 's3a://lakehouse/{{schema}}/mart_air_quality_monthly'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `mart_source_quality_daily`
@@ -450,7 +541,8 @@ release_id STRING NOT NULL,
 Logical key: `release_id, series_id, date_local, pollutant`. Partition: `(release_id, months(date_local))`.
 
 ```sql
-release_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.mart_source_quality_daily (
+    release_id STRING NOT NULL,
     series_id STRING NOT NULL,
     source STRING NOT NULL,
     date_local DATE NOT NULL,
@@ -467,6 +559,10 @@ release_id STRING NOT NULL,
     collection_attempts BIGINT,
     failed_ingestions BIGINT,
     quality_scope STRING NOT NULL
+) USING iceberg
+PARTITIONED BY (release_id, months(date_local))
+LOCATION 's3a://lakehouse/{{schema}}/mart_source_quality_daily'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd', 'write.target-file-size-bytes'='134217728');
 ```
 
 ### `bridge_cams_region_weight`
@@ -474,10 +570,14 @@ release_id STRING NOT NULL,
 Logical key: `cache_key, grid_id, grid_point_id, location_id`. Partition: `none`.
 
 ```sql
-cache_key STRING NOT NULL, grid_id STRING NOT NULL, grid_point_id BIGINT NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.bridge_cams_region_weight (
+    cache_key STRING NOT NULL, grid_id STRING NOT NULL, grid_point_id BIGINT NOT NULL,
     location_id STRING NOT NULL, boundary_hash STRING NOT NULL, method_version STRING NOT NULL,
     intersection_area_m2 DOUBLE NOT NULL, region_area_m2 DOUBLE NOT NULL,
     area_fraction DOUBLE NOT NULL, latitude_increment DOUBLE NOT NULL, longitude_increment DOUBLE NOT NULL
+) USING iceberg
+LOCATION 's3a://lakehouse/{{schema}}/bridge_cams_region_weight'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd');
 ```
 
 ### `gold_release`
@@ -485,11 +585,15 @@ cache_key STRING NOT NULL, grid_id STRING NOT NULL, grid_point_id BIGINT NOT NUL
 Logical key: `release_id`. Partition: `none`.
 
 ```sql
-release_id STRING NOT NULL, channel STRING NOT NULL, scope_start_utc TIMESTAMP NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.gold_release (
+    release_id STRING NOT NULL, channel STRING NOT NULL, scope_start_utc TIMESTAMP NOT NULL,
     scope_end_utc TIMESTAMP NOT NULL, input_snapshots_json STRING NOT NULL,
     output_snapshots_json STRING NOT NULL, method_version STRING NOT NULL,
     contract_sha256 STRING NOT NULL, code_sha256 STRING NOT NULL, published_at TIMESTAMP NOT NULL,
     validation_json STRING NOT NULL
+) USING iceberg
+LOCATION 's3a://lakehouse/{{schema}}/gold_release'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd');
 ```
 
 ### `gold_current_release`
@@ -497,8 +601,12 @@ release_id STRING NOT NULL, channel STRING NOT NULL, scope_start_utc TIMESTAMP N
 Logical key: `channel`. Partition: `none`.
 
 ```sql
-channel STRING NOT NULL, release_id STRING NOT NULL, output_snapshots_json STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.gold_current_release (
+    channel STRING NOT NULL, release_id STRING NOT NULL, output_snapshots_json STRING NOT NULL,
     scope_start_utc TIMESTAMP NOT NULL, scope_end_utc TIMESTAMP NOT NULL, published_at TIMESTAMP NOT NULL
+) USING iceberg
+LOCATION 's3a://lakehouse/{{schema}}/gold_current_release'
+TBLPROPERTIES ('format-version'='2', 'write.parquet.compression-codec'='zstd');
 ```
 
 ### `fact_waqi_station_daily_native`
@@ -506,11 +614,15 @@ channel STRING NOT NULL, release_id STRING NOT NULL, output_snapshots_json STRIN
 Logical key: `release_id, dataset_id, station_id, observation_date, variable_id`. Partition: `(release_id, years(observation_date))`.
 
 ```sql
-release_id STRING NOT NULL, dataset_id STRING NOT NULL, station_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_waqi_station_daily_native (
+    release_id STRING NOT NULL, dataset_id STRING NOT NULL, station_id STRING NOT NULL,
     observation_date DATE NOT NULL, variable_id STRING NOT NULL, pollutant STRING NOT NULL,
     provider_aqi INT, aqi_origin STRING NOT NULL, aqi_scheme STRING NOT NULL,
     quality_status STRING NOT NULL, missing_reason STRING, calendar_timezone STRING NOT NULL,
     input_run_id STRING NOT NULL, input_snapshot_id BIGINT NOT NULL
+) USING iceberg PARTITIONED BY (release_id, years(observation_date))
+LOCATION 's3a://lakehouse/{{schema}}/fact_waqi_station_daily_native'
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 ```
 
 ### `fact_emission_aggregate_native`
@@ -518,11 +630,15 @@ release_id STRING NOT NULL, dataset_id STRING NOT NULL, station_id STRING NOT NU
 Logical key: `release_id, aggregate_id`. Partition: `(release_id, years(period_start))`.
 
 ```sql
-release_id STRING NOT NULL, aggregate_id STRING NOT NULL, dataset_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_emission_aggregate_native (
+    release_id STRING NOT NULL, aggregate_id STRING NOT NULL, dataset_id STRING NOT NULL,
     country_code STRING NOT NULL, period_type STRING NOT NULL, period_start DATE NOT NULL,
     period_end DATE NOT NULL, period_status STRING NOT NULL, aggregation_level STRING NOT NULL,
     sector STRING, subsector STRING, pollutant STRING NOT NULL, quantity_native DOUBLE NOT NULL,
     unit STRING, unit_status STRING NOT NULL, input_run_id STRING NOT NULL, input_snapshot_id BIGINT NOT NULL
+) USING iceberg PARTITIONED BY (release_id, years(period_start))
+LOCATION 's3a://lakehouse/{{schema}}/fact_emission_aggregate_native'
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 ```
 
 ### `fact_emission_source_native`
@@ -530,13 +646,17 @@ release_id STRING NOT NULL, aggregate_id STRING NOT NULL, dataset_id STRING NOT 
 Logical key: `release_id, dataset_id, source_id, year_label, pollutant, source_type`. Partition: `(release_id, years(period_start))`.
 
 ```sql
-release_id STRING NOT NULL, dataset_id STRING NOT NULL, source_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_emission_source_native (
+    release_id STRING NOT NULL, dataset_id STRING NOT NULL, source_id STRING NOT NULL,
     year_label INT NOT NULL, period_start DATE NOT NULL, period_end DATE NOT NULL,
     period_status STRING NOT NULL, pollutant STRING NOT NULL, quantity_native DOUBLE NOT NULL,
     source_type STRING NOT NULL, sector STRING NOT NULL, subsector STRING NOT NULL,
     latitude DOUBLE NOT NULL, longitude DOUBLE NOT NULL, admin_code STRING,
     geographic_mapping_status STRING NOT NULL, unit STRING, unit_status STRING NOT NULL,
     input_run_id STRING NOT NULL, input_snapshot_id BIGINT NOT NULL
+) USING iceberg PARTITIONED BY (release_id, years(period_start))
+LOCATION 's3a://lakehouse/{{schema}}/fact_emission_source_native'
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 ```
 
 ### `mart_emission_country_period_native`
@@ -544,10 +664,14 @@ release_id STRING NOT NULL, dataset_id STRING NOT NULL, source_id STRING NOT NUL
 Logical key: `release_id, dataset_id, country_code, period_type, period_start, pollutant`. Partition: `(release_id, years(period_start))`.
 
 ```sql
-release_id STRING NOT NULL, dataset_id STRING NOT NULL, country_code STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.mart_emission_country_period_native (
+    release_id STRING NOT NULL, dataset_id STRING NOT NULL, country_code STRING NOT NULL,
     period_type STRING NOT NULL, period_start DATE NOT NULL, period_end DATE NOT NULL,
     period_status STRING NOT NULL, pollutant STRING NOT NULL, quantity_native DOUBLE NOT NULL,
     unit STRING, unit_status STRING NOT NULL, aggregation_level STRING NOT NULL
+) USING iceberg PARTITIONED BY (release_id, years(period_start))
+LOCATION 's3a://lakehouse/{{schema}}/mart_emission_country_period_native'
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 ```
 
 ### `gold_timeline`
@@ -555,9 +679,13 @@ release_id STRING NOT NULL, dataset_id STRING NOT NULL, country_code STRING NOT 
 Logical key: `timeline_id`. Partition: `none`.
 
 ```sql
-timeline_id STRING NOT NULL, channel STRING NOT NULL, parent_timeline_id STRING,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.gold_timeline (
+    timeline_id STRING NOT NULL, channel STRING NOT NULL, parent_timeline_id STRING,
     operation STRING NOT NULL, trigger_release_id STRING,
     manifest_json STRING NOT NULL, published_at TIMESTAMP NOT NULL
+) USING iceberg
+LOCATION 's3a://lakehouse/{{schema}}/gold_timeline'
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 ```
 
 ### `gold_timeline_current`
@@ -565,8 +693,12 @@ timeline_id STRING NOT NULL, channel STRING NOT NULL, parent_timeline_id STRING,
 Logical key: `channel`. Partition: `none`.
 
 ```sql
-channel STRING NOT NULL, timeline_id STRING NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.gold_timeline_current (
+    channel STRING NOT NULL, timeline_id STRING NOT NULL,
     manifest_json STRING NOT NULL, published_at TIMESTAMP NOT NULL
+) USING iceberg
+LOCATION 's3a://lakehouse/{{schema}}/gold_timeline_current'
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 ```
 
 ### `fact_measurement_provenance`
@@ -574,42 +706,121 @@ channel STRING NOT NULL, timeline_id STRING NOT NULL,
 Logical key: `release_id, series_id, hour_start_utc, metric_id`. Partition: `(release_id, months(hour_start_utc))`.
 
 ```sql
-release_id STRING NOT NULL, series_id STRING NOT NULL, hour_start_utc TIMESTAMP NOT NULL,
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_measurement_provenance (
+    release_id STRING NOT NULL, series_id STRING NOT NULL, hour_start_utc TIMESTAMP NOT NULL,
     metric_id STRING NOT NULL, source_version STRING NOT NULL,
     observed_at_utc TIMESTAMP, collected_at_utc TIMESTAMP, scheduled_at_utc TIMESTAMP,
     measurement_start_utc TIMESTAMP, measurement_end_utc TIMESTAMP,
     observation_time_kind STRING NOT NULL
+) USING iceberg PARTITIONED BY (release_id, months(hour_start_utc))
+LOCATION 's3a://lakehouse/{{schema}}/fact_measurement_provenance'
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 ```
 
-## Additive model and serving schema (2026-10-31)
+### `fact_environmental_hourly`
 
-`fact_air_quality_hourly_estimated` key: release_id, series_id,
-interval_start_utc, metric_id, derivation_method. Original instantaneous support
-and endpoint lineage remain in metadata_json; the value has estimated interval
-support, distinct from the concentration fact. Computable-after is an earliest
-bound, not an ingestion clock.
+```sql
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_environmental_hourly (
+ release_id STRING, dataset_id STRING, location_id STRING, hour_start_utc TIMESTAMP,
+ metric STRING, unit STRING, physical_quantity STRING, value DOUBLE,
+ spatial_coverage DOUBLE, input_run_ids ARRAY<STRING>, input_snapshot_id BIGINT,
+ temporal_support STRING, aggregation_policy STRING,
+ vertical_support STRING, source_resolution_minutes INT, quality_status STRING, missing_reason STRING
+) USING iceberg PARTITIONED BY (release_id, days(hour_start_utc))
+LOCATION 's3a://lakehouse/{{schema}}/fact_environmental_hourly'
+TBLPROPERTIES ('format-version'='2');
+```
 
-`fact_model_aqi_hourly` and `fact_model_aqi_daily` keys include release, series,
-period, method_version and applicability_profile. These separate facts preserve
-existing reference-mart join grains. Components and included/excluded pollutants
-are stored in metadata_json. Exact types/partition clauses are in gold.sql.
+### `mart_environmental_daily`
 
-`serve_air_quality_daily` is created by historical_projection.py from the daily
-mart schema plus compatibility_id and partitions by months(aqi_date_local).
-Its canonical key includes compatibility, series, date, pollutant, AQI method
-and profile. `gold_serving_manifest` records timeline/channel, pinned snapshot
-mapping, decoded source manifest and build timestamp. A single registry append
-publishes a complete projection. No table head is a serving pointer.
+```sql
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.mart_environmental_daily (
+ release_id STRING, dataset_id STRING, location_id STRING, metric STRING,
+ unit STRING, physical_quantity STRING, period_start_local DATE,
+ value_sum DOUBLE, valid_samples BIGINT, minimum DOUBLE, maximum DOUBLE,
+ value DOUBLE, aggregation_policy STRING
+) USING iceberg PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/mart_environmental_daily'
+TBLPROPERTIES ('format-version'='2');
+```
 
-Projected cursors are v3 keysets with timeline and serving-snapshot identity.
-Legacy v1/v2 cursors keep their original canonical OFFSET semantics. Monthly
-reads aggregate daily sufficient statistics; no monthly AQI is introduced.
+### `mart_environmental_monthly`
 
-### Six-pollutant model AQI v2
+```sql
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.mart_environmental_monthly (
+ release_id STRING, dataset_id STRING, location_id STRING, metric STRING,
+ unit STRING, physical_quantity STRING, period_start_local DATE,
+ value_sum DOUBLE, valid_samples BIGINT, minimum DOUBLE, maximum DOUBLE,
+ value DOUBLE, aggregation_policy STRING
+) USING iceberg PARTITIONED BY (release_id)
+LOCATION 's3a://lakehouse/{{schema}}/mart_environmental_monthly'
+TBLPROPERTIES ('format-version'='2');
+```
 
-No physical migration is required: model fact keys already include method/profile.
-`cams-model-aqi-trapezoidal-v2` / `cams_model_six_pollutants_v2` adds CO, NO2, SO2
-and O3 participation alongside PM2.5/PM10. Components remain in metadata_json:
-six hourly components and seven daily bases (O3 max1h and max8h). Gas vertical
-support remains model_level_60; source temporal support stays instantaneous.
-Retired PM-only release snapshots remain unchanged for direct archival inspection. The executable model engine/API support v2 only and reject the retired method.
+### `fact_air_quality_hourly_estimated`
+
+```sql
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_air_quality_hourly_estimated (
+ release_id STRING NOT NULL, series_id STRING NOT NULL, metric_id STRING NOT NULL,
+ pollutant STRING NOT NULL, interval_start_utc TIMESTAMP NOT NULL, interval_end_utc TIMESTAMP NOT NULL,
+ value DOUBLE, unit STRING NOT NULL, derivation_method STRING NOT NULL,
+ status STRING NOT NULL, missing_reason STRING, computable_after_utc TIMESTAMP NOT NULL,
+ metadata_json STRING NOT NULL, input_lineage_json STRING NOT NULL
+) USING iceberg PARTITIONED BY (release_id, months(interval_start_utc))
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
+```
+
+### `fact_model_aqi_hourly`
+
+```sql
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_model_aqi_hourly (
+ release_id STRING NOT NULL, series_id STRING NOT NULL, hour_start_utc TIMESTAMP NOT NULL,
+ method_version STRING NOT NULL, applicability_profile STRING NOT NULL, aqi_origin STRING NOT NULL,
+ aqi INT, category STRING, color STRING, status STRING NOT NULL, missing_reason STRING,
+ computable_after_utc TIMESTAMP NOT NULL, metadata_json STRING NOT NULL, input_lineage_json STRING NOT NULL
+) USING iceberg PARTITIONED BY (release_id, months(hour_start_utc))
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
+```
+
+### `fact_model_aqi_daily`
+
+```sql
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_model_aqi_daily (
+ release_id STRING NOT NULL, series_id STRING NOT NULL, aqi_date_local DATE NOT NULL,
+ method_version STRING NOT NULL, applicability_profile STRING NOT NULL, aqi_origin STRING NOT NULL,
+ aqi INT, category STRING, color STRING, status STRING NOT NULL, missing_reason STRING,
+ computable_after_utc TIMESTAMP NOT NULL, metadata_json STRING NOT NULL, input_lineage_json STRING NOT NULL
+) USING iceberg PARTITIONED BY (release_id, months(aqi_date_local))
+TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
+```
+
+### `gold_serving_manifest`
+
+```sql
+CREATE TABLE IF NOT EXISTS nessie.{{schema}}.gold_serving_manifest (
+ timeline_id STRING NOT NULL, channel STRING NOT NULL, snapshots_json STRING NOT NULL,
+ source_manifest_json STRING NOT NULL, built_at TIMESTAMP NOT NULL
+) USING iceberg TBLPROPERTIES ('format-version'='2');
+```
+
+## Daily serving projection
+
+`serve_air_quality_daily` is created by
+[historical_projection.py](../../spark/jobs/gold/historical_projection.py),
+using daily mart fields plus `compatibility_id`, partitioned by
+`months(aqi_date_local)`. `gold_serving_manifest` pins its snapshot and source
+timeline; table heads do not define the published projection.
+
+Projected v3 cursors use keysets and pin timeline/snapshot identity. Older
+canonical cursors retain their original read path. Monthly values compose daily
+sum/count statistics. Model AQI is read from its separate versioned facts.
+
+## CAMS model AQI v2
+
+Method `cams-model-aqi-trapezoidal-v2`, profile
+`cams_model_six_pollutants_v2`, includes PM2.5, PM10, CO, NO2, SO2 and O3.
+Estimated interval facts preserve original instantaneous support and endpoint
+lineage in metadata. `computable_after_utc` is an earliest calculation bound,
+not an ingestion clock. Gases retain model-level-60 support; no station-reference
+eligibility is granted. The engine/API support v2 only. Old snapshots retain
+their original identities and are not relabelled.

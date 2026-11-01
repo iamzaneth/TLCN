@@ -74,5 +74,5 @@ npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
 
-Xem [hướng dẫn dữ liệu và kiểm thử](../docs/dashboard/data-processing.md#5-kiểm-thử-cho-người-phát-triển)
-để chạy kiểm tra trình duyệt hoặc đối chiếu API với nguồn GRIB.
+Xem [hướng dẫn dữ liệu và kiểm thử](../scripts/README.md)
+để cài dependencies kiểm thử và chọn đúng bộ kiểm tra Gold/trình duyệt.

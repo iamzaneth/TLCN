@@ -1,18 +1,20 @@
-# Model AQI integration
+# AQI mô hình trên dashboard
 
-The province calendar offers explicit reference and CAMS six-pollutant v2 selection. The retired PM-only option is removed.
-Model data comes from published Gold daily facts through FastAPI; the browser
-performs no concentration derivation or AQI computation. Method/origin are in
-calendar tooltips, and the model selection displays its scientific label.
-Reference is the initial selection. Missing daily values remain missing.
+Frontend đọc AQI đã materialize trong Gold qua FastAPI; browser không tự chuyển
+đổi nồng độ hoặc tính AQI. Phương pháp CAMS hiện tại là
+`cams-model-aqi-trapezoidal-v2`, profile `cams_model_six_pollutants_v2`, gồm
+PM2.5, PM10, CO, NO₂, SO₂, O₃. Giao diện giữ nhãn model-estimated và caveat khí
+ở model level 60; không trình bày như quan trắc trạm.
 
-Calendar caching requires an explicit timeline ID. Requests are abortable and
-responses from an earlier province/method selection cannot replace current data.
-The existing shared detail/calendar components serve both dashboard roles.
+Lịch ở trang tỉnh mặc định chọn model khi source là CAMS, có tùy chọn VN_AQI
+tham chiếu riêng. Phân bố AQI CAMS trên dashboard chọn cùng method v2. Model
+facts và reference concentration marts vẫn là các hợp đồng riêng. AQI tháng
+không được tính bằng trung bình AQI ngày/giờ.
 
-Model map overlays, default-model selection and admin KPI integration require
-live Gold validation and remain unfinished. The existing dashboards continue to
-read their reference/concentration contracts; do not substitute one method into
-those fields without preserving origin, profile and interval semantics.
+Calendar requests pin timeline, compatibility, series và method khi có. Request
+có thể hủy; response của lựa chọn tỉnh/method trước không thay dữ liệu hiện tại.
+Tooltip giữ ngày, source, method, origin, status và missing reason. Missing giữ
+trống. Cả hai vai trò User/Admin dùng chung calendar/detail components.
 
-The v2 calendar explicitly labels all six pollutants and retains the level-60 gas caveat. Its requests pin the selected method version; retired method requests are rejected rather than used as a fallback.
+Xem [luồng dữ liệu](../docs/dashboard/data-processing.md),
+[Gold](../docs/lakehouse/GOLD.md) và [chạy FE/BE](../docs/dashboard/run-dashboard.md).
