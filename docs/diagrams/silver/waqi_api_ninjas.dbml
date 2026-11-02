@@ -1,0 +1,133 @@
+// Simplified logical ERD derived from lakehouse/silver/silver.sql.
+// PK, unique, and Ref declarations are application-enforced logical
+// constraints; Apache Iceberg does not enforce physical PK/FK constraints.
+
+Project silver_waqi_api_ninjas {
+  database_type: 'Spark SQL / Apache Iceberg'
+  Note: 'Thesis view of WAQI historical/live observations and API Ninjas city proxies.'
+}
+
+Table variable {
+  variable_id STRING [pk, not null]
+  canonical_name STRING [not null]
+  measurement_kind STRING [not null]
+  native_unit STRING
+  standard_unit STRING
+}
+
+Table waqi_station {
+  station_id STRING [pk, not null]
+  station_name STRING [not null]
+  location_label STRING [not null]
+  admin_unit_version_id STRING
+  admin_code STRING
+  latitude DOUBLE
+  longitude DOUBLE
+  timezone STRING
+  metadata_status STRING [not null]
+}
+
+Table waqi_daily_observation {
+  dataset_id STRING [not null]
+  station_id STRING [not null]
+  observation_date DATE [not null]
+  variable_id STRING [not null]
+  aqi_value INT
+  missing_reason STRING
+  qc_flag STRING [not null]
+
+  indexes {
+    (dataset_id, station_id, observation_date, variable_id) [pk, name: 'pk_waqi_daily_observation']
+  }
+}
+
+Table waqi_hourly_observation {
+  observation_id STRING [unique, not null, note: 'Deterministic hash of the logical key']
+  dataset_id STRING [not null]
+  station_id STRING [not null]
+  observation_time_utc TIMESTAMP [not null]
+  overall_aqi INT
+  dominant_pollutant_variable_id STRING
+  collected_at_utc TIMESTAMP [not null]
+  qc_flag STRING [not null]
+
+  indexes {
+    (dataset_id, station_id, observation_time_utc) [pk, name: 'pk_waqi_hourly_observation']
+  }
+}
+
+Table waqi_hourly_measurement {
+  observation_id STRING [not null]
+  dataset_id STRING [not null]
+  station_id STRING [not null]
+  observation_time_utc TIMESTAMP [not null]
+  variable_id STRING [not null]
+  value_native DOUBLE
+  value_standard DOUBLE
+  missing_reason STRING
+  qc_flag STRING [not null]
+
+  indexes {
+    (dataset_id, station_id, observation_time_utc, variable_id) [pk, name: 'pk_waqi_hourly_measurement']
+  }
+}
+
+Table province_air_quality_location {
+  dataset_id STRING [not null]
+  proxy_location_id STRING [unique, not null]
+  source_location_id STRING [not null]
+  admin_unit_version_id STRING [not null]
+  admin_code STRING [not null]
+  query_city STRING [not null]
+  query_latitude DOUBLE [not null]
+  query_longitude DOUBLE [not null]
+  spatial_representation STRING [not null]
+
+  indexes {
+    (dataset_id, source_location_id) [pk, name: 'pk_province_air_quality_location']
+  }
+}
+
+Table province_air_quality_hourly_observation {
+  observation_id STRING [unique, not null, note: 'Deterministic hash of the logical key']
+  dataset_id STRING [not null]
+  proxy_location_id STRING [not null]
+  admin_unit_version_id STRING [not null]
+  snapshot_hour_utc TIMESTAMP [not null]
+  collected_at_utc TIMESTAMP [not null]
+  overall_aqi INT [not null]
+  validation_status STRING [not null]
+  qc_flag STRING [not null]
+
+  indexes {
+    (dataset_id, proxy_location_id, snapshot_hour_utc) [pk, name: 'pk_province_air_quality_hourly_observation']
+  }
+}
+
+Table province_air_quality_hourly_measurement {
+  observation_id STRING [not null]
+  dataset_id STRING [not null]
+  proxy_location_id STRING [not null]
+  snapshot_hour_utc TIMESTAMP [not null]
+  variable_id STRING [not null]
+  value_native DOUBLE
+  value_standard DOUBLE
+  missing_reason STRING
+  qc_flag STRING [not null]
+
+  indexes {
+    (observation_id, variable_id) [pk, name: 'pk_province_air_quality_hourly_measurement']
+  }
+}
+
+Ref: waqi_daily_observation.station_id > waqi_station.station_id
+Ref: waqi_daily_observation.variable_id > variable.variable_id
+Ref: waqi_hourly_observation.station_id > waqi_station.station_id
+Ref: waqi_hourly_observation.dominant_pollutant_variable_id > variable.variable_id
+Ref: waqi_hourly_measurement.observation_id > waqi_hourly_observation.observation_id
+Ref: waqi_hourly_measurement.station_id > waqi_station.station_id
+Ref: waqi_hourly_measurement.variable_id > variable.variable_id
+Ref: province_air_quality_hourly_observation.proxy_location_id > province_air_quality_location.proxy_location_id
+Ref: province_air_quality_hourly_measurement.observation_id > province_air_quality_hourly_observation.observation_id
+Ref: province_air_quality_hourly_measurement.proxy_location_id > province_air_quality_location.proxy_location_id
+Ref: province_air_quality_hourly_measurement.variable_id > variable.variable_id

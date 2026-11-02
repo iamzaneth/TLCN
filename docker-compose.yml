@@ -13,6 +13,11 @@ x-airflow-common: &airflow-common
     AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "true"
     AIRFLOW__WEBSERVER__SHOW_TRIGGER_FORM_IF_NO_PARAMS: "true"
     AIRFLOW__CORE__HIDE_SENSITIVE_VAR_CONN_FIELDS: "true"
+    # This repository can live on an NTFS mount whose files are presented as
+    # the host user rather than Airflow's UID 50000. Keep task logs writable
+    # when Airflow creates nested DAG/run/task directories on that mount.
+    AIRFLOW__LOGGING__FILE_TASK_HANDLER_NEW_FOLDER_PERMISSIONS: "0o777"
+    AIRFLOW__LOGGING__FILE_TASK_HANDLER_NEW_FILE_PERMISSIONS: "0o666"
     AWS_CONNECTION_STRING: ${AWS_CONNECTION_STRING}
     AWS_SECRET_KEY: ${AWS_SECRET_KEY}
     MINIO_ROOT_USER: ${MINIO_ROOT_USER}

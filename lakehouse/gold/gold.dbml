@@ -1,0 +1,393 @@
+// Generated from gold.sql.
+// Iceberg storage, partitioning, location, and table properties are physical
+// concerns and are intentionally omitted from this logical DBML model.
+// The source SQL defines no primary keys or foreign keys, so none are inferred.
+
+Project gold {
+  database_type: 'Spark / Iceberg'
+  Note: 'Logical Gold-layer schema converted from Spark SQL'
+}
+
+Table dim_admin_unit {
+  release_id varchar [not null]
+  admin_unit_version_id varchar [not null]
+  admin_code varchar [not null]
+  name_vi varchar [not null]
+  parent_admin_unit_version_id varchar
+  admin_level int [not null]
+  snapshot_date date [not null]
+  boundary_hash varchar
+}
+
+Table dim_geo_component {
+  release_id varchar [not null]
+  geo_component_id varchar [not null]
+  parent_admin_unit_version_id varchar [not null]
+  component_kind varchar [not null]
+  component_name varchar [not null]
+  geometry_hash varchar [not null]
+  area_m2 double [not null]
+  boundary_wkb binary [not null]
+  geography_policy_version varchar [not null]
+}
+
+Table dim_location {
+  release_id varchar [not null]
+  location_id varchar [not null]
+  admin_unit_version_id varchar
+  name varchar [not null]
+  admin_code varchar
+  location_kind varchar [not null]
+  spatial_representation varchar [not null]
+  mapping_status varchar [not null]
+}
+
+Table dim_air_quality_series {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  dataset_id varchar [not null]
+  location_id varchar [not null]
+  source_system varchar [not null]
+  source_contract_version varchar [not null]
+  source_resolution_minutes int [not null]
+  temporal_support varchar [not null]
+  applicability_profile varchar [not null]
+  spatial_policy_version varchar [not null]
+}
+
+Table dim_metric {
+  release_id varchar [not null]
+  metric_id varchar [not null]
+  pollutant varchar [not null]
+  measurement_kind varchar [not null]
+  unit varchar [not null]
+  vertical_support varchar [not null]
+  unit_policy_version varchar [not null]
+}
+
+Table bridge_source_variable_metric {
+  release_id varchar [not null]
+  dataset_id varchar [not null]
+  variable_id varchar [not null]
+  source_column varchar [not null]
+  metric_id varchar [not null]
+  source_unit varchar [not null]
+  standard_unit varchar [not null]
+  metric_policy_version varchar [not null]
+}
+
+Table dim_date {
+  release_id varchar [not null]
+  calendar_date date [not null]
+  calendar_year int [not null]
+  calendar_month int [not null]
+  calendar_quarter int [not null]
+  days_in_month int [not null]
+}
+
+Table dim_hour {
+  release_id varchar [not null]
+  hour_start_utc timestamp [not null]
+  hour_end_utc timestamp [not null]
+  date_utc date [not null]
+  date_vn date [not null]
+  hour_vn int [not null]
+}
+
+Table dim_aqi_method {
+  release_id varchar [not null]
+  method_version varchar [not null]
+  reference_url varchar [not null]
+  reference_sha256 varchar [not null]
+  calendar_timezone varchar [not null]
+  policies_json varchar [not null]
+}
+
+Table fact_air_quality_hourly {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  hour_start_utc timestamp [not null]
+  metric_id varchar [not null]
+  pollutant varchar [not null]
+  value double
+  unit varchar [not null]
+  observed_at_utc timestamp [not null]
+  source_resolution_minutes int [not null]
+  temporal_support varchar [not null]
+  spatial_representation varchar [not null]
+  vertical_support varchar [not null]
+  reference_eligible boolean [not null]
+  source_dataset varchar [not null]
+  quality_status varchar [not null]
+  missing_reason varchar
+  spatial_coverage_ratio double
+  grid_cells int
+  effective_cells double
+  input_run_ids "array<string>" [not null]
+  input_snapshot_id bigint [not null]
+}
+
+Table fact_aqi_pollutant_hourly {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  pollutant varchar [not null]
+  basis varchar [not null]
+  concentration double
+  sub_index int
+  raw_index double
+  bp_low double
+  bp_high double
+  index_low int
+  index_high int
+  input_count int [not null]
+  expected_count int [not null]
+  completeness double [not null]
+  weight double
+  window_start timestamp [not null]
+  window_end timestamp [not null]
+  status varchar [not null]
+  missing_reason varchar
+  method_version varchar [not null]
+  applicability_profile varchar [not null]
+  input_lineage_json varchar [not null]
+  aqi_origin varchar
+  aqi_provider varchar
+  provider_aqi_scheme varchar
+  provider_sub_index double
+  observed_at_utc timestamp
+  scheduled_at_utc timestamp
+  collected_at_utc timestamp
+  observation_time_kind varchar
+  hour_start_utc timestamp [not null]
+}
+
+Table fact_aqi_hourly {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  aqi int
+  dominant_pollutants "array<string>" [not null]
+  status varchar [not null]
+  missing_reason varchar
+  category varchar
+  category_label varchar
+  color varchar
+  method_version varchar [not null]
+  applicability_profile varchar [not null]
+  input_lineage_json varchar [not null]
+  aqi_origin varchar
+  aqi_provider varchar
+  provider_aqi_scheme varchar
+  observed_at_utc timestamp
+  scheduled_at_utc timestamp
+  collected_at_utc timestamp
+  observation_time_kind varchar
+  hour_start_utc timestamp [not null]
+}
+
+Table fact_aqi_pollutant_daily {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  pollutant varchar [not null]
+  basis varchar [not null]
+  concentration double
+  sub_index int
+  raw_index double
+  bp_low double
+  bp_high double
+  index_low int
+  index_high int
+  input_count int [not null]
+  expected_count int [not null]
+  completeness double [not null]
+  weight double
+  window_start timestamp [not null]
+  window_end timestamp [not null]
+  status varchar [not null]
+  missing_reason varchar
+  method_version varchar [not null]
+  applicability_profile varchar [not null]
+  input_lineage_json varchar [not null]
+  aqi_origin varchar
+  aqi_provider varchar
+  provider_aqi_scheme varchar
+  aqi_date_local date [not null]
+}
+
+Table fact_aqi_daily {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  aqi int
+  dominant_pollutants "array<string>" [not null]
+  status varchar [not null]
+  missing_reason varchar
+  category varchar
+  category_label varchar
+  color varchar
+  method_version varchar [not null]
+  applicability_profile varchar [not null]
+  input_lineage_json varchar [not null]
+  aqi_origin varchar
+  aqi_provider varchar
+  provider_aqi_scheme varchar
+  aqi_date_local date [not null]
+}
+
+Table bridge_cams_region_weight {
+  cache_key varchar [not null]
+  grid_id varchar [not null]
+  grid_point_id bigint [not null]
+  location_id varchar [not null]
+  boundary_hash varchar [not null]
+  method_version varchar [not null]
+  intersection_area_m2 double [not null]
+  region_area_m2 double [not null]
+  area_fraction double [not null]
+  latitude_increment double [not null]
+  longitude_increment double [not null]
+}
+
+Table fact_waqi_station_daily_native {
+  release_id varchar [not null]
+  dataset_id varchar [not null]
+  station_id varchar [not null]
+  observation_date date [not null]
+  variable_id varchar [not null]
+  pollutant varchar [not null]
+  provider_aqi int
+  aqi_origin varchar [not null]
+  aqi_scheme varchar [not null]
+  quality_status varchar [not null]
+  missing_reason varchar
+  calendar_timezone varchar [not null]
+  input_run_id varchar [not null]
+  input_snapshot_id bigint [not null]
+}
+
+Table fact_emission_aggregate_native {
+  release_id varchar [not null]
+  aggregate_id varchar [not null]
+  dataset_id varchar [not null]
+  country_code varchar [not null]
+  period_type varchar [not null]
+  period_start date [not null]
+  period_end date [not null]
+  period_status varchar [not null]
+  aggregation_level varchar [not null]
+  sector varchar
+  subsector varchar
+  pollutant varchar [not null]
+  quantity_native double [not null]
+  unit varchar
+  unit_status varchar [not null]
+  input_run_id varchar [not null]
+  input_snapshot_id bigint [not null]
+}
+
+Table fact_emission_source_native {
+  release_id varchar [not null]
+  dataset_id varchar [not null]
+  source_id varchar [not null]
+  year_label int [not null]
+  period_start date [not null]
+  period_end date [not null]
+  period_status varchar [not null]
+  pollutant varchar [not null]
+  quantity_native double [not null]
+  source_type varchar [not null]
+  sector varchar [not null]
+  subsector varchar [not null]
+  latitude double [not null]
+  longitude double [not null]
+  admin_code varchar
+  geographic_mapping_status varchar [not null]
+  unit varchar
+  unit_status varchar [not null]
+  input_run_id varchar [not null]
+  input_snapshot_id bigint [not null]
+}
+
+Table fact_measurement_provenance {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  hour_start_utc timestamp [not null]
+  metric_id varchar [not null]
+  source_version varchar [not null]
+  observed_at_utc timestamp
+  collected_at_utc timestamp
+  scheduled_at_utc timestamp
+  measurement_start_utc timestamp
+  measurement_end_utc timestamp
+  observation_time_kind varchar [not null]
+}
+
+Table fact_environmental_hourly {
+  release_id varchar
+  dataset_id varchar
+  location_id varchar
+  hour_start_utc timestamp
+  metric varchar
+  unit varchar
+  physical_quantity varchar
+  value double
+  spatial_coverage double
+  input_run_ids "array<string>"
+  input_snapshot_id bigint
+  temporal_support varchar
+  aggregation_policy varchar
+  vertical_support varchar
+  source_resolution_minutes int
+  quality_status varchar
+  missing_reason varchar
+}
+
+Table fact_air_quality_hourly_estimated {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  metric_id varchar [not null]
+  pollutant varchar [not null]
+  interval_start_utc timestamp [not null]
+  interval_end_utc timestamp [not null]
+  value double
+  unit varchar [not null]
+  derivation_method varchar [not null]
+  status varchar [not null]
+  missing_reason varchar
+  computable_after_utc timestamp [not null]
+  metadata_json varchar [not null]
+  input_lineage_json varchar [not null]
+}
+
+Table fact_model_aqi_hourly {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  hour_start_utc timestamp [not null]
+  method_version varchar [not null]
+  applicability_profile varchar [not null]
+  aqi_origin varchar [not null]
+  aqi int
+  category varchar
+  color varchar
+  status varchar [not null]
+  missing_reason varchar
+  computable_after_utc timestamp [not null]
+  metadata_json varchar [not null]
+  input_lineage_json varchar [not null]
+}
+
+Table fact_model_aqi_daily {
+  release_id varchar [not null]
+  series_id varchar [not null]
+  aqi_date_local date [not null]
+  method_version varchar [not null]
+  applicability_profile varchar [not null]
+  aqi_origin varchar [not null]
+  aqi int
+  category varchar
+  color varchar
+  status varchar [not null]
+  missing_reason varchar
+  computable_after_utc timestamp [not null]
+  metadata_json varchar [not null]
+  input_lineage_json varchar [not null]
+}
+
