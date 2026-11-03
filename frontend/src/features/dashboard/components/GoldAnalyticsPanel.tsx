@@ -30,12 +30,15 @@ export function GoldAnalyticsPanel({metadata,pollutant,provinceCode}:{metadata?:
     if(provinceCode!=='all')distribution.set('admin_code',provinceCode)
     async function read(path:string) {
       const response=await fetch(path,{signal:controller.signal})
-      if(!response.ok)throw new Error(`Gold analytics HTTP ${response.status}`)
+      if(!response.ok)throw new Error('Chưa tải được phân tích chất lượng dữ liệu. Vui lòng thử lại sau.')
       return response.json()
     }
     Promise.all([read(`/api/gold/history/quality?${params}`),read(`/api/gold/history/aqi-distribution?${distribution}`)])
-      .then(([quality,distribution])=>{if(!controller.signal.aborted)setState({key,quality:quality.rows,distribution,error:null})})
-      .catch((error:unknown)=>{if(!controller.signal.aborted)setState({key,quality:[],distribution:null,error:error instanceof Error?error.message:'Không thể đọc Gold analytics'})})
+      .then(([quality,distribution])=>{
+        if (!Array.isArray(quality?.rows) || !distribution || typeof distribution.counts !== 'object' || !distribution.counts) throw new Error('Dữ liệu phân tích chưa hợp lệ.')
+        if(!controller.signal.aborted)setState({key,quality:quality.rows,distribution,error:null})
+      })
+      .catch(()=>{if(!controller.signal.aborted)setState({key,quality:[],distribution:null,error:'Chưa tải được phân tích chất lượng dữ liệu. Vui lòng thử lại sau.'})})
     return ()=>controller.abort()
   },[timeline,compatibility,start,end,provinceCode,source,key])
   if(!timeline)return null
@@ -44,13 +47,13 @@ export function GoldAnalyticsPanel({metadata,pollutant,provinceCode}:{metadata?:
   const valid=rows.reduce((sum,row)=>sum+row.valid_measurements,0),expected=rows.reduce((sum,row)=>sum+row.expected_hours,0)
   return <section className="my-4 rounded-card border border-border bg-surface p-4" aria-label="Chất lượng nguồn và phân bố AQI ngày">
     <h2 className="text-sm font-semibold text-heading">Chất lượng nguồn và phân bố AQI ngày</h2>
-    <p className="mt-1 text-xs text-muted">Ngày Việt Nam bao phủ khoảng đang đọc: {start && new Date(start).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} → {end && new Date(end).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} (Asia/Ho_Chi_Minh, end exclusive). Coverage tính trên tất cả chuỗi đã công bố; không đồng nghĩa độ chính xác quan trắc.</p>
-    <p className="mt-1 text-xs text-muted">Coverage so với lịch phân tích 24 giờ/ngày. Nguồn native 3 giờ chỉ có 8 thời điểm/ngày; các slot còn lại không có observation, không tự chứng minh lỗi thu thập. QC invalid và thiếu giá trị được đếm riêng.</p>
-    {!ready?<p role="status">Đang đọc Gold analytics…</p>:state.error?<p role="alert">{state.error}</p>:<>
-      <p className="mt-2 text-sm">Mẫu hợp lệ {valid.toLocaleString('vi-VN')} / {expected.toLocaleString('vi-VN')} giờ kỳ vọng{expected?` · ${(100*valid/expected).toFixed(1)}%`:''} · Không dùng được {rows.reduce((sum,row)=>sum+row.missing_hours,0)} · Không có observation {rows.every(row=>typeof row.absent_slots==='number') ? rows.reduce((sum,row)=>sum+(row.absent_slots??0),0) : 'chưa xác minh'} · Thiếu giá trị {rows.every(row=>typeof row.missing_value_slots==='number') ? rows.reduce((sum,row)=>sum+(row.missing_value_slots??0),0) : 'chưa xác minh'} · QC invalid {rows.reduce((sum,row)=>sum+row.invalid_measurements,0)}</p>
-      <p className="mt-1 text-xs text-muted">AQI theo tỉnh đang chọn: {state.distribution?.series_days ?? 0} series-days; mỗi series/ngày/method chỉ đếm một lần.</p>
-      <ul className="mt-2 flex flex-wrap gap-3 text-xs">{Object.entries(state.distribution?.counts ?? {}).map(([category,count])=><li key={category}>{labels[category]??category}: <strong>{count}</strong></li>)}</ul>
-      {metadata?.missingScopes?.length ? <p className="mt-2 text-xs text-muted">Có {metadata.missingScopes.length} khoảng chưa công bố hoặc đã rút lại; không đưa vào coverage của series-days đã công bố.</p>:null}
+    <p className="mt-1 text-xs text-muted">Khoảng thời gian: {start && new Date(start).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} → {end && new Date(Date.parse(end)-1).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} · giờ Việt Nam. Độ phủ thể hiện mức đầy đủ của dữ liệu, không phải độ chính xác của mô hình.</p>
+    <p className="mt-1 text-xs text-muted">Độ phủ được tính theo 24 mốc giờ mỗi ngày. Số mẫu thực tế phụ thuộc tần suất của nguồn; dữ liệu thiếu và dữ liệu không hợp lệ được thống kê riêng.</p>
+    {!ready?<p role="status">Đang tải phân tích chất lượng dữ liệu…</p>:state.error?<p role="alert">{state.error}</p>:<>
+      <p className="mt-2 text-sm">Mẫu hợp lệ {valid.toLocaleString('vi-VN')} / {expected.toLocaleString('vi-VN')} giờ kỳ vọng{expected?` · ${(100*valid/expected).toFixed(1)}%`:''} · Không dùng được {rows.reduce((sum,row)=>sum+row.missing_hours,0)} · Chưa có mẫu {rows.every(row=>typeof row.absent_slots==='number') ? rows.reduce((sum,row)=>sum+(row.absent_slots??0),0) : 'chưa xác minh'} · Thiếu giá trị {rows.every(row=>typeof row.missing_value_slots==='number') ? rows.reduce((sum,row)=>sum+(row.missing_value_slots??0),0) : 'chưa xác minh'} · Không hợp lệ {rows.reduce((sum,row)=>sum+row.invalid_measurements,0)}</p>
+      <p className="mt-1 text-xs text-muted">Tổng lượt dữ liệu AQI theo ngày trong phạm vi đã chọn: {state.distribution?.series_days ?? 0}. Mỗi bộ dữ liệu được tính một lần cho mỗi ngày và phương pháp.</p>
+      <ul className="mt-2 flex flex-wrap gap-3 text-xs">{Object.entries(state.distribution?.counts ?? {}).map(([category,count])=><li key={category}>{labels[category]??'Chưa phân loại'}: <strong>{count}</strong></li>)}</ul>
+      {metadata?.missingScopes?.length ? <p className="mt-2 text-xs text-muted">Có {metadata.missingScopes.length} khoảng chưa có dữ liệu được công bố; các khoảng này không được đưa vào thống kê độ phủ.</p>:null}
     </>}
   </section>
 }

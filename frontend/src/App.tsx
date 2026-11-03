@@ -5,12 +5,14 @@ const AdminDashboard = lazy(() =>
 )
 const ProvinceDetail = lazy(() => import('./pages/ProvinceDetail'))
 const UserDashboard = lazy(() => import('./pages/user/UserDashboard'))
+const AdminEmissions = lazy(() => import('./pages/admin/AdminEmissions'))
 
 function dashboardForPath(pathname: string) {
   const path = pathname.replace(/\/+$/, '') || '/'
   const province = path.match(/^\/(user|admin)\/province\/([a-zA-Z0-9_-]+)$/)
   if (province) return <ProvinceDetail role={province[1]} code={province[2]} />
   if (path === '/' || path === '/admin') return <AdminDashboard />
+  if (path === '/admin/emissions') return <AdminEmissions />
   if (path === '/user') return <UserDashboard />
   return (
     <main className="mx-auto grid min-h-screen max-w-xl place-content-center gap-4 px-6 text-center">

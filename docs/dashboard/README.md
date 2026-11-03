@@ -14,6 +14,7 @@ Silver → Spark Gold → Iceberg release/timeline → Trino → FastAPI → Rea
 | --- | --- |
 | Cài môi trường, chạy FE/BE, build và xử lý lỗi | [Chạy dashboard](run-dashboard.md) |
 | Dữ liệu, endpoint và quy ước thời gian | [Luồng xử lý](data-processing.md) |
+| Phát thải theo ngành và nguồn dành cho quản trị | [Khai thác phát thải](emissions.md) |
 | Gold, source contracts và AQI | [Mô tả Gold](../lakehouse/GOLD.md) |
 | Cấu trúc code frontend | [Frontend README](../../frontend/README.md) |
 | Cấu hình và code backend | [Backend README](../../backend/README.md) |
