@@ -58,23 +58,50 @@ Sơ đồ giữ cả nhánh WAQI lịch sử theo ngày và WAQI live theo giờ
 thể hiện riêng ở grain city proxy × snapshot hour. Các bảng alias, availability,
 boundary, ingestion và source metadata được lược bỏ để hình dễ đọc.
 
-## Gold – mục 3.9.3
+## Gold – mục 3.9.6
 
-Thư mục `gold/` dành cho các ERD Gold tinh gọn. Phạm vi hiện tại chỉ chỉnh sửa
-ba file Silver; không thay đổi hoặc suy diễn thêm mô hình Gold.
+### `gold/overview.dbml` — Hình 3.9.6a
+
+Fact Constellation tổng thể gồm bốn conformed dimensions tiêu biểu và bốn fact
+đại diện cho nồng độ, AQI, môi trường và phát thải. Nhánh phát thải đứng độc lập
+vì chưa có conformed dimension tương ứng trong Gold.
+
+### `gold/air_quality_aqi.dbml` — Hình 3.9.6b
+
+Mô hình nồng độ và AQI gồm các dimension series, metric, hour, AQI method cùng
+fact nồng độ giờ, AQI thành phần giờ, AQI tổng giờ và AQI tổng ngày. Không nối
+pollutant của AQI fact trực tiếp với `dim_metric` vì các fact đó không lưu
+`metric_id`.
+
+### `gold/cams_environmental.dbml` — Hình 3.9.6c
+
+Mô hình CAMS gồm location, series, metric, environmental fact, estimated
+concentration và hai model AQI fact. `fact_environmental_hourly.metric` là tên
+metric vật lý, không phải khóa của `dim_metric`. Model `method_version` cũng
+được giữ tại fact vì pipeline chưa materialize method CAMS tương ứng vào
+`dim_aqi_method`.
+
+### `gold/emissions.dbml` — Hình 3.9.6d
+
+Hai fact Climate TRACE giữ nguyên grain native và không có `Ref`. Gold hiện chưa
+có dimension cho emission source, pollutant, sector, country hoặc period; hai
+fact cũng không có quan hệ cha–con và không được cộng qua các hierarchy chồng
+lặp.
 
 ## Cách sử dụng
 
 1. Mở dbdiagram.io và chọn **Import → DBML**.
-2. Chọn một file trong `docs/diagrams/silver/`.
+2. Chọn một file trong `docs/diagrams/silver/` hoặc `docs/diagrams/gold/`.
 3. Sắp xếp các bảng theo chiều đọc của luận văn và xuất SVG/PDF hoặc ảnh độ
    phân giải cao.
 4. Ghi chú dưới hình rằng đây là logical ERD rút gọn; schema Iceberg đầy đủ nằm
-   trong `lakehouse/silver/silver.sql`.
+   trong `lakehouse/silver/silver.sql` hoặc `lakehouse/gold/gold.sql`.
 
 Nguồn đối chiếu:
 
 - `lakehouse/silver/silver.sql`;
 - `lakehouse/silver/README.md`;
 - `spark/jobs/silver/README.md`;
-- các Spark job tương ứng trong `spark/jobs/silver/`.
+- các Spark job tương ứng trong `spark/jobs/silver/`;
+- `lakehouse/gold/gold.sql` và `lakehouse/gold/SCHEMA.md`;
+- các Spark job tương ứng trong `spark/jobs/gold/`.

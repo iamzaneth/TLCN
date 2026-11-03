@@ -1,0 +1,148 @@
+// Hình 3.9.6b - Mô hình nồng độ chất ô nhiễm và AQI.
+// PK and Ref declarations are logical constraints enforced by ETL, not by Iceberg.
+
+Project gold_air_quality_aqi {
+  database_type: 'Spark SQL / Apache Iceberg'
+  Note: 'Concentration and reference/provider AQI facts with their directly used dimensions.'
+}
+
+Table dim_air_quality_series {
+  release_id STRING [not null]
+  series_id STRING [not null]
+  dataset_id STRING [not null]
+  location_id STRING [not null]
+  source_system STRING [not null]
+  source_contract_version STRING [not null]
+  source_resolution_minutes INT [not null]
+  temporal_support STRING [not null]
+  applicability_profile STRING [not null]
+
+  indexes {
+    (release_id, series_id) [pk, name: 'pk_dim_air_quality_series']
+  }
+}
+
+Table dim_metric {
+  release_id STRING [not null]
+  metric_id STRING [not null]
+  pollutant STRING [not null]
+  measurement_kind STRING [not null]
+  unit STRING [not null]
+  vertical_support STRING [not null]
+
+  indexes {
+    (release_id, metric_id) [pk, name: 'pk_dim_metric']
+  }
+}
+
+Table dim_hour {
+  release_id STRING [not null]
+  hour_start_utc TIMESTAMP [not null]
+  hour_end_utc TIMESTAMP [not null]
+  date_utc DATE [not null]
+  date_vn DATE [not null]
+  hour_vn INT [not null]
+
+  indexes {
+    (release_id, hour_start_utc) [pk, name: 'pk_dim_hour']
+  }
+}
+
+Table dim_aqi_method {
+  release_id STRING [not null]
+  method_version STRING [not null]
+  reference_url STRING [not null]
+  calendar_timezone STRING [not null]
+
+  indexes {
+    (release_id, method_version) [pk, name: 'pk_dim_aqi_method']
+  }
+}
+
+Table fact_air_quality_hourly {
+  release_id STRING [not null]
+  series_id STRING [not null]
+  hour_start_utc TIMESTAMP [not null]
+  metric_id STRING [not null]
+  pollutant STRING [not null]
+  value DOUBLE
+  unit STRING [not null]
+  observed_at_utc TIMESTAMP [not null]
+  quality_status STRING [not null]
+  missing_reason STRING
+  spatial_coverage_ratio DOUBLE
+
+  indexes {
+    (release_id, series_id, hour_start_utc, metric_id) [pk, name: 'pk_fact_air_quality_hourly']
+  }
+}
+
+Table fact_aqi_pollutant_hourly {
+  release_id STRING [not null]
+  series_id STRING [not null]
+  hour_start_utc TIMESTAMP [not null]
+  pollutant STRING [not null]
+  basis STRING [not null]
+  method_version STRING [not null]
+  applicability_profile STRING [not null]
+  concentration DOUBLE
+  sub_index INT
+  completeness DOUBLE [not null]
+  status STRING [not null]
+  missing_reason STRING
+
+  indexes {
+    (release_id, series_id, hour_start_utc, pollutant, basis, method_version, applicability_profile) [pk, name: 'pk_fact_aqi_pollutant_hourly']
+  }
+}
+
+Table fact_aqi_hourly {
+  release_id STRING [not null]
+  series_id STRING [not null]
+  hour_start_utc TIMESTAMP [not null]
+  method_version STRING [not null]
+  applicability_profile STRING [not null]
+  aqi INT
+  dominant_pollutants "ARRAY<STRING>" [not null]
+  category STRING
+  status STRING [not null]
+  missing_reason STRING
+  aqi_origin STRING
+
+  indexes {
+    (release_id, series_id, hour_start_utc, method_version, applicability_profile) [pk, name: 'pk_fact_aqi_hourly']
+  }
+}
+
+Table fact_aqi_daily {
+  release_id STRING [not null]
+  series_id STRING [not null]
+  aqi_date_local DATE [not null]
+  method_version STRING [not null]
+  applicability_profile STRING [not null]
+  aqi INT
+  dominant_pollutants "ARRAY<STRING>" [not null]
+  category STRING
+  status STRING [not null]
+  missing_reason STRING
+  aqi_origin STRING
+
+  indexes {
+    (release_id, series_id, aqi_date_local, method_version, applicability_profile) [pk, name: 'pk_fact_aqi_daily']
+  }
+}
+
+Ref: fact_air_quality_hourly.(release_id, series_id) > dim_air_quality_series.(release_id, series_id)
+Ref: fact_air_quality_hourly.(release_id, metric_id) > dim_metric.(release_id, metric_id)
+Ref: fact_air_quality_hourly.(release_id, hour_start_utc) > dim_hour.(release_id, hour_start_utc)
+Ref: fact_aqi_pollutant_hourly.(release_id, series_id) > dim_air_quality_series.(release_id, series_id)
+Ref: fact_aqi_pollutant_hourly.(release_id, hour_start_utc) > dim_hour.(release_id, hour_start_utc)
+Ref: fact_aqi_pollutant_hourly.(release_id, method_version) > dim_aqi_method.(release_id, method_version)
+Ref: fact_aqi_hourly.(release_id, series_id) > dim_air_quality_series.(release_id, series_id)
+Ref: fact_aqi_hourly.(release_id, hour_start_utc) > dim_hour.(release_id, hour_start_utc)
+Ref: fact_aqi_hourly.(release_id, method_version) > dim_aqi_method.(release_id, method_version)
+Ref: fact_aqi_daily.(release_id, series_id) > dim_air_quality_series.(release_id, series_id)
+Ref: fact_aqi_daily.(release_id, method_version) > dim_aqi_method.(release_id, method_version)
+
+// fact_aqi_daily.aqi_date_local is retained as the daily grain. dim_date is
+// omitted to keep the diagram within thesis scope; no direct Ref is invented.
