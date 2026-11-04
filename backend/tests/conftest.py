@@ -1,4 +1,4 @@
-"""Explicit isolated ASGI fixture for legacy monthly analytics contract tests."""
+"""Shared isolated API fixtures; no production network or database access."""
 import pytest
 from httpx import ASGITransport, AsyncClient
 from app.main import create_app
@@ -29,3 +29,13 @@ async def client():
     app = create_app(Settings(), MonthlyFixtureRepository())
     async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as session:
         yield session
+
+
+@pytest.fixture
+def live_service():
+    from live_fixtures import create_live_service
+    service = create_live_service()
+    try:
+        yield service
+    finally:
+        service.cache.close()

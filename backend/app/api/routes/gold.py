@@ -112,3 +112,29 @@ def model_aqi(request:Request,start:datetime,end:datetime,resolution:Literal['ho
     from app.repositories.gold.history import GoldHistoryRepository
     from app.repositories.gold.model_aqi import read
     return checked(read,GoldHistoryRepository(repository(request)),resolution,start,end,admin_code,timeline_id,limit,compatibility_id,method_version)
+
+
+def provider_history_repository(request: Request):
+    """An explicit channel; never mutate the CAMS dashboard's configured repository."""
+    from app.repositories.gold.serving import GoldServingRepository
+    from app.repositories.gold.history import GoldHistoryRepository
+    base = repository(request)
+    return GoldHistoryRepository(GoldServingRepository(base.client, request.app.state.gold_schema, 'provider_air_quality'))
+
+
+@router.get('/provider/history/catalog')
+def provider_history_catalog(request: Request):
+    context = provider_history_repository(request).resolve(include_projection=False)
+    return dict(channel='provider_air_quality', published_timeline_id=context['timeline_id'],
+                segments=[{k: v for k, v in s.items() if k != 'snapshots'} for s in context['segments']])
+
+
+@router.get('/provider/history')
+def provider_history(request: Request, resolution: Resolution = 'hourly', start: datetime | None = None,
+                     end: datetime | None = None, pollutant: Pollutant = 'pm25', admin_code: str | None = None,
+                     source: Literal['waqi', 'api_ninjas'] | None = None, series_id: str | None = None,
+                     method_version: str | None = None, applicability_profile: str | None = None,
+                     compatibility_id: str | None = None, timeline_id: str | None = None, cursor: str | None = None,
+                     limit: Annotated[int, Query(ge=1, le=1000)] = 250):
+    return checked(provider_history_repository(request).air_quality, resolution, start, end, pollutant, admin_code,
+                   source, series_id, method_version, applicability_profile, compatibility_id, timeline_id, limit, cursor)

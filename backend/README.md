@@ -1,7 +1,10 @@
 # Backend FastAPI
 
-Backend phục vụ User/Admin dashboard từ Gold đã công bố qua Trino. Runtime chỉ
-đăng ký `GoldDashboardRepository`; thiếu publication hoặc lỗi Trino trả 503.
+Historical dashboards use published Gold through Trino. Live dashboards independently
+read Supabase operational data and verified private manifests. Missing Gold publication
+or Trino returns 503 only for the historical path. Repository `.env` supplies server
+defaults; process variables override it. Start with `scripts/serve_api.py` for bounded
+shutdown of notification streams.
 
 Cài và chạy từ repository root, khi Lakehouse đã sẵn:
 
@@ -11,7 +14,7 @@ backend/.venv/bin/python -m pip install -r backend/requirements.txt
 
 DASHBOARD_DATA_SOURCE=gold GOLD_SCHEMA=gold GOLD_CHANNEL=air_quality \
 GOLD_TRINO_URI=http://127.0.0.1:8083 PYTHONPATH=backend \
-backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --timeout-graceful-shutdown 5
 ```
 
 Hướng dẫn đầy đủ, biến môi trường, proxy FE và xử lý lỗi:
@@ -36,3 +39,8 @@ Cài dependencies kiểm thử và chạy tests theo
 [scripts README](../scripts/README.md). Chi tiết dữ liệu/API trong
 [luồng dashboard](../docs/dashboard/data-processing.md) và
 [Gold runbook](../lakehouse/gold/RUNBOOK.md).
+
+Live Monitoring is a separate, read-only Supabase path under `/api/live/*`.
+It starts independently of Trino; existing historical endpoints retain their Gold
+channel. See [Live serving, migration, security and verification](../docs/dashboard/live-monitoring.md)
+for server configuration, browser-safe Realtime keys and deployment instructions.
