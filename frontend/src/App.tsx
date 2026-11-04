@@ -1,19 +1,16 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useSyncExternalStore } from 'react'
 
-const AdminDashboard = lazy(() =>
-  import('./pages/admin/AdminDashboard').then((module) => ({ default: module.AdminDashboard })),
-)
+const DashboardModes = lazy(() => import('./features/live/DashboardModes').then(m => ({ default: m.DashboardModes })))
 const ProvinceDetail = lazy(() => import('./pages/ProvinceDetail'))
-const UserDashboard = lazy(() => import('./pages/user/UserDashboard'))
 const AdminEmissions = lazy(() => import('./pages/admin/AdminEmissions'))
 
 function dashboardForPath(pathname: string) {
   const path = pathname.replace(/\/+$/, '') || '/'
   const province = path.match(/^\/(user|admin)\/province\/([a-zA-Z0-9_-]+)$/)
   if (province) return <ProvinceDetail role={province[1]} code={province[2]} />
-  if (path === '/' || path === '/admin') return <AdminDashboard />
+  if (path === '/' || path === '/admin') return <DashboardModes admin />
   if (path === '/admin/emissions') return <AdminEmissions />
-  if (path === '/user') return <UserDashboard />
+  if (path === '/user') return <DashboardModes />
   return (
     <main className="mx-auto grid min-h-screen max-w-xl place-content-center gap-4 px-6 text-center">
       <h1 className="text-2xl font-semibold text-heading">Không tìm thấy trang</h1>
@@ -26,7 +23,9 @@ function dashboardForPath(pathname: string) {
   )
 }
 
+const subscribe = (listener: () => void) => { window.addEventListener('popstate', listener); return () => window.removeEventListener('popstate', listener) }
 export default function App() {
+  const pathname = useSyncExternalStore(subscribe, () => window.location.pathname, () => '/')
   return (
     <Suspense
       fallback={
@@ -35,7 +34,7 @@ export default function App() {
         </p>
       }
     >
-      {dashboardForPath(window.location.pathname)}
+      {dashboardForPath(pathname)}
     </Suspense>
   )
 }
