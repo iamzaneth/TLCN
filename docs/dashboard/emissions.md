@@ -30,10 +30,9 @@ Kiểm tra:
 PYTHONPATH=backend backend/.venv/bin/python -m pytest backend/tests/test_admin_emissions.py -q
 npm --prefix frontend test
 backend/.venv/bin/python scripts/verify_admin_emissions.py --base-url http://127.0.0.1:8027
-node scripts/check_emissions_ui.mjs /path/to/playwright/index.mjs
 ```
 
-Kiểm tra trình duyệt dùng `EMISSIONS_UI_URL` (mặc định `http://127.0.0.1:5187`),
-cần frontend proxy đến API thật. Truy vấn phát thải dùng Gold thật; trang chất
-lượng không khí dùng phản hồi lưu sẵn để kiểm tra điều hướng. Kết quả và ảnh
-được ghi dưới `reports/emissions/`.
+Các kiểm thử tính tổng/phân trang/đơn vị nằm trong backend và frontend tests.
+Kiểm chứng API ở trên dùng Gold hiện tại theo catalog, không dùng số liệu pilot
+lưu sẵn. Thao tác kiểm tra UI thủ công: chuyển pollutant/kỳ/ngành, đổi loại nguồn,
+phân trang/CSV, tìm kiếm, empty/error/retry, và kiểm tra mobile không tràn ngang.

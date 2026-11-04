@@ -103,3 +103,33 @@ spatial contracts riêng.
 Chi tiết schema: [Silver](../../lakehouse/silver/README.md),
 [Gold](../lakehouse/GOLD.md). Retry một task cần giữ DagRun và batch; không đổi
 secret giữa lúc daily run đang chạy.
+
+## Live serving and Realtime
+
+The frontend now has an independent operational Live mode. See
+[Live monitoring](../dashboard/live-monitoring.md) for the audited schema,
+transactional notification migration, RLS, source semantics and setup.
+The reviewed migration under `supabase/migrations/` has now been applied to the
+configured cloud project; existing operational grants are preserved. Existing Gold processing remains
+unchanged.
+
+## Bảo trì điểm đại diện API Ninjas
+
+Collector đọc query point từ catalog operational; cấu hình versioned nằm trong
+`supabase/config/proxy-query-points-v2.json`. Kiểm tra mã tỉnh chuẩn và tọa độ bằng
+GeoJSON hiện hành trước khi cập nhật. Không dùng độ lệch tọa độ hay centroid để
+bỏ qua kiểm tra polygon. Snapshot mới phải có manifest/hash hợp lệ trước khi
+được tính vào lớp Live; manifest và snapshot cũ không bị viết lại.
+
+Cập nhật cấu hình cloud là thao tác migration riêng bằng quyền vận hành phù hợp,
+không phải một bước của test ứng dụng. Sao lưu catalog và function definition,
+giữ manifest/snapshot lịch sử, rồi kiểm chứng collection mới bằng API/audit hiện
+hành. Các script incident dùng một lần đã được bỏ. Private backup/receipt cũ trong
+`.local/` vẫn được giữ cho truy vết và khôi phục, không phải output test để xóa.
+
+Migration `202611040002_api_ninjas_configuration_retry.sql` cho phép attempt mới
+khi catalog `updated_at_utc` mới hơn thời điểm bắt đầu run thành công gần nhất.
+Sau collection thành công với cấu hình không đổi, claim tiếp tục trả
+`already_succeeded`; advisory lock và running-run guard ngăn chạy trùng. Giữ
+function owner/grants, không sửa trạng thái run đã hoàn tất, không backdate hoặc
+copy observation cũ để tạo coverage. Không gọi collector chỉ để tái tạo báo cáo.

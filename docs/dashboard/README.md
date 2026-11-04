@@ -12,6 +12,9 @@ Silver → Spark Gold → Iceberg release/timeline → Trino → FastAPI → Rea
 
 | Nội dung | Tài liệu |
 | --- | --- |
+| Live Supabase, cache và Realtime | [Live serving](live-monitoring.md) |
+| Bản đồ Live, lớp nguồn và thời gian | [Live map](live-choropleth.md) |
+| Kiểm thử, dịch vụ thật và output tạm | [Verification](live-verification.md) |
 | Cài môi trường, chạy FE/BE, build và xử lý lỗi | [Chạy dashboard](run-dashboard.md) |
 | Dữ liệu, endpoint và quy ước thời gian | [Luồng xử lý](data-processing.md) |
 | Phát thải theo ngành và nguồn dành cho quản trị | [Khai thác phát thải](emissions.md) |

@@ -22,7 +22,7 @@ repository root, trừ nơi ghi rõ khác. Đối chiếu với code ngày 01/11
 | Silver, chuẩn hóa, QC và lineage | [Silver](lakehouse/SILVER.md) |
 | Gold, AQI, publication và timeline | [Gold](lakehouse/GOLD.md) |
 | Dashboard, dữ liệu và API | [Dashboard](dashboard/README.md), [luồng xử lý](dashboard/data-processing.md) |
-| Thu thập cloud và đồng bộ về local | [Supabase](supabase/README.md) |
+| Thu thập cloud và đồng bộ về local | [Supabase](supabase/README.md), [kiến trúc provider pipeline](architecture/supabase-daily-to-gold.md) |
 | Nguồn, grain, fields và đơn vị | [Từ điển dữ liệu](data/data-dictionary.md) |
 
 ## Tài liệu cạnh code
@@ -39,5 +39,6 @@ repository root, trừ nơi ghi rõ khác. Đối chiếu với code ngày 01/11
 | Spark config và dependencies | [Config](../spark/config/README.md), [JARs](../spark/jars/README.md) |
 
 Code, DDL và source contracts là nơi tra tham số và schema chính xác.
-`reports/` chứa kết quả kiểm tra theo từng lần chạy; số đếm và trạng thái trong
-đó không phải trạng thái dịch vụ hiện tại.
+`reports/` giữ fixture/checkpoint còn được công cụ sử dụng và output tạm được
+Git ignore. Không lưu Markdown báo cáo theo từng đợt sửa; hướng dẫn có thể chạy
+lại nằm trong `docs/`. Kết quả kiểm tra không thay thế trạng thái dịch vụ hiện tại.

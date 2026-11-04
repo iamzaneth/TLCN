@@ -34,7 +34,7 @@ DASHBOARD_DATA_SOURCE=gold \
 GOLD_TRINO_URI=http://127.0.0.1:8083 \
 GOLD_TRINO_USER=gold_api GOLD_SCHEMA=gold GOLD_CHANNEL=air_quality \
 PYTHONPATH=backend backend/.venv/bin/python -m uvicorn app.main:app \
-  --host 127.0.0.1 --port 8000 --reload
+  --host 127.0.0.1 --port 8000 --reload --timeout-graceful-shutdown 5
 ```
 
 | Biến | Mặc định | Ý nghĩa |
@@ -45,7 +45,7 @@ PYTHONPATH=backend backend/.venv/bin/python -m uvicorn app.main:app \
 | `GOLD_SCHEMA` | `gold` | Namespace Gold đã công bố |
 | `GOLD_CHANNEL` | `air_quality` | Channel phục vụ dashboard |
 
-Backend đọc environment của tiến trình, không tự nạp `.env` ở repository root.
+Backend nạp `.env` ở repository root làm cấu hình mặc định; environment của tiến trình có ưu tiên cao hơn. `TLCN_ENV_FILE` chọn file khác, hoặc đặt rỗng để chỉ dùng environment.
 Nếu đổi `TRINO_PORT`, cập nhật `GOLD_TRINO_URI` tương ứng. Nếu chạy backend trong
 Docker network, URI dùng service name `http://trino:8080`.
 
@@ -129,3 +129,5 @@ Thiếu dữ liệu giữ NULL; API không chuyển sang sample khi Gold lỗi. 
 [Gold runbook](../../lakehouse/gold/RUNBOOK.md).
 
 Dừng FE/BE bằng `Ctrl+C`; dừng hạ tầng bằng `docker compose down` để giữ dữ liệu.
+
+Live và thông báo Supabase dùng cấu hình riêng; xem [hướng dẫn Live](live-monitoring.md). Máy phát triển hiện dùng frontend :5173, proxy API :8011, và notification relay cùng origin.
