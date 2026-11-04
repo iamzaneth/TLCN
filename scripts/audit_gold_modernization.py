@@ -14,8 +14,8 @@ from app.repositories.gold.history import GoldHistoryRepository
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--uri',default='http://127.0.0.1:8083')
-    p.add_argument('--schemas',nargs='+',default=['gold','gold_pilot'])
-    p.add_argument('--output',default='reports/gold/aqi_historical_optimization/live-audit.json')
+    p.add_argument('--schemas',nargs='+',default=['gold'])
+    p.add_argument('--output',default='reports/gold/current-audit.json')
     args=p.parse_args()
     evidence=dict(checked_at_utc=datetime.now(timezone.utc).isoformat(),schemas={})
     for schema in args.schemas:

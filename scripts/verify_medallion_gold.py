@@ -69,5 +69,6 @@ for grain in ('daily','monthly'):
     period_checks[grain]='passed_sum_count_average'
 files=client.query('SELECT count(*) files,sum(file_size_in_bytes) bytes FROM '+prefix+'"fact_environmental_hourly$files"')
 out=dict(period_checks=period_checks,environmental_storage=files,release_id=rid,compared_values=len(facts),metrics=len(examples),max_relative_error=max(errors),examples=examples,release=release)
+args.output.parent.mkdir(parents=True, exist_ok=True)
 args.output.write_text(json.dumps(out,indent=2))
 print(json.dumps({k:v for k,v in out.items() if k not in ('examples','release')}))

@@ -4,30 +4,16 @@ Only gold_test* is mutated. Existing real Silver is read-only.
 """
 import json
 from pathlib import Path
-import subprocess
 import sys
-import time
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'backend'))
+from gold_test_support import run
 from app.repositories.gold.client import TrinoClient
 from app.repositories.gold.serving import GoldServingRepository
 
-BASE=['docker','compose','exec','-T','spark-master','/opt/spark/bin/spark-submit','--master','local[1]','--driver-memory','2g']
-ROOT='/opt/spark/work-dir/jobs/gold/'
 ARGS=['--schema','gold_test_hourly','--silver-schema','gold_test_silver','--adapter','normalized_hourly',
       '--contract','/opt/spark/work-dir/lakehouse/gold/contracts/normalized-hourly-v1.json',
       '--dataset-id','hourly_fixture_only','--fixture','--start-date','2026-01-02','--end-date','2026-01-04']
 REPORT=Path('reports/gold/pipeline-checks.json')
-
-
-def run(name,job,args=(),expect=0):
-    start=time.monotonic()
-    log=Path('reports/gold')/(name+'.log')
-    with log.open('w') as output:
-        result=subprocess.run(BASE+[ROOT+job]+list(args),stdout=output,stderr=subprocess.STDOUT)
-    if expect==0 and result.returncode!=0 or expect!=0 and result.returncode==0:
-        raise AssertionError((name,result.returncode,log.read_text()[-2500:]))
-    markers=[line for line in log.read_text().splitlines() if line.startswith('GOLD_')]
-    return dict(seconds=round(time.monotonic()-start,3),exit_code=result.returncode,markers=markers)
 
 
 def main():

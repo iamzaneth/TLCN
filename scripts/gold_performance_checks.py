@@ -2,6 +2,7 @@
 from datetime import datetime,timedelta
 import json
 from pathlib import Path
+from gold_test_support import output_path
 import time
 from urllib.request import Request,urlopen
 from fastapi.testclient import TestClient
@@ -77,5 +78,5 @@ def run():
     release=serving.resolve();outputs=json.loads(release['output_snapshots_json']);checks['storage']={}
     for table in ['fact_air_quality_hourly','fact_aqi_hourly','mart_air_quality_hourly','mart_air_quality_daily','mart_air_quality_monthly']:
         checks['storage'][table]=client.query('SELECT count(*) files,sum(file_size_in_bytes) bytes,sum(record_count) records FROM iceberg.'+schema+'."'+table+'$files"')[0]
-    Path('reports/gold/performance/api-month34.json').write_text(json.dumps(checks,indent=2))
+    output_path('performance/api-month34.json').write_text(json.dumps(checks,indent=2))
     print('PERFORMANCE_API_VERIFIED '+json.dumps(dict(hourly=34*31*24,daily=34*31,monthly=34,pages=len(pages),series_days=34*31)),flush=True)

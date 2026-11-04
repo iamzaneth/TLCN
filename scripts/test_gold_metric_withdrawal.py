@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'backend'))
-from test_gold_pipeline import run
+from gold_test_support import output_path, run
 from app.repositories.gold.client import TrinoClient
 from app.repositories.gold.serving import GoldServingRepository
 from app.repositories.gold.history import GoldHistoryRepository
@@ -33,5 +33,5 @@ checks['reject_metadata']=run('metric-reject','run.py',args,expect=1)
 assert repo.resolve()['timeline_id']==second['timeline_id']
 checks['result']=dict(semantic_lanes=1,so2_null_hour_statuses=48,old_snapshot_values_retained=True,
                      unreviewed_vertical_change_published=False)
-Path('reports/gold/readiness/metric-withdrawal.json').write_text(json.dumps(checks,indent=2))
+output_path('readiness/metric-withdrawal.json').write_text(json.dumps(checks,indent=2))
 print(json.dumps(checks,indent=2))

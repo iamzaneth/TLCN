@@ -8,7 +8,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'backend'))
 from app.repositories.gold.client import TrinoClient
 from app.repositories.gold.serving import GoldServingRepository
 from app.repositories.gold.history import GoldHistoryRepository
-from test_gold_pipeline import run,BASE,ROOT
+from gold_test_support import output_path, run,BASE,ROOT
 
 client=TrinoClient('http://127.0.0.1:8083')
 repo=GoldHistoryRepository(GoldServingRepository(client,'gold_test_history_v2'))
@@ -38,7 +38,7 @@ result['prepare_7day']=run('operations-prepare','tests/prepare_hourly_fixture.py
 performance=['--schema','gold_test_performance','--silver-schema','gold_test_performance_silver','--adapter','normalized_hourly',
  '--contract','/opt/spark/work-dir/lakehouse/gold/contracts/normalized-hourly-v2.json','--dataset-id','hourly_fixture_only',
  '--fixture','--start-date','2026-03-01','--end-date','2026-03-08']
-log=Path('reports/gold/readiness/performance.log')
+log=output_path('readiness/performance.log')
 with log.open('w') as output:
     process=subprocess.run(['docker','compose','exec','-T','spark-master','python3',ROOT+'tests/measure_process.py']+performance,stdout=output,stderr=subprocess.STDOUT)
 assert process.returncode==0,log.read_text()[-3000:]
@@ -51,5 +51,5 @@ start=time.monotonic();rows=GoldHistoryRepository(serving).air_quality()['rows']
 assert len(rows)==168
 result['timeline_growth']=client.query('SELECT count(*) versions,sum(length(manifest_json)) bytes,max(length(manifest_json)) max_manifest_bytes FROM iceberg.gold_test_history_v2.gold_timeline')[0]
 result['limits']='Synthetic one-location 7-day scope, local[1]/2GiB; child RSS is not aggregate Docker memory. No full archive or production throughput claim.'
-Path('reports/gold/readiness/operations-checks.json').write_text(json.dumps(result,indent=2))
+output_path('readiness/operations-checks.json').write_text(json.dumps(result,indent=2))
 print(json.dumps(result,indent=2))

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'backend'))
-from test_gold_pipeline import run
+from gold_test_support import output_path, run
 from app.repositories.gold.client import TrinoClient
 from app.repositories.gold.serving import GoldServingRepository
 from app.repositories.gold.history import GoldHistoryRepository
@@ -24,5 +24,5 @@ checks['recovery']=run('timeline-recovery','run.py',args)
 assert repo.resolve()['timeline_id']==registered[0]['timeline_id']
 assert len(repo.air_quality()['rows'])==24
 checks['committed_timeline']=registered[0]['timeline_id']
-Path('reports/gold/readiness/timeline-recovery.json').write_text(json.dumps(checks,indent=2))
+output_path('readiness/timeline-recovery.json').write_text(json.dumps(checks,indent=2))
 print(json.dumps(checks,indent=2))

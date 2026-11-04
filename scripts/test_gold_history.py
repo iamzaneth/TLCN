@@ -13,7 +13,7 @@ from app.repositories.gold.serving import GoldServingRepository
 from app.repositories.gold.history import GoldHistoryRepository
 from app.repositories.gold.dashboard import GoldDashboardRepository
 from app.services.temporal import DashboardQuery
-from test_gold_pipeline import run
+from gold_test_support import output_path, run
 
 SCHEMA=os.environ.get('GOLD_HISTORY_TEST_SCHEMA',sys.argv[1] if len(sys.argv)>1 else 'gold_test_history')
 if not SCHEMA.startswith('gold_test'):raise ValueError('Isolated test namespace required')
@@ -80,7 +80,7 @@ def main():
         assert response.status_code==200 and response.json()['series_days']==3,response.text
         response=api.get('/api/dashboard',params=dict(resolution='hourly',start=START,end='2026-01-01T16:59:59Z'))
         assert response.status_code==200,response.text
-        data=response.json();Path('reports/gold/readiness/history-dashboard.json').write_text(json.dumps(data,indent=2))
+        data=response.json();output_path('readiness/history-dashboard.json').write_text(json.dumps(data,indent=2))
         checks['dashboard']=dict(provinces=len(data['provinceSnapshots']),points=len(data['dashboardTrendRecords']))
         assert checks['dashboard']==dict(provinces=34,points=72)
     # Explicit withdrawal is a tombstone, never fallback to an older chunk.
@@ -91,6 +91,6 @@ def main():
     checks['restore_timeline']=run('history-restore','activate_release.py',['--schema',SCHEMA,'--timeline-id',saved['timeline_id']])
     checks['retention']=run('history-retention','manage_timeline.py',['--schema',SCHEMA,'--action','retention'])
     checks['final_counts']=dict(hourly=len(read()['rows']),daily=len(read('daily')['rows']),monthly=len(read('monthly')['rows']))
-    Path('reports/gold/readiness/history-checks.json').write_text(json.dumps(checks,indent=2))
+    output_path('readiness/history-checks.json').write_text(json.dumps(checks,indent=2))
     print(json.dumps(checks,indent=2))
 if __name__=='__main__':main()

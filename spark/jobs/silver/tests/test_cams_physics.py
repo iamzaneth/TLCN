@@ -13,7 +13,7 @@ from cams_physics import (
     half_level_pressure, hybrid_coefficients, model_level_pressure,
     normalize_fields, virtual_temperature,
 )
-from test_cams_cube import messages
+from cams_fixtures import messages
 
 
 class CamsPhysicsTests(unittest.TestCase):

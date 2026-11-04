@@ -4,6 +4,7 @@ from datetime import datetime,timedelta,timezone
 import hashlib
 import json
 from pathlib import Path
+from gold_test_support import output_path
 import resource
 import sys
 import time
@@ -84,5 +85,5 @@ def main():
                   sql_bytes=sum(len(s.encode()) for s in client.statements),max_scans=max(s.count('FOR VERSION AS OF') for s in client.statements),
                   process_max_rss_kib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
         result['cases'].append(case);print(json.dumps(case),flush=True)
-    Path('reports/gold/performance/timeline-'+label+'.json').write_text(json.dumps(result,indent=2))
+    output_path('performance/timeline-'+label+'.json').write_text(json.dumps(result,indent=2))
 if __name__=='__main__':main()
