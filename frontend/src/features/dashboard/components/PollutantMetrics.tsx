@@ -9,8 +9,8 @@ export function PollutantMetricCard({ pollutant, value, unit, selected, onSelect
   </button>
 }
 
-export function PollutantMetrics({ metrics, metadata, selected, onSelect, pollutants = BASIC_POLLUTANTS }: { metrics: Record<Pollutant, number | null>; metadata?: DashboardMetadata['metrics']; selected: Pollutant; onSelect: (pollutant: Pollutant) => void; pollutants?: Pollutant[] }) {
-  return <div className="grid grid-cols-2 gap-2" aria-label="Nồng độ các chất ô nhiễm">
+export function PollutantMetrics({ metrics, metadata, selected, onSelect, pollutants = BASIC_POLLUTANTS, label = 'Nồng độ các chất ô nhiễm' }: { metrics: Record<Pollutant, number | null>; metadata?: DashboardMetadata['metrics']; selected: Pollutant; onSelect: (pollutant: Pollutant) => void; pollutants?: Pollutant[]; label?: string }) {
+  return <div className="grid grid-cols-2 gap-2" aria-label={label}>
     {pollutants.map((pollutant) => <PollutantMetricCard key={pollutant} pollutant={pollutant} value={metrics[pollutant]} unit={metadata?.[pollutant]?.unit ?? METRIC_META[pollutant].unit} selected={selected === pollutant} onSelect={() => onSelect(pollutant)} />)}
   </div>
 }

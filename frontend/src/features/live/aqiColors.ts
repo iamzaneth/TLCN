@@ -1,6 +1,7 @@
-/** WAQI display palette: https://aqicn.org/scale/ .
- * Numeric styling only: provider indices retain their original schemes. This
- * does not classify API Ninjas health risk or convert provider AQI to VN_AQI.
+/** Shared numeric display palette, using WAQI's documented color bands:
+ * https://aqicn.org/scale/ . Provider indices retain their original schemes.
+ * Reusing colors does not assert equivalent provider methodologies, classify
+ * API Ninjas health risk, or convert either provider's AQI to VN_AQI.
  */
 export const LIVE_AQI_BANDS = [
   { maximum: 50, range: '≤ 50', background: '#009966', foreground: '#111111' },

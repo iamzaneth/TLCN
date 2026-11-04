@@ -11,7 +11,9 @@ phần trình bày địa lý; dữ liệu và truy vấn luôn độc lập.
   **API Ninjas · Điểm đại diện tỉnh**. Đây là AQI tại điểm thành phố đại diện,
   không phải trung bình hay quan trắc trên toàn tỉnh.
 - WAQI là marker tại tọa độ trạm đã xác minh, nằm trên polygon và có AQI riêng.
-  Chỉ trạm WAQI tham gia clustering. Cụm hiển thị số trạm, không tính AQI gộp.
+  Marker có dạng biển báo với trụ trắng bo tròn; chân trụ neo đúng tọa độ trạm,
+  phần biển giữ màu và số AQI. Chỉ trạm WAQI tham gia clustering. Cụm hiển thị
+  số trạm, không tính AQI gộp.
 - Không dùng WAQI, Gold, tỉnh lân cận, giá trị 0 hay nội suy để lấp polygon thiếu.
   Bản ghi invalid, mismatch, ambiguous hoặc out-of-coverage chỉ phục vụ chẩn đoán.
 
@@ -29,12 +31,15 @@ nhãn đường hoặc POI. Attribution Natural Earth vẫn hiển thị. Histor
 palette đất/nước ban đầu; Live dùng nền trung tính. `ProvinceBoundaryLayer`
 nhận style riêng cho Live, không thay phương pháp/màu Gold.
 
-- API Ninjas: gradient số từ `#e0f2f1` tới `#552d82`, với
-  `t = sqrt(clamp(AQI / 500, 0, 1))`. Miền màu 0–500 là lựa chọn hiển thị,
-  không phải ngưỡng sức khỏe. Giá trị trên 500 giữ số thật và bão hòa màu.
-  Tài liệu provider không xác lập ngưỡng tương thích với VN_AQI.
-- WAQI: palette riêng, các mốc ≤50, ≤100, ≤150, ≤200, ≤300 và >300;
-  không gắn nhãn là AQI Việt Nam tự tính.
+- API Ninjas và WAQI dùng chung palette số trong `aqiColors`: ≤50 xanh
+  `#009966`, >50–100 vàng `#ffde33`, >100–150 cam `#ff9933`, >150–200 đỏ
+  `#cc0033`, >200–300 tím `#660099`, >300 đỏ nâu `#7e0023`.
+  Các mốc lấy từ [thang màu WAQI](https://aqicn.org/scale/), dùng làm quy ước
+  hiển thị chung theo yêu cầu sản phẩm. [API Ninjas](https://api-ninjas.com/api/airquality)
+  công bố `overall_aqi` nhưng không xác lập phương pháp/ngưỡng phân loại tương ứng.
+  Màu chung không khẳng định phương pháp hay phân loại sức khỏe của hai nguồn
+  tương đương. Không tính lại AQI, không đổi scheme và không gắn nhãn VN_AQI.
+  Polygon, marker, thẻ và chú giải đọc cùng palette; số liệu vẫn theo từng nguồn.
 - Không có proxy hợp lệ: `#e7ecea`. Dữ liệu cũ: viền đứt, tách biệt với màu AQI;
   vẫn giữ giá trị và thời gian thật.
 
@@ -62,9 +67,11 @@ remount map; reconcile khi tab trình duyệt hiện lại.
 
 ## Panel và hiệu năng hover
 
-`MapHoverCard` là shell dùng chung cho Stream/Historical. Panel mở sát góc con trỏ,
-clamp theo cửa sổ và chiều ngang bản đồ, tránh zoom controls; giữ yên khi con trỏ
-hoặc focus vào nội dung để bấm chi tiết. Keyboard/touch vẫn có điểm neo phù hợp.
+`MapHoverCard` là shell dùng chung cho Stream/Historical. Panel neo một góc ngang
+hoặc dọc với con trỏ, chừa khoảng cách để không che con trỏ; tự đổi hướng theo
+diện tích trống và tránh zoom controls. Khi vào nội dung, panel giữ yên để đọc.
+Stream không có nút xem chi tiết trong thẻ hover; bấm trạm hoặc tỉnh để chọn.
+Historical giữ liên kết trang chi tiết. Keyboard/touch vẫn có điểm neo phù hợp.
 
 - DOM panel được dùng lại giữa các bản ghi hợp lệ. Observer/listener không bị dựng
   lại khi chỉ thay nội dung. Kích thước được cache; di chuyển dùng `translate3d`
@@ -76,6 +83,19 @@ hoặc focus vào nội dung để bấm chi tiết. Keyboard/touch vẫn có đ
   được hỗ trợ; panel của mode bị ẩn không tràn sang mode còn lại.
 - Hover dùng dữ liệu snapshot chung; không fetch detail/history. Source revision
   cập nhật polygon/marker/panel hiện tại, vẫn giữ zoom, pan và lựa chọn.
+
+## Toàn màn hình Stream
+
+Nút “Toàn màn hình” mở bản đồ phủ cửa sổ trình duyệt ở cả User/Admin. Leaflet và
+bộ đọc chi tiết vẫn giữ nguyên instance; zoom/pan, bộ lọc, lựa chọn và Realtime
+không bị khởi tạo lại. Hover vẫn đọc snapshot cục bộ. Bấm trạm hoặc tỉnh mở panel
+trượt từ bên phải, giữ cùng nội dung và nguồn dữ liệu.
+
+Panel có nút đóng, danh sách địa điểm và cuộn riêng. Escape đóng panel trước,
+sau đó thoát toàn màn hình. Mobile hỗ trợ chạm và đóng qua vùng nền. Focus được
+giữ trong bản đồ khi toàn màn hình; thoát sẽ khôi phục focus, vị trí trang và
+khả năng cuộn. Reduced motion tắt hiệu ứng trượt. Chuyển Historical/điều hướng
+kết thúc chế độ toàn màn hình; dữ liệu Gold vẫn độc lập.
 
 ## Địa lý và vận hành
 

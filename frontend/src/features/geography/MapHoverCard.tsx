@@ -1,7 +1,9 @@
-import { useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
+import { useContext, useImperativeHandle, useLayoutEffect, useRef, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { DomEvent, type LatLngTuple } from 'leaflet'
 import { useMap } from 'react-leaflet'
+import { MapOverlayContext } from './mapOverlayContext'
+import { placePointerCard } from './hoverCardPlacement'
 
 export interface PreviewPointer { x: number; y: number }
 
@@ -11,6 +13,7 @@ export function MapHoverCard({ children, anchor, pointerAnchor, followPointer = 
   label: string; locationId?: string; className: string; onEnter: () => void; onLeave: () => void; onEscape?: () => void
   elementRef?: Ref<HTMLDivElement>; role?: 'dialog' | 'region'
 }) {
+  const overlayRoot = useContext(MapOverlayContext)
   const map = useMap(), card = useRef<HTMLDivElement>(null)
   const latitude = anchor?.[0], longitude = anchor?.[1]
   const settings = useRef({ anchor, pointerAnchor, followPointer })
@@ -31,6 +34,7 @@ export function MapHoverCard({ children, anchor, pointerAnchor, followPointer = 
     let origin: Element | null = null
     let bounds = { left: 8, right: innerWidth - 8, bottom: innerHeight - 8 }
     let controls: DOMRect | undefined, naturalHeight = 0
+    let topEdge = 8
     let marker = { x: 0, y: 0 }
     const write = (property: 'width' | 'maxHeight' | 'transform', value: string) => {
       if (element.style[property] !== value) element.style[property] = value
@@ -40,9 +44,10 @@ export function MapHoverCard({ children, anchor, pointerAnchor, followPointer = 
       element.hidden = !rect.width || !rect.height
       if (element.hidden) return false
       bounds = { left: Math.max(8, rect.left + 8), right: Math.min(rect.right - 8, innerWidth - 8), bottom: innerHeight - 8 }
-      write('width', `${Math.min(width, Math.max(0, bounds.right - bounds.left))}px`)
+      topEdge = overlayRoot ? Math.max(8, rect.top + 8) : 8
+      if (!pointer || !element.style.width) write('width', `${Math.min(width, Math.max(0, bounds.right - bounds.left))}px`)
       // Natural content height is cached, including when max-height clips it.
-      naturalHeight = element.scrollHeight + 2
+      naturalHeight = element.scrollHeight + element.offsetHeight - element.clientHeight
       controls = map.getContainer().querySelector('.leaflet-control-zoom')?.getBoundingClientRect()
       const point = map.latLngToContainerPoint(settings.current.anchor ?? map.getCenter())
       marker = { x: rect.left + point.x, y: rect.top + point.y }
@@ -52,20 +57,28 @@ export function MapHoverCard({ children, anchor, pointerAnchor, followPointer = 
     const place = () => {
       frame = 0
       if (dirty && !measure()) return
+      if (pointer) {
+        const obstacle = controls ? { left: controls.left - 8, right: controls.right + 8, top: controls.top - 8, bottom: controls.bottom + 8 } : undefined
+        const result = placePointerCard(pointer, { ...bounds, top: topEdge }, width, naturalHeight, 12, obstacle)
+        write('width', `${result.width}px`)
+        write('maxHeight', `${result.maxHeight}px`)
+        write('transform', `translate3d(${Math.round(result.left)}px, ${Math.round(result.top)}px, 0)`)
+        return
+      }
       const cardWidth = Math.min(width, bounds.right - bounds.left)
-      let maxHeight = Math.max(80, bounds.bottom - 8)
+      let maxHeight = Math.max(80, bounds.bottom - topEdge)
       const height = Math.min(naturalHeight, maxHeight)
-      let left = pointer ? pointer.x - 8 : marker.x + 28 + cardWidth <= bounds.right ? marker.x + 28 : marker.x - cardWidth - 28
-      let top = pointer ? pointer.y - 8 : marker.y - 100
+      let left = marker.x + 28 + cardWidth <= bounds.right ? marker.x + 28 : marker.x - cardWidth - 28
+      let top = marker.y - 100
       left = Math.max(bounds.left, Math.min(bounds.right - cardWidth, left))
-      top = Math.max(8, Math.min(bounds.bottom - height, top))
+      top = Math.max(topEdge, Math.min(bounds.bottom - height, top))
       if (controls && left < controls.right + 4 && left + cardWidth > controls.left && top < controls.bottom + 4 && top + height > controls.top) {
         if (controls.right + 8 + cardWidth <= bounds.right) left = controls.right + 8
-        else if (controls.top - 8 - height >= 8) top = controls.top - 8 - height
+        else if (controls.top - 8 - height >= topEdge) top = controls.top - 8 - height
         else if (controls.bottom + 8 + height <= bounds.bottom) top = controls.bottom + 8
         else {
-          const above = controls.top - 16, below = bounds.bottom - controls.bottom - 8
-          top = above > below ? 8 : controls.bottom + 8
+          const above = controls.top - 8 - topEdge, below = bounds.bottom - controls.bottom - 8
+          top = above > below ? topEdge : controls.bottom + 8
           maxHeight = Math.max(80, Math.max(above, below))
         }
       }
@@ -110,12 +123,12 @@ export function MapHoverCard({ children, anchor, pointerAnchor, followPointer = 
       window.removeEventListener('resize', invalidate)
       window.removeEventListener('scroll', scroll, true)
     }
-  }, [map, width])
+  }, [map, width, overlayRoot])
   const hold = () => { settled.current = true; onEnter() }
   useImperativeHandle(elementRef, () => card.current!, [])
   return createPortal(<div ref={card} role={role} aria-label={label} data-location-id={locationId} className={`map-hover-card ${className}`}
     onMouseEnter={hold} onMouseLeave={event => { if (!event.currentTarget.contains(document.activeElement)) onLeave() }} onFocus={hold}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget) && !event.currentTarget.matches(':hover')) onLeave() }}
     onKeyDown={event => { if (event.key === 'Escape') onEscape?.() }}
-    onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>{children}</div>, document.body)
+    onPointerDown={event => event.stopPropagation()} onDoubleClick={event => event.stopPropagation()}>{children}</div>, overlayRoot ?? document.body)
 }

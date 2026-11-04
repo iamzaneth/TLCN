@@ -71,6 +71,26 @@ Calendar mặc định neo theo cuối timeline nguồn. AQI overall lặp trên
 pollutant marts phải được đếm một lần mỗi series/ngày/phương pháp. Trung bình
 nồng độ qua nhiều kỳ dùng sum/count, không trung bình các giá trị trung bình ngày.
 
+## Nhóm chỉ số Historical
+
+Cả User và Admin có bộ chọn **Ô nhiễm**, **Tổng cột / AOD** và **Khí tượng**.
+Dashboard đọc thêm environmental hourly/daily từ đúng snapshot và scope CAMS
+trong timeline đang chọn; không mượn dữ liệu từ release khác nếu publication
+chưa pin các bảng này. Chỉ số chỉ được bật khi có metadata đã kiểm tra đơn vị
+và đại lượng vật lý. Nếu kỳ chọn không có mẫu, backend tra thêm danh mục chỉ
+số trong một segment đã pin của cùng timeline/lane, tối đa một truy vấn hai
+bảng. Việc tra danh mục không đưa giá trị ngoài kỳ vào quan sát. Nhờ vậy nhóm
+không bị khóa chỉ vì một mốc giờ trống. API phân biệt `empty` (kỳ trống),
+`not_published` (chưa công bố bảng) và `unavailable` (lỗi đọc nguồn); UI báo
+đúng trạng thái và cho tải lại khi nguồn lỗi.
+
+Tổng cột dùng mg/m², AOD không thứ nguyên, nhiệt độ dùng °C, áp suất hPa và
+thành phần gió m/s. Giá trị nhiệt độ hoặc thành phần gió âm được giữ nguyên.
+Environmental theo tháng dùng tổng giá trị mẫu chia tổng số mẫu hợp lệ của
+các ngày trong scope. Các chỉ số này không tham gia tính lại AQI; bản đồ và
+lịch AQI tiếp tục dùng kết quả Gold đã công bố. Nếu không đọc được nguồn môi
+trường bổ sung, dashboard vẫn giữ dữ liệu chất lượng không khí đã xác thực.
+
 ## Code và dữ liệu nghiên cứu
 
 `backend/app/etl/`, `backend/app/repositories/parquet/` và

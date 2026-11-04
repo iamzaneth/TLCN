@@ -34,9 +34,9 @@ export function ProviderHistory() {
   }, [open, catalog, selection, key])
   const data = result?.key === key ? result.data : null
   return <section className="rounded-card border border-border bg-surface p-3">
-    <button aria-expanded={open} className="min-h-9 text-sm font-semibold text-accent" onClick={() => setOpen(v => !v)}>Lịch sử AQI WAQI / API Ninjas · Gold {open ? '−' : '+'}</button>
+    <button aria-expanded={open} className="min-h-9 text-sm font-semibold text-accent" onClick={() => setOpen(v => !v)}>Lịch sử trạm và điểm đại diện {open ? '−' : '+'}</button>
     {open && <div className="mt-2">
-      <p className="mb-2 text-xs text-muted">Kênh provider_air_quality · Snapshot đã công bố · Tách biệt với CAMS / VN_AQI.</p>
+      <p className="mb-2 text-xs text-muted">Dữ liệu từ nhà cung cấp, tách biệt với mô hình CAMS.</p>
       {error && <p role="alert" className="my-2 text-sm text-danger">{error}</p>}
       {!catalog && !error && <p role="status" className="text-xs text-muted">Đang kiểm tra timeline…</p>}
       {catalog && <><div className="flex flex-wrap gap-3 text-xs"><label>Phạm vi đã công bố <select className="ml-2 max-w-full rounded border border-border p-2" value={selection} onChange={e => { setSelection(e.target.value); setCursor('') }}><option value="">Chọn nguồn / series / phương pháp</option>{options.map(([value,scope]) => <option key={value} value={value}>{scope.source} · {scope.applicability_profile} · {scope.method_version} · {scope.series_id}</option>)}</select></label><label>Chất <select value={pollutant} className="ml-2 rounded border border-border p-2" onChange={e => { setPollutant(e.target.value); setCursor('') }}>{['pm25','pm10','o3','no2','so2','co'].map(p => <option key={p}>{p}</option>)}</select></label></div><p className="mt-2 break-all text-[11px] text-muted">Timeline: {catalog.published_timeline_id}</p></>}

@@ -138,6 +138,8 @@ export interface MetricMetadata {
 }
 
 export interface DashboardMetadata {
+  environmentalStatus?: 'ready' | 'empty' | 'not_published' | 'unavailable' | null
+  environmentalNote?: string | null
   processingVersion?: string | null
   samplingNote?: string | null
   supportSources?: Array<Record<string, unknown>>

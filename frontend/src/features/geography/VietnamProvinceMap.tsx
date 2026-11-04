@@ -11,6 +11,7 @@ import type { DashboardMetadata, ProvinceCode, ProvinceSnapshot } from '../dashb
 import { loadVietnamProvinceMapData, type ProvinceFeatureCollection } from './provinceMapData'
 import { ProvinceBoundaryLayer } from './ProvinceBoundaryLayer'
 import { MapHoverCard } from './MapHoverCard'
+import { MapBackgroundReset } from './MapBackgroundReset'
 import { WorldBasemap } from './WorldBasemap'
 import { VIETNAM_MAP_BOUNDS, VIETNAM_MAP_CENTER, VIETNAM_MIN_ZOOM } from './vietnamMapViewport'
 
@@ -29,6 +30,7 @@ interface VietnamProvinceMapProps {
   metric?: MapMetric
   layerVisible?: boolean
   onProvinceSelect?: (province: ProvinceSnapshot) => void
+  onClearProvince?: () => void
   onLayerVisibilityChange?: (visible: boolean) => void
 }
 
@@ -118,6 +120,7 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
   metric = 'aqi',
   layerVisible = true,
   onProvinceSelect,
+  onClearProvince,
   onLayerVisibilityChange,
 }: VietnamProvinceMapProps) {
   const [geoJson, setGeoJson] = useState<ProvinceFeatureCollection | null>(null)
@@ -129,6 +132,7 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
   const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const keepHover = useCallback(() => clearTimeout(closing.current), [])
   const closeHover = useCallback(() => { clearTimeout(closing.current); setHover(null) }, [])
+  const clearProvince = useCallback(() => { closeHover(); onClearProvince?.() }, [closeHover, onClearProvince])
   const leaveProvince = useCallback((nextTarget?: EventTarget | null) => {
     const popover = popoverRef.current
     if (nextTarget instanceof Node && popover?.contains(nextTarget)) return
@@ -177,10 +181,11 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
           <MapContainer center={VIETNAM_MAP_CENTER} maxBounds={VIETNAM_MAP_BOUNDS} maxBoundsViscosity={1} zoom={5.35} minZoom={VIETNAM_MIN_ZOOM} zoomSnap={0.25} zoomDelta={0.5} bounceAtZoomLimits={false} maxZoom={19} scrollWheelZoom="center" attributionControl={false} zoomControl={false} className={`historical-province-map ${mapClasses} ${variant === 'user' ? 'h-[550px] min-[1440px]:h-[600px] max-[767px]:h-[450px]' : 'min-h-[420px] flex-1 lg:h-auto max-[1023px]:h-[400px] max-[767px]:min-h-[340px] max-[767px]:h-[340px]'}`}>
             <ZoomControl zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
             <MapSizeSync />
+            <MapBackgroundReset onReset={clearProvince} />
             <WorldBasemap tone="original" />
             <AttributionControl position="bottomright" prefix={false} />
             <Pane name="province-selection" className="pointer-events-none z-[450]" />
-            <ProvinceBoundaryLayer onProvinceHover={provinceHover}
+            <ProvinceBoundaryLayer stopClickPropagation onProvinceHover={provinceHover}
               onProvinceLeave={leaveProvince}
               data={geoJson}
               selectedProvinceCode={selectedProvinceCode}

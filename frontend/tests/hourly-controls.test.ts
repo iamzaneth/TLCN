@@ -63,3 +63,36 @@ test('monthly historical bounds use published observation envelope, not current 
  assert.equal(sourceBounds(meta,'monthly').start,meta.observationStart)
  assert.equal(validatePeriod({...filters,resolution:'monthly',startDate:'2020-01-01',endDate:'2020-12-31'},meta),null)
 })
+
+test('Historical exposes published column and weather groups while primary cards keep surface quantities', async () => {
+ const {buildMonitoringView,DEFAULT_FILTERS}=await load('../src/features/dashboard/model/dashboardSelectors.ts')
+ const source={provinceSnapshots:[{provinceCode:'01',provinceName:'Hà Nội',aqi:42,pm25:10,pm10:20,coColumn:100,t2m:-3,u10:-2}],
+  dashboardTrendRecords:[{provinceCode:'01',date:'2025-01-01T17:00:00Z',coColumn:100,t2m:-3,u10:-2,metricSampleCounts:{coColumn:3,t2m:1,u10:1}},
+   {provinceCode:'01',date:'2025-01-01T18:00:00Z',coColumn:200,t2m:1,u10:2,metricSampleCounts:{coColumn:1,t2m:1,u10:1}}],
+  metadata:{publishedTimelineId:'pinned',metrics:{pm25:{unit:'µg/m³'},coColumn:{unit:'mg/m²'},t2m:{unit:'°C'},u10:{unit:'m/s'}}}}
+ const options=metricOptions(source)
+ assert.deepEqual(options.filter(option=>option.group==='columns').map(option=>option.value),['coColumn'])
+ assert.deepEqual(options.filter(option=>option.group==='weather').map(option=>option.value),['t2m','u10'])
+ assert.deepEqual(basicPollutants(source),['pm25'])
+ for(const [pollutant,unit,value] of [['coColumn','mg/m²',125],['t2m','°C',-1],['u10','m/s',0]]) {
+  const view=buildMonitoringView(source,{...DEFAULT_FILTERS,pollutant})
+  assert.equal(view.metric.unit,unit)
+  assert.equal(view.metrics[pollutant],value)
+ }
+ const unpublished={...source,metadata:{...source.metadata,metrics:{pm25:{unit:'µg/m³'}}}}
+ assert.equal(metricOptions(unpublished).some(option=>option.group==='weather'||option.group==='columns'),false)
+})
+
+test('published quantity catalog keeps groups selectable in an empty period without reusing other observations', async () => {
+ const {buildMonitoringView,DEFAULT_FILTERS}=await load('../src/features/dashboard/model/dashboardSelectors.ts')
+ const source={provinceSnapshots:[{provinceCode:'01',provinceName:'Hà Nội',aqi:42,pm25:10}],
+  dashboardTrendRecords:[{provinceCode:'01',date:'2025-01-01T17:00:00Z',aqi:42,pm25:10}],
+  metadata:{publishedTimelineId:'pinned',environmentalStatus:'empty',metrics:{pm25:{unit:'µg/m³'},coColumn:{unit:'mg/m²'},t2m:{unit:'°C'}}}}
+ assert.equal(metricOptions(source).some(option=>option.group==='columns'),true)
+ assert.equal(metricOptions(source).some(option=>option.group==='weather'),true)
+ for(const pollutant of ['coColumn','t2m']) {
+  const view=buildMonitoringView(source,{...DEFAULT_FILTERS,pollutant})
+  assert.equal(view.metrics[pollutant],null)
+  assert.deepEqual(view.chartPoints,[])
+ }
+})

@@ -15,7 +15,7 @@ import { Button } from '../../components/ui/Button'
 import { TrendChart } from '../../features/analytics/TrendChart'
 import { VietnamProvinceMap } from '../../features/geography/VietnamProvinceMap'
 import { useDashboardData } from '../../features/dashboard/hooks/useDashboardData'
-import { basicPollutants, buildMonitoringView, DEFAULT_FILTERS, metricOptions, periodLabel } from '../../features/dashboard/model/dashboardSelectors'
+import { basicPollutants, buildMonitoringView, DEFAULT_FILTERS, metricCategory, metricOptions, periodLabel } from '../../features/dashboard/model/dashboardSelectors'
 import { periodDefaults, periodYears, temporalQuery, trendDescription } from '../../features/dashboard/model/temporal'
 import { loadDashboardData } from '../../features/dashboard/api/dashboardApi'
 import { expandTrendPeriod, mergeFilterSelection } from '../../features/dashboard/model/filterPeriods'
@@ -27,10 +27,12 @@ export default function UserDashboard() {
   const { data, loading, error, retry } = useDashboardData(query)
   const dataReady = Boolean(data) && !loading && !error
   const [mapLayerVisible, setMapLayerVisible] = useState(true)
-  const options = useMemo(() => metricOptions(data, true), [data])
-  const pollutants = useMemo(() => basicPollutants(data), [data])
+  const options = useMemo(() => metricOptions(data), [data])
   const selectedPollutant = selection.pollutant ?? DEFAULT_FILTERS.pollutant
   const pollutant = options.some((option) => option.value === selectedPollutant) ? selectedPollutant : options[0]?.value ?? 'pm25'
+  const group = metricCategory(pollutant)
+  const metricHeading = group === 'weather' ? 'Khí tượng' : group === 'columns' ? 'Khí tổng cột / AOD' : 'Chất ô nhiễm chính'
+  const pollutants = useMemo(() => group === 'pollutants' ? basicPollutants(data) : options.filter(option=>option.group===group).map(option=>option.value), [data, group, options])
   const resolution = selection.resolution ?? DEFAULT_FILTERS.resolution
   const filters = useMemo(() => {
     const defaults = periodDefaults(data?.metadata, resolution)
@@ -41,6 +43,7 @@ export default function UserDashboard() {
   const years = useMemo(() => periodYears(data?.metadata, [...new Set(data?.dashboardTrendRecords.map((record) => Number(record.date.slice(0, 4))) ?? [])].sort((a, b) => b - a), resolution), [data, resolution])
   const selectFilters = useCallback((next: DashboardFiltersValue) => setFilters((value) => mergeFilterSelection(value, next, filters)), [filters])
   const selectProvince = useCallback((province: ProvinceSnapshot) => setFilters((value) => ({ ...value, provinceCode: province.provinceCode })), [])
+  const clearProvince = useCallback(() => setFilters(value => ({ ...value, provinceCode: 'all' })), [])
   const selectPollutant = useCallback((next: Pollutant) => setFilters((value) => ({ ...value, pollutant: next })), [])
   const period = periodLabel(filters, data?.metadata?.timezone)
   const expandedPeriod = view.chartPoints.length === 1 ? expandTrendPeriod(filters, view.chartPoints[0].timestamp, data?.metadata) : null
@@ -49,7 +52,7 @@ export default function UserDashboard() {
     <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
         <span className="rounded-2xl bg-accent p-3 text-surface shadow-control"><DashboardIcon name="air" /></span>
-        <div><p className="text-[.7rem] font-semibold tracking-wider text-accent">CHẤT LƯỢNG KHÔNG KHÍ · VIỆT NAM</p><h1 className="mt-1 text-xl font-semibold tracking-tight text-heading">Chất lượng không khí</h1></div>
+        <div><h1 className="text-xl font-semibold tracking-tight text-heading">Chất lượng không khí</h1></div>
       </div>
       <SourceDetails metadata={data?.metadata} metric={pollutant} />
     </header>
@@ -57,12 +60,12 @@ export default function UserDashboard() {
     <DashboardBreadcrumb items={[{ id: 'country', label: 'Việt Nam', onSelect: filters.provinceCode === 'all' ? undefined : () => setFilters((value) => ({ ...value, provinceCode: 'all' })) }, ...(filters.provinceCode === 'all' ? [] : [{ id: 'province', label: view.scopeLabel }])]} />
     {error && <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-danger/25 bg-danger-soft p-4 text-sm text-danger"><p>{error}</p><Button onClick={retry}>Thử lại</Button></div>}
     {loading && <p role="status" className="mb-3 text-xs text-muted">Đang tải số liệu. Bản đồ vẫn có thể sử dụng.</p>}
-    <DashboardFilters variant="user" value={filters} years={years} pollutantOptions={options} dataReady={dataReady} loading={loading} metadata={data?.metadata} provinces={data?.provinceSnapshots ?? []} onChange={selectFilters} onReset={() => setFilters({})} />
+    <DashboardFilters variant="user" value={filters} years={years} pollutantOptions={options} dataReady={dataReady} loading={loading} metadata={data?.metadata} provinces={data?.provinceSnapshots ?? []} onChange={selectFilters} onReset={() => setFilters({})} onRetry={retry} />
     <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(270px,1fr)] items-start gap-4 max-lg:grid-cols-1">
-      <VietnamProvinceMap metadata={dataReady ? data?.metadata : null} variant="user" provinceSnapshots={dataReady ? data?.provinceSnapshots ?? [] : []} snapshotDate={data?.metadata?.snapshotDate} metricMetadata={data?.metadata?.metrics} selectedProvinceCode={filters.provinceCode} metric="aqi" periodLabel="Chất lượng không khí các tỉnh tại cùng thời điểm" layerVisible={mapLayerVisible} onLayerVisibilityChange={setMapLayerVisible} onProvinceSelect={selectProvince} />
+      <VietnamProvinceMap metadata={dataReady ? data?.metadata : null} variant="user" provinceSnapshots={dataReady ? data?.provinceSnapshots ?? [] : []} snapshotDate={data?.metadata?.snapshotDate} metricMetadata={data?.metadata?.metrics} selectedProvinceCode={filters.provinceCode} metric="aqi" periodLabel="Chất lượng không khí các tỉnh tại cùng thời điểm" layerVisible={mapLayerVisible} onLayerVisibilityChange={setMapLayerVisible} onProvinceSelect={selectProvince} onClearProvince={clearProvince} />
       <aside className="grid min-w-0 gap-4 max-lg:grid-cols-2 max-[640px]:grid-cols-1">{dataReady && data?.provinceSnapshots.filter(p => p.provinceCode === filters.provinceCode).map(p => <div key={p.provinceCode} className="selected-province-panel"><button className="mb-2 min-h-10 text-xs text-accent underline" onClick={() => setFilters(current => ({ ...current, provinceCode: 'all' }))}>Đóng thông tin tỉnh</button><ProvinceInformation province={p} metadata={data.metadata} detailHref={`/user/province/${p.provinceCode}?${new URLSearchParams({source: data.metadata?.source ?? '', timeline_id: data.metadata?.publishedTimelineId ?? '', compatibility_id: data.metadata?.compatibilityId ?? ''})}`} /></div>)}
-        {data?.metadata?.cadenceHours && view.aqi === null ? <ConcentrationSummary label={view.metric.label} unit={view.metric.unit} value={view.metrics[pollutant]} pollutant={pollutant} records={view.records} scope={view.scopeLabel} period={period} loading={loading} /> : <AQISummaryCard modelEstimated={data?.metadata?.source === 'cams'} calendarTimezone={data?.metadata?.timezone} aqi={view.aqi} scopeLabel={view.scopeLabel} period={period} snapshotDate={null} loading={loading} />}
-        <section className="min-w-0" aria-label="Các chất ô nhiễm chính"><h2 className="mb-3 text-sm font-semibold text-heading">Chất ô nhiễm chính</h2><PollutantMetrics metrics={view.metrics} metadata={data?.metadata?.metrics} pollutants={pollutants} selected={pollutant} onSelect={selectPollutant} /></section>
+        {group !== 'pollutants' || data?.metadata?.cadenceHours && view.aqi === null ? <ConcentrationSummary label={view.metric.label} unit={view.metric.unit} value={view.metrics[pollutant]} pollutant={pollutant} records={view.records} scope={view.scopeLabel} period={period} loading={loading} /> : <AQISummaryCard modelEstimated={data?.metadata?.source === 'cams'} calendarTimezone={data?.metadata?.timezone} aqi={view.aqi} scopeLabel={view.scopeLabel} period={period} snapshotDate={null} loading={loading} />}
+        <section className="min-w-0" aria-label={metricHeading}><h2 className="mb-3 text-sm font-semibold text-heading">{metricHeading}</h2><PollutantMetrics metrics={view.metrics} metadata={data?.metadata?.metrics} pollutants={pollutants} label={metricHeading} selected={pollutant} onSelect={selectPollutant} /></section>
 
       </aside>
     </div>

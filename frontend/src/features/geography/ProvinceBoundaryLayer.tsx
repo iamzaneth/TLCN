@@ -53,7 +53,11 @@ export const ProvinceBoundaryLayer = memo(function ProvinceBoundaryLayer({ stopC
       {data.features.map((feature) => {
         const metrics = metricsByProvince.get(feature.properties.parentProvinceCode ?? feature.id)
         const selectProvince = () => {
-          if (metrics) onProvinceSelect?.(metrics)
+          onProvinceSelect?.(metrics ?? {
+            provinceCode: feature.properties.parentProvinceCode ?? feature.id,
+            provinceName: feature.properties.parentProvinceName ?? feature.properties.name,
+            aqi: null, status: null, pm25: null, pm10: null,
+          })
         }
 
         return (

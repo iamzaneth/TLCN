@@ -5,6 +5,7 @@ import { sourceModule } from './source-module.mjs'
 const { formatRelativeObservationTime: relative, sourceInstant, observationClock, currentFreshness } = await import(sourceModule(new URL('../src/features/live/relativeTime.ts',import.meta.url)))
 const { localTime } = await import(sourceModule(new URL('../src/features/live/model.ts',import.meta.url)))
 const { provinceProxies, proxyAqiColor, PROXY_NO_DATA, liveCoverage } = await import(sourceModule(new URL('../src/features/live/provinceModel.ts',import.meta.url)))
+const {liveAqiColor}=await import(sourceModule(new URL('../src/features/live/aqiColors.ts',import.meta.url)))
 const now=Date.parse('2026-11-04T03:00:00Z'), at=minutes=>new Date(now-minutes*60000).toISOString()
 for (const [minutes,label] of [[0,'Dưới 1 phút trước'],[.9,'Dưới 1 phút trước'],[1,'1 phút trước'],[4,'4 phút trước'],[5,'5 phút trước'],[7,'5 phút trước'],[10,'10 phút trước'],[17,'15 phút trước'],[30,'30 phút trước'],[45,'45 phút trước'],[60,'1 giờ trước'],[67,'1 giờ 5 phút trước'],[121,'2 giờ trước'],[1440,'1 ngày trước'],[2940,'2 ngày 1 giờ trước'],[14400,'10 ngày trước']]) test(`relative bucket ${minutes} minutes`,()=>assert.equal(relative(at(minutes),now),label))
 test('explicit instant parsing, timezone equivalence, missing/future clock policy',()=>{
@@ -17,6 +18,13 @@ test('explicit instant parsing, timezone equivalence, missing/future clock polic
 })
 const base={id:'api_ninjas:city',source_key:'city',source:'api_ninjas',spatial_representation:'city_proxy',province_code:'01',latitude:21,longitude:105,mapped:true,spatial_validation_status:'valid',validation_status:'valid',verification_status:'verified',overall_aqi:75,collected_at_utc:at(10),observed_at_utc:null,freshness:{threshold_seconds:7200}}
 const codes=new Set(['01','48'])
+test('API Ninjas and WAQI share every numeric color boundary without altering values',()=>{
+ for(const [value,color] of [[0,'#009966'],[50,'#009966'],[50.1,'#ffde33'],[100,'#ffde33'],[100.1,'#ff9933'],[150,'#ff9933'],[151,'#cc0033'],[200,'#cc0033'],[201,'#660099'],[300,'#660099'],[301,'#7e0023'],[500,'#7e0023'],[700,'#7e0023']]) {
+  assert.equal(proxyAqiColor(value),color)
+  assert.equal(proxyAqiColor(value),liveAqiColor(value).background)
+ }
+ for(const missing of [null,undefined,-1,NaN,Infinity])assert.equal(proxyAqiColor(missing),PROXY_NO_DATA)
+})
 test('provider clocks never use snapshot/cache refresh metadata',()=>{
  const waqi={...base,source:'waqi',observed_at_utc:at(121),collected_at_utc:at(5)}
  assert.equal(observationClock(waqi).timestamp,at(121))
@@ -98,4 +106,36 @@ test('proxy search accepts both Vietnamese and provider spelling for province an
  const point={...base,province_code:'91',province_name:'An Giang',source_key:'an-giang',display_name:'Rach Gia'}
  for(const query of ['Rạch Giá','rach gia','Rach Gia','An Giang','an-giang']) assert.deepEqual(filteredLocations([point],'','','',query),[point])
  assert.deepEqual(filteredLocations([point],'','','','Đà Nẵng'),[])
+})
+
+test('explorer groups by administrative code with canonical names and independent source lists', async () => {
+ const {groupLocationsByProvince: group}=await import(sourceModule(new URL('../src/features/live/locationGroups.ts',import.meta.url)))
+ const provinces=[{code:'01',name:'Hà Nội'},{code:'48',name:'Đà Nẵng'}]
+ const proxy={...base,display_name:'Hanoi',province_name:'Ha Noi'}
+ const station={...proxy,id:'waqi:1',source:'waqi',display_name:'Station',province_name:'Hà Nội'}
+ const other={...proxy,id:'api_ninjas:da-nang',province_code:'48',province_name:'Da Nang'}
+ const records=[station,proxy,other], original=structuredClone(records)
+ const groups=group(records,provinces)
+ assert.deepEqual(groups.map(g=>[g.code,g.name]),[['48','Đà Nẵng'],['01','Hà Nội']])
+ assert.deepEqual(groups[1].proxies,[proxy])
+ assert.deepEqual(groups[1].stations,[station])
+ assert.deepEqual(records,original)
+ // A filtered list has no empty province or source sections; no new data fetched.
+ assert.deepEqual(group([station],provinces).map(g=>[g.code,g.proxies.length,g.stations.length]),[['01',0,1]])
+ assert.deepEqual(group([],provinces),[])
+})
+
+test('explorer retains mismatched and missing rows without asserting geographic validity', async () => {
+ const {groupLocationsByProvince: group}=await import(sourceModule(new URL('../src/features/live/locationGroups.ts',import.meta.url)))
+ const provinces=[{code:'01',name:'Hà Nội'},{code:'79',name:'TP. Hồ Chí Minh'}]
+ const mismatch={...base,province_code:'48',province_name:'Đà Nẵng',mapped:false,spatial_validation_status:'mismatch',declared_province_code:'79',declared_province_name:'Ho Chi Minh'}
+ const missing={...base,id:'waqi:missing',source:'waqi',mapped:false,province_code:null,declared_province_code:null,spatial_validation_status:'not_evaluated'}
+ const groups=group([missing,mismatch,base],provinces)
+ assert.deepEqual(groups.map(g=>g.code),['01','79',null])
+ assert.equal(groups[1].name,'TP. Hồ Chí Minh')
+ assert.equal(groups[1].proxies[0],mismatch)
+ assert.equal(groups[1].proxies[0].mapped,false)
+ assert.equal(groups[2].name,'Chưa xác định tỉnh/thành')
+ assert.equal(groups[2].stations[0],missing)
+ assert.equal(group([mismatch],[])[0].name,'Ho Chi Minh')
 })

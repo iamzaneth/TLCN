@@ -23,9 +23,10 @@ interface DashboardFiltersProps {
   sectors?: string[]
   onChange: (value: DashboardFiltersValue) => void
   onReset: () => void
+  onRetry?: () => void
 }
 
-export function DashboardFilters({ variant = 'admin', years, pollutantOptions, dataReady = true, loading = false, metadata, value, provinces, sectors = [], onChange, onReset }: DashboardFiltersProps) {
+export function DashboardFilters({ variant = 'admin', years, pollutantOptions, dataReady = true, loading = false, metadata, value, provinces, sectors = [], onChange, onReset, onRetry }: DashboardFiltersProps) {
   const sentinel = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
   const controlsId = useId()
@@ -69,11 +70,16 @@ export function DashboardFilters({ variant = 'admin', years, pollutantOptions, d
       <div className="filter-province min-w-0"><SearchSelect label="Khu vực" value={value.provinceCode} disabled={!dataReady && !provinces.length}
         options={[{ value: 'all', label: 'Toàn quốc' }, ...provinces.map((province) => ({ value: province.provinceCode, label: province.provinceName }))]} onChange={(provinceCode) => onChange({ ...value, provinceCode })} /></div>
       <div className="filter-pollutant flex min-w-0 items-center gap-1">
-        {variant === 'admin' && <select aria-label="Nhóm dữ liệu" title="Tách chất ô nhiễm bề mặt, khí tổng cột và khí tượng" className="h-10 max-w-25 shrink-0 rounded-lg border border-border bg-surface px-1 text-[.7rem] text-muted" value={metricCategory(value.pollutant)} onChange={event => {
+        <select aria-label="Nhóm dữ liệu" title="Ô nhiễm bề mặt, tổng cột / AOD và khí tượng" className="h-10 max-w-32 shrink-0 rounded-lg border border-border bg-surface px-1 text-xs text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" value={metricCategory(value.pollutant)} onChange={event => {
           const option = pollutantOptions.find(option => metricCategory(option.value) === event.target.value)
           if (option) onChange({ ...value, pollutant: option.value })
-        }}><option value="pollutants">Ô nhiễm</option><option value="columns">Tổng cột / AOD</option><option value="weather">Khí tượng</option></select>}
-        <div className="min-w-0 flex-1"><SearchSelect label="Chỉ số" value={value.pollutant} disabled={!pollutantOptions.length} options={pollutantOptions.filter(option => variant === 'user' || metricCategory(option.value) === metricCategory(value.pollutant))} onChange={(pollutant) => onChange({ ...value, pollutant: pollutant as Pollutant })} /></div></div>
+        }}>{([{value:'pollutants',label:'Ô nhiễm'},{value:'columns',label:'Tổng cột / AOD'},{value:'weather',label:'Khí tượng'}] as const).map(group=>{
+          const available=pollutantOptions.some(option=>metricCategory(option.value)===group.value)
+          const unavailable = loading ? 'đang tải' : metadata?.environmentalStatus === 'unavailable' ? 'lỗi tải dữ liệu'
+            : metadata?.environmentalStatus === 'not_published' ? 'chưa công bố' : metadata?.environmentalStatus === 'empty' ? 'chưa có mẫu hợp lệ' : 'chưa xác định'
+          return <option key={group.value} value={group.value} disabled={!available}>{group.label}{available ? '' : ` (${unavailable})`}</option>
+        })}</select>
+        <div className="min-w-0 flex-1"><SearchSelect label="Chỉ số" value={value.pollutant} disabled={!pollutantOptions.length} options={pollutantOptions.filter(option => metricCategory(option.value) === metricCategory(value.pollutant))} onChange={(pollutant) => onChange({ ...value, pollutant: pollutant as Pollutant })} /></div></div>
       <div className="filter-period flex min-w-0 items-center gap-1">
         <Button variant="icon" className="filter-period-arrow max-sm:hidden" aria-label="Khoảng thời gian trước" title="Xem khoảng thời gian trước" disabled={!previous || loading} onClick={() => previous && onChange(previous)}><DashboardIcon name="chevronLeft" /></Button>
         <div className="min-w-0 flex-1"><PeriodPicker value={value} years={years} metadata={metadata} onChange={onChange} /></div>
@@ -84,6 +90,10 @@ export function DashboardFilters({ variant = 'admin', years, pollutantOptions, d
         <Button aria-label="Đặt lại bộ lọc" title="Đặt lại bộ lọc" className="min-h-10! min-w-10!" onClick={onReset}><DashboardIcon name="reset" size="small" /></Button>
       </div>
     </div>
+    {metadata?.environmentalNote && <div role={metadata.environmentalStatus === 'unavailable' ? 'alert' : 'status'} className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs text-secondary">
+      <span>{metadata.environmentalNote}</span>
+      {metadata.environmentalStatus === 'unavailable' && onRetry && <Button disabled={loading} onClick={onRetry}>Tải lại dữ liệu</Button>}
+    </div>}
     {value.resolution === 'hourly' && <div className="hourly-workbench flex flex-wrap items-center gap-2 border-t border-border bg-accent-soft/40 px-3 py-2.5">
       <label className="flex min-w-0 items-center gap-2 text-xs font-medium text-heading">Mốc giờ <input aria-label="Mốc giờ Việt Nam" type="datetime-local" step="3600" className="min-w-0 rounded-lg border border-border bg-surface px-2 py-1.5 text-xs" value={vietnamInput(value.endDate)} min={vietnamInput(metadata?.observationStart ?? '')} max={vietnamInput(metadata?.observationEnd ?? '')} onChange={(event) => {
         if (!event.target.value) return

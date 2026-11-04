@@ -21,7 +21,7 @@ export function DashboardModes({ admin = false }: { admin?: boolean }) {
   return <>
     <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3 px-8 pt-5 pb-4 max-md:px-4">
       <nav className="live-mode-selector" aria-label="Chế độ dữ liệu"><button aria-pressed={mode === 'live'} onClick={() => select('live')}>Live Monitoring</button><button aria-pressed={mode === 'historical'} onClick={() => select('historical')}>Historical Analysis</button></nav>
-      <span className="text-xs text-muted">{mode === 'live' ? 'Supabase · Snapshot theo giờ' : 'Gold · Dữ liệu đã công bố'}</span>
+      <a className="text-sm text-accent underline" href={admin ? "/admin/exceedances" : "/user/exceedances"}>Vượt ngưỡng quy chuẩn</a>
     </div>
     <div hidden={mode !== 'live'}>{seenLive && <LiveDashboard admin={admin} active={mode === 'live'} />}</div>
     <div hidden={mode !== 'historical'}>{seenHistory && <Suspense fallback={<p role="status" className="p-8 text-muted">Đang tải Historical Analysis…</p>}>

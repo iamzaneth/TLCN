@@ -1,17 +1,12 @@
 import type { LiveLocation } from './types'
 import { markerPosition } from './model'
 import { currentFreshness, sourceInstant } from './relativeTime'
+import { liveAqiColor } from './aqiColors'
 
 export const PROXY_NO_DATA = '#e7ecea'
-/** Continuous display domain 0..500; NO health categories or category thresholds.
- * API Ninjas does not document a compatible AQI classification. Values above
- * 500 saturate the display domain but the actual number is always retained.
- */
+/** Shared display bands only; keep provider values and methodology unchanged. */
 export function proxyAqiColor(value: number | null | undefined): string {
-  if (value == null || !Number.isFinite(value) || value < 0) return PROXY_NO_DATA
-  const t = Math.sqrt(Math.min(1, value / 500))
-  const low = [224, 242, 241], high = [85, 45, 130]
-  return `#${low.map((v, i) => Math.round(v + (high[i] - v) * t).toString(16).padStart(2, '0')).join('')}`
+  return liveAqiColor(value)?.background ?? PROXY_NO_DATA
 }
 export function eligibleLocation(location: LiveLocation) {
   return Boolean(markerPosition(location) && ['valid','partial'].includes(location.validation_status)

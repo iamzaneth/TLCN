@@ -204,8 +204,9 @@ remains unchanged. Missing values are NULL/“—”, never zero.
 
 Schemes remain `waqi-provider-reported-v1` / `api-ninjas-provider-reported-v1`,
 with `station_reference` / `proxy_estimate`. WAQI markers use the source's
-[display palette](https://aqicn.org/scale/). API Ninjas province proxies use an
-independent numeric gradient with no asserted health categories; there is no
+[display palette](https://aqicn.org/scale/). API Ninjas province proxies reuse the
+same numeric display bands, preserving their own values and methodology with no
+asserted equivalent health categories; there is no
 API Ninjas station-marker layer. Clusters are neutral counts of WAQI stations.
 See [the map contract](live-choropleth.md) for the exact color mapping. Historical
 retains its Gold AQI method/color selection. Provider indices are not relabeled

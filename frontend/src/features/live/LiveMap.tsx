@@ -1,7 +1,10 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { divIcon, latLngBounds, type Marker as LeafletMarker } from 'leaflet'
 import { AttributionControl, MapContainer, Marker, Pane, Popup, Tooltip, useMap, ZoomControl } from 'react-leaflet'
+import { Button } from '../../components/ui/Button'
+import { DashboardIcon } from '../../components/ui/DashboardIcon'
 import { MapSizeSync } from '../geography/VietnamProvinceMap'
+import { MapBackgroundReset } from '../geography/MapBackgroundReset'
 import { WorldBasemap } from '../geography/WorldBasemap'
 import { provinceProxies, proxyAqiColor, PROXY_NO_DATA } from './provinceModel'
 import { currentFreshness } from './relativeTime'
@@ -26,14 +29,16 @@ const StationMarker = memo(function StationMarker({ location, selected, onHover,
     element.addEventListener('focus', focus); element.addEventListener('blur', blur); element.addEventListener('keydown', activate)
     return () => { element.removeEventListener('focus', focus); element.removeEventListener('blur', blur); element.removeEventListener('keydown', activate) }
   }, [location.id, onHover, onLeave, onPin])
-  const icon = useMemo(() => divIcon({ className: 'live-marker-wrapper', iconSize: [44, 44], iconAnchor: [22, 22],
-    html: `<span class="live-marker ${location.source === 'api_ninjas' ? 'live-proxy' : 'live-station'}">—</span>` }), [location.source])
+  const icon = useMemo(() => location.source === 'waqi'
+    ? divIcon({ className: 'live-marker-wrapper live-station-wrapper', iconSize: [44, 50], iconAnchor: [22, 50],
+      html: '<span class="live-station-sign"><span class="live-marker live-station">—</span><span class="live-station-pole" aria-hidden="true"></span></span>' })
+    : divIcon({ className: 'live-marker-wrapper', iconSize: [44, 44], iconAnchor: [22, 22], html: '<span class="live-marker live-proxy">—</span>' }), [location.source])
   useEffect(() => {
     // Leaflet adds its icon in an effect, so paint after that lifecycle.
     // Keep Leaflet's marker element and keyboard focus during value updates.
     const label = marker.current?.getElement()?.querySelector<HTMLElement>('.live-marker')
     if (label) {
-      const colors = (location.source === 'waqi' ? liveAqiColor(location.overall_aqi) : null) ?? MISSING_AQI_COLOR
+      const colors = liveAqiColor(location.overall_aqi) ?? MISSING_AQI_COLOR
       label.textContent = displayValue(location.overall_aqi)
       label.style.setProperty('--live-aqi-background', colors.background)
       label.style.setProperty('--live-aqi-foreground', colors.foreground)
@@ -45,7 +50,9 @@ const StationMarker = memo(function StationMarker({ location, selected, onHover,
     eventHandlers={{ mouseover: event => onHover(location.id, { x: event.originalEvent.clientX, y: event.originalEvent.clientY }), mouseout: onLeave, click: () => onPin(location.id) }} />
 })
 
-function LiveMarkers({ active, locations, selected, onSelect, geography, province, onProvince }: { active: boolean; locations: LiveLocation[]; selected: string | null; onSelect: (id: string) => void; geography: ProvinceFeatureCollection | null; province: string; onProvince: (code: string) => void }) {
+export interface LiveMapControls { closePreview: () => void }
+
+function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geography, province, onProvince }: { controlsRef?: Ref<LiveMapControls>; active: boolean; locations: LiveLocation[]; selected: string | null; onSelect: (id: string) => void; geography: ProvinceFeatureCollection | null; province: string; onProvince: (code: string) => void }) {
   const map = useMap()
   const [zoom, setZoom] = useState(() => map.getZoom())
   const [hovered, setHovered] = useState<string | null>(null)
@@ -59,6 +66,7 @@ function LiveMarkers({ active, locations, selected, onSelect, geography, provinc
   const closing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const cancel = useCallback(() => { clearTimeout(opening.current); clearTimeout(closing.current) }, [])
   const dismiss = useCallback(() => { cancel(); setHovered(null); setPinned(null); setHoverAnchor(null); setPinnedAnchor(null) }, [cancel])
+  useImperativeHandle(controlsRef, () => ({ closePreview: dismiss }), [dismiss])
   const enter = useCallback((id: string, pointer?: PreviewPointer) => { cancel(); if (pointer) latestPointer.current = pointer; opening.current = setTimeout(() => { setHoverAnchor(pointer ? latestPointer.current : null); setHovered(id) }, 40) }, [cancel])
   const leave = useCallback(() => { cancel(); closing.current = setTimeout(() => setHovered(null), 180) }, [cancel])
   const keep = useCallback(() => cancel(), [cancel])
@@ -110,7 +118,7 @@ function LiveMarkers({ active, locations, selected, onSelect, geography, provinc
   return <>
     {geography && <ProvinceBoundaryLayer stopClickPropagation data={geography} selectedProvinceCode={province} metric="aqi" metricUnit="" colorScale={null} layerVisible metricsByProvince={provinces}
       styleForProvince={provinceStyle} onProvinceHover={hoverProvince} onProvinceLeave={leave} onProvinceSelect={selectProvince} />}
-    {stationLayer}{active && preview && <StationPreview pointerAnchor={hovered ? hoverAnchor : pinnedAnchor} followPointer={!!hovered && !!hoverAnchor} provinceName={provinceInfo?.provinceName} location={preview} onEnter={keep} onLeave={leave} onClose={dismiss} onDetails={() => { if (provinceCode) { onSelect(preview.id); setPinnedAnchor(hovered ? hoverAnchor : pinnedAnchor); setHovered(null); setPinned(`province:${provinceCode}`) } else pin(preview.id); if (window.matchMedia('(max-width: 900px)').matches) requestAnimationFrame(() => document.querySelector('.live-detail')?.scrollIntoView({ block: 'start' })) }} />}
+    {stationLayer}{active && preview && <StationPreview pointerAnchor={hovered ? hoverAnchor : pinnedAnchor} followPointer={!!hovered && !!hoverAnchor} provinceName={provinceInfo?.provinceName} location={preview} onEnter={keep} onLeave={leave} onClose={dismiss} />}
     {active && !preview && provinceInfo && <LivePreviewCard pointerAnchor={hovered ? hoverAnchor : pinnedAnchor} followPointer={!!hovered && !!hoverAnchor}
       label={`Thông tin ${provinceInfo.provinceName}`} className="live-province-empty" onEnter={keep} onLeave={leave}>
       <div className="live-preview-heading"><strong>{provinceInfo.provinceName}</strong><button aria-label="Đóng thông tin trên bản đồ" onClick={dismiss}>×</button></div><p>Chưa có dữ liệu API Ninjas hợp lệ trong bộ lọc hiện tại</p><small>Điểm đại diện tỉnh · không dùng AQI trạm WAQI để thay thế.</small>
@@ -118,23 +126,27 @@ function LiveMarkers({ active, locations, selected, onSelect, geography, provinc
   </>
 }
 
-export const LiveMap = memo(function LiveMap({ active, locations, province, selected, onSelect, onProvince }: { active: boolean; locations: LiveLocation[]; province: string; selected: string | null; onSelect: (id: string) => void; onProvince: (code: string) => void }) {
+export const LiveMap = memo(function LiveMap({ fullscreen = false, onToggleFullscreen, controlsRef, active, locations, province, selected, onSelect, onProvince, onClearProvince }: { fullscreen?: boolean; onToggleFullscreen?: () => void; controlsRef?: Ref<LiveMapControls>; active: boolean; locations: LiveLocation[]; province: string; selected: string | null; onSelect: (id: string) => void; onProvince: (code: string) => void; onClearProvince: () => void }) {
   const [geography, setGeography] = useState<ProvinceFeatureCollection | null>(null)
   const [error, setError] = useState(false)
   useEffect(() => { let active = true; loadVietnamProvinceMapData().then(data => { if (active) setGeography(data) }, () => { if (active) setError(true) }); return () => { active = false } }, [])
   return <section className="live-map-panel" aria-label="Bản đồ địa điểm quan trắc">
+    {onToggleFullscreen && <Button className="live-map-expand" data-fullscreen-toggle aria-label={fullscreen ? 'Thoát bản đồ toàn màn hình' : 'Mở bản đồ toàn màn hình'}
+      title={fullscreen ? 'Thoát bản đồ toàn màn hình' : 'Mở bản đồ toàn màn hình'} aria-pressed={fullscreen} onClick={onToggleFullscreen}>
+      <DashboardIcon name={fullscreen ? 'collapse' : 'expand'} /><span>{fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}</span>
+    </Button>}
     {error && <p role="alert" className="absolute top-2 left-12 z-[500] rounded bg-surface p-2 text-xs text-danger">Chưa tải được ranh giới tỉnh.</p>}
     <MapContainer center={VIETNAM_MAP_CENTER} maxBounds={VIETNAM_MAP_BOUNDS} maxBoundsViscosity={1} zoom={5.35} minZoom={VIETNAM_MIN_ZOOM} zoomSnap={0.25} zoomDelta={0.5} bounceAtZoomLimits={false} maxZoom={19} zoomControl={false} scrollWheelZoom="center" attributionControl={false} className="live-map vietnam-basemap live-province-map">
       <ZoomControl zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
       <MapSizeSync />
-      <WorldBasemap tone="neutral" /><AttributionControl position="bottomright" prefix={false} />
+      <MapBackgroundReset onReset={onClearProvince} />
+      <WorldBasemap tone="neutral" /><AttributionControl position={fullscreen ? 'bottomleft' : 'bottomright'} prefix={false} />
       <Pane name="province-selection" className="pointer-events-none z-[450]" />
-      <LiveMarkers active={active} geography={geography} province={province} onProvince={onProvince} locations={locations} selected={selected} onSelect={onSelect} />
+      <LiveMarkers controlsRef={controlsRef} active={active} geography={geography} province={province} onProvince={onProvince} locations={locations} selected={selected} onSelect={onSelect} />
     </MapContainer>
     <div className="live-map-legend">
-      <div className="live-source-legend"><span><i className="legend-province" /> Địa phương · API Ninjas</span><span><i className="legend-station" /> Trạm quan trắc · WAQI</span><span><i style={{ background: PROXY_NO_DATA }} />Chưa có dữ liệu</span><span>Viền tỉnh đứt: dữ liệu cũ · Cụm: số trạm</span></div>
-      <div className="live-proxy-scale"><strong>API Ninjas AQI</strong><i /><span>0 → 500+</span><small>Gradient số, không phân loại sức khỏe · AQI tại điểm đại diện, không phải trung bình toàn tỉnh.</small></div>
-      <div className="live-aqi-legend" aria-label="Thang màu hiển thị WAQI"><span className="font-medium">WAQI AQI</span>{LIVE_AQI_BANDS.map(band => <span key={band.range}><i style={{ backgroundColor: band.background }} />{band.range}</span>)}</div>
+      <div className="live-source-legend"><span><i className="legend-province" /> Điểm đại diện · API Ninjas</span><span><i className="legend-station" /> Trạm · WAQI</span><span><i style={{ background: PROXY_NO_DATA }} />Chưa có dữ liệu</span><span>Viền đứt: dữ liệu cũ</span></div>
+      <div className="live-aqi-legend" aria-label="Thang màu AQI chung"><span className="font-medium">AQI</span>{LIVE_AQI_BANDS.map(band => <span key={band.range}><i style={{ backgroundColor: band.background }} />{band.range}</span>)}<details className="live-map-info"><summary>Về dữ liệu</summary><p>Hai nguồn dùng chung các mốc màu theo số AQI, giữ riêng số liệu và phương pháp của từng nguồn. Màu API Ninjas không xác lập phân loại sức khỏe của nhà cung cấp. API Ninjas: AQI tại điểm đại diện, không phải trung bình toàn tỉnh. Cụm trạm hiển thị số lượng. — = chưa có dữ liệu.</p></details></div>
     </div>
   </section>
 })

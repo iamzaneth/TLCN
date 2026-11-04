@@ -55,6 +55,13 @@ class ProvinceSnapshot(ApiModel):
     no2_column: float | None = None
     so2_column: float | None = None
     co_column: float | None = None
+    aod550: float | None = None
+    t2m: float | None = Field(default=None, alias='t2m')
+    d2m: float | None = Field(default=None, alias='d2m')
+    sp: float | None = None
+    mslp: float | None = None
+    u10: float | None = None
+    v10: float | None = None
 
 
 class EmissionRecord(ApiModel):
@@ -127,6 +134,8 @@ class MetricMetadata(ApiModel):
 
 
 class DashboardMetadata(ApiModel):
+    environmental_status: Literal['ready', 'empty', 'not_published', 'unavailable'] | None = None
+    environmental_note: str | None = None
     processing_version: str | None = None
     sampling_note: str | None = None
     support_sources: list[dict] = Field(default_factory=list)

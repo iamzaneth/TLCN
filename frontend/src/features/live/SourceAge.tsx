@@ -9,5 +9,5 @@ export function RelativeTime({ timestamp }: { timestamp: string | null | undefin
 }
 export function SourceAge({ location, quality = false }: { location: LiveLocation; quality?: boolean }) {
   const clock = useSourceClock(), source = observationClock(location), status = currentFreshness(location, clock)
-  return <span className="live-source-age" data-status={status}><span>{source.label}: <time dateTime={source.timestamp ?? undefined} title={localTime(source.timestamp)}>{formatRelativeObservationTime(source.timestamp, clock)}</time></span>{quality && <small className="live-quality">{freshnessLabels[status]}</small>}</span>
+  return <span className="live-source-age" data-status={status}><span>{source.label}: <time dateTime={source.timestamp ?? undefined} title={localTime(source.timestamp)}>{formatRelativeObservationTime(source.timestamp, clock)}</time></span>{quality && status !== 'fresh' && <small className="live-quality">{freshnessLabels[status]}</small>}</span>
 }

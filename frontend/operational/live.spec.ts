@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { attachReport, captureScreenshot } from '../testing/artifacts'
 import { proxyAqiColor } from '../src/features/live/provinceModel'
-import type { LocationResponse, LiveDetail } from '../src/features/live/types'
+import type { LocationResponse, LiveDetail, LiveLocation } from '../src/features/live/types'
 
 const root=fileURLToPath(new URL('../../',import.meta.url))
 const actual=process.env.TLCN_OPERATIONAL_URL ?? 'http://127.0.0.1:5173'
@@ -28,12 +28,12 @@ test('actual User and Admin load verified Supabase data independently of connect
   for(const role of ['user','admin']) {
     await page.goto(`${actual}/${role}?mode=live`)
     await expect(page.locator('.live-location-row').first()).toBeVisible()
-    await expect(page.getByText('Realtime đã kết nối',{exact:true})).toBeVisible()
+    await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
     await page.getByLabel('Nguồn',{exact:true}).selectOption('waqi')
     await page.locator('.live-location-row').filter({hasText:station.display_name}).first().click()
-    await expect(page.locator('.live-detail h2')).toHaveText(station.display_name)
+    await expect(page.locator('.live-detail .live-station-address')).toHaveText(station.display_name)
     await expect(page.locator('.live-pollutants tbody tr').first()).toBeVisible()
-    await expect(page.locator('.live-clock-list')).toContainText(String(station.latitude))
+    await expect(page.locator('.live-detail .live-source-age time')).toHaveAttribute('datetime',station.observed_at_utc ?? station.collected_at_utc!)
     await expect(page.locator('.live-pollutants')).not.toContainText('µg/m³')
     await page.getByRole('button',{name:'← Danh sách địa điểm'}).click()
     await page.getByLabel('Nguồn',{exact:true}).selectOption('api_ninjas')
@@ -42,12 +42,13 @@ test('actual User and Admin load verified Supabase data independently of connect
     await page.locator(proxyShape).focus(); await page.keyboard.press('Enter')
     await expect(page.locator('.live-detail h2')).toHaveText(proxy.province_name!)
     await expect(page.locator('.live-pollutants')).toContainText('µg/m³')
-    await expect(page.locator('.live-clock-list')).toContainText('Không có')
+    await expect(page.locator('.live-detail .live-source-age time')).toHaveAttribute('datetime',proxy.collected_at_utc!)
     const detailResponse=await page.request.get(actual+'/api/live/locations/'+encodeURIComponent(proxy.id))
     const detail=await detailResponse.json() as LiveDetail
     expect(detail.latitude).toBe(proxy.latitude);expect(detail.longitude).toBe(proxy.longitude)
     expect(detail.measurements[0].native_unit).toBe('µg/m³')
-    await expect(page.locator('.live-clock-list')).toContainText(String(detail.latitude))
+    await expect(page.locator('.live-clock-list')).toHaveCount(0)
+    await expect(page.locator('.live-detail')).not.toContainText('Vĩ độ / Kinh độ')
     await captureScreenshot(page, `actual-${role}.png`, true)
     results.push({role,proxy:proxy.id,station:station.id,available:data.locations.filter(l=>l.overall_aqi!=null).length,mapped:data.locations.filter(l=>l.mapped).length})
   }
@@ -67,7 +68,7 @@ test('actual browser survives API/network outage and reconciles on Realtime reco
   await expect(page.locator(proxyShape)).toHaveCount(1)
   await expect(page.locator('.live-aqi strong')).toHaveText(before!)
   await context.setOffline(false)
-  await expect(page.getByText('Realtime đã kết nối',{exact:true})).toBeVisible()
+  await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.locator('.live-aqi strong')).toHaveText(before!)
   await attachReport('recovery.json',JSON.stringify({real_network_offline:true,preserved_snapshot:true,reconnected:true,api_recovered:true,intercepted_requests:0},null,2))
@@ -92,7 +93,7 @@ test('real Supabase commit in an isolated schema reaches browser and updates sel
   const expectedResponse=await page.request.get(actual+'/api/live/locations/'+encodeURIComponent('api_ninjas:ha-noi'))
   const expected=await expectedResponse.json() as LiveDetail
   await page.goto(isolated+'/user?mode=live&live_source=api_ninjas&live_province=01')
-  await expect(page.getByText('Realtime đã kết nối',{exact:true})).toBeVisible()
+  await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
   await expect(page.locator(proxyShape)).toHaveCount(1)
   await page.locator(proxyShape).focus();await page.keyboard.press('Enter')
   await expect(page.locator('.live-pollutants')).toBeVisible()
@@ -113,7 +114,7 @@ test('real Supabase commit in an isolated schema reaches browser and updates sel
   await expect(page.locator(proxyShape)).toHaveAttribute('fill',proxyAqiColor(expected.overall_aqi))
   await expect(page.locator('.live-aqi strong')).toHaveText(number(expected.overall_aqi))
   await expect(page.locator('.live-station-preview .live-preview-aqi b')).toHaveText(number(expected.overall_aqi))
-  await expect(page.locator('.live-station-preview')).toContainText('Điểm đại diện tỉnh')
+  await expect(page.locator('.live-station-preview')).toContainText('Điểm đại diện:')
   expect(frames.some(f=>f.name==='change'&&f.data.source==='api_ninjas')).toBe(true)
   expect(await page.locator(proxyShape).evaluate((node,old)=>node===old,marker)).toBe(true)
   expect(await page.locator(proxyShape).getAttribute('d')).toBe(markerStyle)
@@ -153,6 +154,22 @@ test('actual historical dashboards and province calendar remain served by publis
 
 test('real snapshots supply hover cards on User/Admin with no detail requests and conditional HTTP caching',async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message))
+  // Collectors can publish while this read-only test runs. Compare the card with
+  // the snapshots actually received by this browser, rather than a prior hour.
+  const received=new Map<string,LiveLocation>()
+  page.on('response',async response=>{
+    if(new URL(response.url()).pathname!=='/api/live/locations'||response.status()!==200)return
+    const body=await response.json().catch(()=>null) as LocationResponse|null
+    for(const location of body?.locations??[])received.set(location.id,location)
+  })
+  const current=(location:LiveLocation)=>received.get(location.id)??location
+  const matchesPreview=async(location:LiveLocation)=>{
+    const expected=current(location),card=page.locator('.live-station-preview')
+    const pm=expected.measurements?.find(m=>m.pollutant==='pm25')
+    return await card.locator('.live-preview-aqi b').innerText()===number(expected.overall_aqi)
+      &&await card.locator('time').getAttribute('datetime')===(expected.source==='waqi'?expected.observed_at_utc??expected.collected_at_utc:expected.collected_at_utc)
+      &&(pm?.aqi==null||(await card.locator('.live-preview-pollutants').innerText()).includes(number(pm.aqi)))
+  }
   const response=await page.request.get(actual+'/api/live/locations?limit=1000')
   const body=await response.json() as LocationResponse
   const stations=body.locations.filter(l=>l.source==='waqi'&&l.mapped&&l.overall_aqi!=null)
@@ -164,9 +181,9 @@ test('real snapshots supply hover cards on User/Admin with no detail requests an
     await page.goto(`${actual}/${role}?mode=live&live_source=waqi&live_province=${station.province_code}`)
     const marker=page.getByTitle(`${station.display_name} · WAQI · Trạm quan trắc`,{exact:true})
     await expect(marker).toBeVisible()
-    await expect(marker).toHaveText(number(station.overall_aqi))
+    await expect.poll(async()=>await marker.innerText()===number(current(station).overall_aqi)).toBe(true)
     const navigationToMarkerMs=Date.now()-navigation
-    await expect(page.getByText('Realtime đã kết nối',{exact:true})).toBeVisible()
+    await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
     await expect.poll(async()=>{
       const r=await page.request.get(actual+'/api/live/status');const s=await r.json()
       return Object.values(s.cache as Record<string,{state:string}>).every(c=>c.state==='ready')
@@ -178,11 +195,9 @@ test('real snapshots supply hover cards on User/Admin with no detail requests an
     await marker.hover()
     const card=page.locator('.live-station-preview')
     await expect(card).toHaveAttribute('data-location-id',station.id)
-    await expect(card.locator('.live-preview-aqi b')).toHaveText(number(station.overall_aqi))
+    await expect.poll(()=>matchesPreview(station)).toBe(true)
     const waqiHoverMs=Date.now()-start
     await expect(card).not.toContainText('µg/m³')
-    const pm=station.measurements!.find(m=>m.pollutant==='pm25')!
-    if(pm.aqi!=null)await expect(card.locator('.live-preview-pollutants')).toContainText(number(pm.aqi))
     await card.hover();await page.waitForTimeout(250);await expect(card).toBeVisible()
     await captureScreenshot(page, `hover-${role}-waqi.png`)
     await page.keyboard.press('Escape');await expect(card).toHaveCount(0)
@@ -191,11 +206,11 @@ test('real snapshots supply hover cards on User/Admin with no detail requests an
     const city=page.locator(proxyShape)
     const second=Date.now();await city.focus()
     await expect(card).toHaveAttribute('data-location-id',proxy.id)
-    await expect(card.locator('.live-preview-aqi b')).toHaveText(number(proxy.overall_aqi))
+    await expect.poll(()=>matchesPreview(proxy)).toBe(true)
     const proxyHoverMs=Date.now()-second
-    await expect(card).toContainText('Điểm đại diện tỉnh')
+    await expect(card).toContainText('Điểm đại diện:')
     await expect(card).toContainText('µg/m³')
-    await expect(card).toContainText('Giờ snapshot')
+    await expect(card).not.toContainText('Giờ snapshot')
     const mapBox=(await page.locator('.live-map').boundingBox())!, box=(await card.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(mapBox.x)
     expect(box.y).toBeGreaterThanOrEqual(0)
@@ -234,7 +249,7 @@ test('real mobile touch opens the city-proxy preview without a detail request',a
     expect(point).not.toBeNull()
     await page.touchscreen.tap(point!.x,point!.y)
     const card=page.locator('.live-station-preview')
-    await expect(card).toContainText('Điểm đại diện tỉnh')
+    await expect(card).toContainText('Điểm đại diện:')
     await expect(card).toContainText('µg/m³')
     // Tap deliberately opens expanded details too; hover remains request-free.
     expect(detailRequests).toBeLessThanOrEqual(1)

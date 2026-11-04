@@ -1,5 +1,6 @@
 """Backward-compatible dashboard projection of materialized Gold marts."""
 from datetime import datetime,time,timedelta,timezone,date
+import logging
 from app.repositories.base import DataSourceUnavailable
 from app.repositories.gold.serving import GoldServingRepository,instant
 from app.repositories.gold.history import GoldHistoryRepository
@@ -7,9 +8,11 @@ from app.repositories.gold.colors import concentration_metadata
 from app.repositories.gold.contracts import source_policy
 from app.schemas.dashboard import DashboardData,ProvinceSnapshot,DashboardTrendRecord,DashboardMetadata,MetricMetadata
 from app.services.temporal import DashboardQuery,utc_bound
+from app.repositories.gold.dashboard_environmental import METRICS,metric_key,point_time,read_environmental,read_environmental_catalog
 
 LABELS={'good':'Tốt','moderate':'Trung bình','poor':'Kém','unhealthy':'Xấu','very_unhealthy':'Rất xấu','hazardous':'Nguy hại'}
 VN=timezone(timedelta(hours=7))
+logger=logging.getLogger(__name__)
 
 
 class GoldDashboardRepository:
@@ -55,20 +58,48 @@ class GoldDashboardRepository:
             raise DataSourceUnavailable('Dashboard requires one compatible source')
         from app.repositories.gold.model_aqi import enrich_dashboard
         enrich_dashboard(history,context,resolution,lower,upper,selection,rows)
+        environmental,environmental_metadata={},{}
+        environmental_status=None
+        environmental_note=None
+        if sources=={'cams'}:
+            try:
+                environmental,environmental_metadata=read_environmental(history,context,resolution,lower,upper,selection)
+                environmental_status='ready' if any(value is not None for values in environmental.values() for value,_ in values.values()) else 'empty'
+                if len(environmental_metadata)<len(METRICS):
+                    catalog,catalog_status=read_environmental_catalog(history,context,lower,upper,selection)
+                    environmental_metadata={**catalog,**environmental_metadata}
+                    if not environmental_metadata:environmental_status=catalog_status
+            except (DataSourceUnavailable,ValueError,TypeError,KeyError):
+                # Optional quantities fail closed without replacing or hiding
+                # the independently verified air-quality snapshot.
+                environmental_status='unavailable'
+                logger.warning('Published environmental dashboard read failed for timeline %s',context['timeline_id'],exc_info=True)
+            if environmental_status=='unavailable':
+                environmental_note='Không tải được dữ liệu tổng cột/khí tượng. Vui lòng thử lại; đây không phải xác nhận dữ liệu nguồn bị thiếu.'
+            elif environmental_status=='not_published':
+                environmental_note='Phiên Gold đang chọn chưa công bố bảng tổng cột/khí tượng.'
+            elif environmental_status=='empty':
+                environmental_note='Không có mẫu tổng cột/khí tượng hợp lệ trong khoảng thời gian đang chọn. Hãy chọn kỳ khác.'
         for r in rows:
-            key=(r['admin_code'],r[timecol])
+            key=(r['admin_code'],point_time(r[timecol],resolution))
             point=points.setdefault(key,dict(province_code=r['admin_code'],date=r[timecol],pm25=None,pm10=None,o3=None,no2=None,so2=None,co=None))
             point[r['pollutant']]=r['value']
             point['aqi']=r.get('aqi')
             point.setdefault('metric_sample_counts',{})[r['pollutant']]=int(r.get('valid_hours',r['value'] is not None))
             # All six rows repeat the same precomputed overall; no AQI aggregation.
+        for (code,at),values in environmental.items():
+            point=points.setdefault((code,at),dict(province_code=code,date=at,aqi=None,pm25=None,pm10=None,o3=None,no2=None,so2=None,co=None))
+            for metric,(value,count) in values.items():
+                point[metric]=value
+                point.setdefault('metric_sample_counts',{})[metric_key(metric)]=count
         trend=[DashboardTrendRecord(**p) for _,p in sorted(points.items())]
         available=[r[timecol] for r in rows if r['value'] is not None]
         latest=max(available) if available else max((r[timecol] for r in rows),default=None)
+        if latest is None and environmental:latest=max(at for _,at in environmental)
         grouped={}
         for r in rows:
             if r[timecol]==latest:
-                p=grouped.setdefault(r['admin_code'],{})
+                p=grouped.setdefault(r['admin_code'],dict(aqi=None,status=None,pm25=None,pm10=None))
                 p[r['pollutant']]=r['value']
                 p.setdefault('metric_quality',{})[r['pollutant']]=dict(quality_status=r.get('quality_status'),missing_reason=r.get('missing_reason'),observation_time=r.get('observation_time'),coverage=r.get('coverage'))
                 p.update(aqi=r.get('aqi'),status=LABELS.get(r.get('aqi_category')),source=r['source'],series_id=r['series_id'],
@@ -85,6 +116,17 @@ class GoldDashboardRepository:
                                       else 'partial' if any(values.get(p) is not None for p in ('pm25','pm10','co','no2','so2','o3')) else 'missing')
             coverages=[q['coverage'] for q in qualities]
             values['coverage']=coverages[0] if len(coverages)==6 and all(v is not None and v==coverages[0] for v in coverages) else None
+        if latest is not None:
+            snapshot_at=point_time(latest,resolution)
+            for (code,at),values in environmental.items():
+                if at!=snapshot_at:continue
+                snapshot=grouped.setdefault(code,dict(aqi=None,status=None,pm25=None,pm10=None))
+                for metric,(value,_) in values.items():
+                    snapshot[metric]=value
+                    snapshot.setdefault('metric_quality',{})[metric_key(metric)]=dict(
+                        quality_status='ok' if value is not None else 'unavailable',
+                        missing_reason=None if value is not None else 'no_valid_samples',
+                        observation_time=at if resolution=='hourly' else None,coverage=None)
         locations=self.serving.client.query('SELECT location_id,admin_code,name FROM '+self.serving.table('dim_location',release)+
                 ' WHERE '+self.serving.release_filter(release)+" AND location_kind='province' ORDER BY admin_code")
         snapshots=[]
@@ -105,6 +147,10 @@ class GoldDashboardRepository:
             units={r['unit'] for r in rows if r['pollutant']==pollutant}
             if len(units)!=1 or None in units:raise DataSourceUnavailable('Ambiguous Gold metric units')
             metadata.metrics[pollutant].unit=next(iter(units))
+        metadata.metrics.update(environmental_metadata)
+        metadata.environmental_status=environmental_status
+        metadata.environmental_note=environmental_note
+        if environmental_note:metadata.note+=' '+environmental_note
         return DashboardData(province_snapshots=snapshots,emission_records=[],emission_sectors=[],dashboard_trend_records=trend,metadata=metadata)
 
     def get_analytics(self,query):

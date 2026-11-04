@@ -16,6 +16,14 @@ export function locationLabel(location: LiveLocation): string {
     ? (location.mapped ? location.province_name : null) || location.declared_province_name || proxyCityLabel(location)
     : location.display_name
 }
+/** Details lead with the current province; the original station address is
+ * rendered separately and must never be split, shortened or rewritten.
+ */
+export function locationHeading(location: LiveLocation): string {
+  return location.source === 'waqi'
+    ? location.province_name || location.declared_province_name || 'Chưa xác định tỉnh/thành'
+    : locationLabel(location)
+}
 export function proxyCityLabel(location: LiveLocation): string {
   if (location.source !== 'api_ninjas') return location.display_name
   const key = normalizeLocationSearch(location.display_name)
