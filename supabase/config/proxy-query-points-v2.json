@@ -1,0 +1,29 @@
+{
+  "version": "proxy-query-points-v2-20261104",
+  "status": "applied_and_verified",
+  "applies_to": "future_api_ninjas_queries_only",
+  "historical_manifests": "immutable",
+  "overrides": [
+    {
+      "location_key": "khanh-hoa",
+      "province_code": "56",
+      "province_name": "Khánh Hòa",
+      "query_city": "Nha Trang",
+      "latitude": 12.248333333333333,
+      "longitude": 109.18416666666667,
+      "point_reference": "https://www.wikidata.org/w/index.php?title=Q3097205&oldid=2454904743",
+      "reference_coordinates": "12°14′54″N, 109°11′3″E",
+      "verified_boundary_sha256": "de64d87a0d526cd244820092e380a450e1caf22d5365331dc910a9e05dde6c0b",
+      "requires_new_eligible_collection": true,
+      "reason": "Existing query point 12.2388,109.1967 falls outside the retained province geometry. New point is a documented city landmark inside canonical province 56. Never rewrite prior snapshot coordinates.",
+      "point_label": "Nha Trang · khu vực ga Nha Trang"
+    }
+  ],
+  "applied_fields": [
+    "latitude",
+    "longitude",
+    "province_code"
+  ],
+  "verified_collection_run_id": "dd8dcc27-3c99-42a6-90a7-e36dd059c6d7",
+  "verified_collected_at_utc": "2026-11-04T04:19:39.162Z"
+}
