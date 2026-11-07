@@ -116,7 +116,7 @@ Metadata quan hệ phục vụ chọn run và kiểm soát trạng thái; nội 
 | DAG ID | `supabase_daily_to_gold` |
 | Cron | `30 0 * * *` |
 | Múi giờ | `Asia/Ho_Chi_Minh` |
-| Ngày bắt đầu mặc định | `2026-10-27`, cấu hình bằng `AIRFLOW_SUPABASE_START_DATE` |
+| Ngày bắt đầu mặc định | `2026-11-05`, cấu hình bằng `AIRFLOW_SUPABASE_START_DATE` |
 | `catchup` | `True` |
 | `max_active_runs` | `1` |
 

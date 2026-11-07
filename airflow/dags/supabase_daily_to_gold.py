@@ -7,6 +7,7 @@ from datetime import date, timedelta
 
 import pendulum
 from airflow import DAG
+from airflow.models.param import Param
 from airflow.operators.empty import EmptyOperator
 from airflow.operators.python import PythonOperator
 
@@ -17,17 +18,21 @@ from lakehouse_airflow import (
     rclone_supabase_task,
     spark_task,
 )
-from lakehouse_config import daily_window
+from lakehouse_config import resolve_supabase_daily_window
 
 
 def _start_date():
-    value = os.getenv("AIRFLOW_SUPABASE_START_DATE", "2026-10-27")
+    # The first scheduled run closes on Nov 6 and processes Nov 5 data.
+    value = os.getenv("AIRFLOW_SUPABASE_START_DATE", "2026-11-05")
     parsed = date.fromisoformat(value)
     return pendulum.datetime(parsed.year, parsed.month, parsed.day, 0, 30, tz="Asia/Ho_Chi_Minh")
 
 
 def _resolve_window(**context) -> dict:
-    return daily_window(context["data_interval_end"])
+    dag_run = context.get("dag_run")
+    return resolve_supabase_daily_window(
+        context["data_interval_end"], dag_run.conf if dag_run else None
+    )
 
 
 WINDOW = "resolve_daily_window"
@@ -45,6 +50,7 @@ with DAG(
     catchup=True,
     max_active_runs=1,
     render_template_as_native_obj=True,
+    params={"business_date": Param("", type="string", description="Vietnam business date (YYYY-MM-DD); leave blank to use the scheduled day")},
     default_args={"owner": "lakehouse", "retries": 0},
     tags=["lakehouse", "supabase", "daily"],
 ) as dag:

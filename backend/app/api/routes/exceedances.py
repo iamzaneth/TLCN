@@ -4,7 +4,8 @@ regulatory windows: do not turn unknown averaging support into a synthetic mean.
 from collections import Counter
 from datetime import date
 from typing import Annotated, Literal
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from app.api.auth import require_admin
 from app.repositories.base import DataSourceUnavailable
 from app.repositories.live import LiveUnavailable
 from app.schemas.exceedances import Analysis, Candidate
@@ -28,7 +29,7 @@ def catalog():
 @router.get('/exceedances/locations', response_model=Analysis)
 @router.get('/exceedances/timeline', response_model=Analysis)
 @router.get('/exceedances/calendar', response_model=Analysis)
-@router.get('/admin/exceedances/quality', response_model=Analysis)
+@router.get('/admin/exceedances/quality', response_model=Analysis, dependencies=[Depends(require_admin)])
 def analyze(request: Request, response: Response, start: date, end: date,
             mode: Literal['live', 'historical'] = 'live', period: Period = '24h', policy: Policy = 'retrospective',
             source: Literal['waqi', 'api_ninjas', 'cams'] | None = None,

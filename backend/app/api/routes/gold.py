@@ -1,7 +1,8 @@
 from datetime import datetime,date
 from typing import Literal
 from typing import Annotated
-from fastapi import APIRouter,Request,Query,HTTPException
+from fastapi import APIRouter,Request,Query,HTTPException,Depends
+from app.api.auth import require_admin
 from app.schemas.gold import GoldResponse,Pollutant,Resolution
 
 router=APIRouter(prefix='/gold',tags=['gold'])
@@ -37,12 +38,12 @@ def source_quality(request:Request,release_id:str|None=None):
     return checked(repository(request).quality,release_id)
 
 
-@router.get('/admin/summary')
+@router.get('/admin/summary', dependencies=[Depends(require_admin)])
 def admin_summary(request:Request,release_id:str|None=None):
     return checked(repository(request).admin_summary,release_id)
 
 
-@router.get('/native/emissions')
+@router.get('/native/emissions', dependencies=[Depends(require_admin)])
 def native_emissions(request:Request,pollutant:Annotated[str,Query(pattern=r'^[a-z0-9_]{1,20}$')]='co2',
                      period_type:Literal['year','month']='year',aggregation_level:Literal['totals','sectors','subsectors']='totals',
                      year:Annotated[int|None,Query(ge=1900,le=2200)]=None,

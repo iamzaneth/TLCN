@@ -62,6 +62,7 @@ def create_app(
     application.state.live_service = LiveService(LiveRepository(settings), settings)
     application.state.live_realtime = LiveRealtimeHub(settings, application.state.live_service.cache.notice)
     application.state.dashboard_data_source = settings.dashboard_data_source
+    application.state.auth_settings = settings
     application.state.dashboard_service = DashboardService(repository)
     from app.repositories.gold.client import TrinoClient
     from app.repositories.gold.serving import GoldServingRepository

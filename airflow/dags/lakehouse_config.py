@@ -249,6 +249,26 @@ def resolve_landing_full_conf(
     return validate_landing_all_conf(config)
 
 
+def resolve_supabase_daily_window(data_interval_end: datetime, conf: dict | None = None) -> dict:
+    """Use a manually selected Vietnam business date, or the scheduled interval."""
+    selected = (conf or {}).get("business_date")
+    if selected in (None, ""):
+        return daily_window(data_interval_end)
+    if not isinstance(selected, str):
+        raise ValueError("business_date must be a date in YYYY-MM-DD format")
+    try:
+        parsed = date.fromisoformat(selected)
+        if parsed.isoformat() != selected:
+            raise ValueError
+    except ValueError as exc:
+        raise ValueError("business_date must be a date in YYYY-MM-DD format") from exc
+    from zoneinfo import ZoneInfo
+
+    next_day = parsed + timedelta(days=1)
+    interval_end = datetime.combine(next_day, datetime.min.time(), tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))
+    return daily_window(interval_end)
+
+
 def daily_window(data_interval_end: datetime) -> dict:
     """Normalize Airflow's 00:30 interval to a Vietnam calendar day."""
     if data_interval_end.tzinfo is None:

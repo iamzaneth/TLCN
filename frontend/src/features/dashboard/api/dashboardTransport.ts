@@ -1,3 +1,4 @@
+import { authenticatedFetch } from '../../../auth/client'
 import type { DashboardData } from '../types'
 import { queryErrorMessage } from '../model/presentation'
 
@@ -15,7 +16,7 @@ export function createDashboardLoader<T extends DashboardData>(endpoint: string,
     params.sort()
     const key = params.toString()
     const cached = cache.get(key)
-    if (!options.force && cached && cached.expires > Date.now()) {
+    if (!endpoint.startsWith('/api/admin/') && !options.force && cached && cached.expires > Date.now()) {
       cache.delete(key); cache.set(key, cached)
       return Promise.resolve(cached.data)
     }
@@ -24,7 +25,7 @@ export function createDashboardLoader<T extends DashboardData>(endpoint: string,
     if (!request || request.controller.signal.aborted) {
       const controller = new AbortController()
       const timeout = ['daily', 'monthly'].includes(params.get('resolution') ?? '') ? 120_000 : 30_000
-      const promise = fetch(`${endpoint}?${key}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]) })
+      const promise = (endpoint.startsWith('/api/admin/') ? authenticatedFetch : fetch)(`${endpoint}?${key}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]) })
         .then(async (response) => {
           if (!response.ok) {
             if (response.status === 422) {

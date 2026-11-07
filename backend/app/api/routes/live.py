@@ -1,4 +1,4 @@
-"""Public, read-only operational diagnostics. /admin is not an auth boundary."""
+"""Live data and operational diagnostics."""
 import math
 from hashlib import sha256
 from time import time
@@ -8,7 +8,8 @@ import json
 from fastapi.responses import StreamingResponse
 from datetime import datetime, timezone
 from typing import Annotated, Literal
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from app.api.auth import require_admin
 from app.repositories.live import LiveUnavailable
 from app.schemas.live import Freshness, LiveDetail, LiveLocations, LiveStatus, LiveSummary, ProviderState, Source
 
@@ -83,7 +84,7 @@ def observations(identifier: str, request: Request, response: Response, limit: A
     return result
 
 
-@router.get('/admin/live/summary', response_model=LiveSummary)
+@router.get('/admin/live/summary', response_model=LiveSummary, dependencies=[Depends(require_admin)])
 def summary(request: Request, response: Response):
     # Only counts, public measurement metadata and mapping issues; no raw payloads or internal errors.
     live = service(request, response)

@@ -1,11 +1,13 @@
 """Administrative emission views; separate from the public air-quality projection."""
 from typing import Annotated, Literal
-from fastapi import APIRouter, Query, Request
+from fastapi import Depends, APIRouter, Query, Request
 from app.api.routes.gold import checked
 from app.repositories.gold.emissions import EmissionsRepository
 from app.repositories.gold.serving import GoldServingRepository
 
-router = APIRouter(prefix='/admin/emissions', tags=['admin-emissions'])
+from app.api.auth import require_admin
+
+router = APIRouter(prefix='/admin/emissions', tags=['admin-emissions'], dependencies=[Depends(require_admin)])
 Pollutant = Literal['co2', 'pm2_5', 'so2']
 Release = Annotated[str | None, Query(pattern=r'^[a-f0-9]{64}$')]
 Sector = Annotated[str | None, Query(pattern=r'^[a-z0-9-]{1,100}$')]

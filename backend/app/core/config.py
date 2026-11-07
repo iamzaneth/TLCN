@@ -19,6 +19,9 @@ class Settings:
     gold_schema: str = "gold"
     gold_channel: str = "air_quality"
 
+    auth_supabase_url: str = ""
+    auth_supabase_publishable_key: str = field(default="", repr=False)
+
     live_database_url: str = field(default="", repr=False)
     live_schema: str = "public"
     live_supabase_url: str = ""
@@ -81,6 +84,8 @@ class Settings:
             gold_trino_user=env.get("GOLD_TRINO_USER", "gold_api"),
             gold_schema=env.get("GOLD_SCHEMA", "gold"),
             gold_channel=env.get("GOLD_CHANNEL", "air_quality"),
+            auth_supabase_url=env.get("SUPABASE_URL", ""),
+            auth_supabase_publishable_key=env.get("SUPABASE_PUBLISHABLE_KEY", ""),
             dashboard_data_source=env.get("DASHBOARD_DATA_SOURCE", "gold"),
             dashboard_parquet_path=Path(env.get("DASHBOARD_PARQUET_PATH", str(DEFAULT_PARQUET_PATH))),
         )

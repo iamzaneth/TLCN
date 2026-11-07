@@ -1,3 +1,4 @@
+import { authenticatedFetch } from '../../auth/client'
 import { useEffect, useState } from 'react'
 
 export type EmissionPollutant = 'co2' | 'pm2_5' | 'so2'
@@ -31,7 +32,7 @@ export function useEmissions<T>(path: string | null) {
   useEffect(() => {
     if (!path) return
     const controller = new AbortController()
-    fetch(`/api/admin/emissions/${path}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) })
+    authenticatedFetch(`/api/admin/emissions/${path}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) })
       .then(async response => {
         if (!response.ok) throw new Error('Không thể tải dữ liệu phát thải. Vui lòng thử lại.')
         const data: unknown = await response.json()

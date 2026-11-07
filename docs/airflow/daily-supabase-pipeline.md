@@ -108,7 +108,7 @@ Hai nhánh publish channel `provider_air_quality`, không thay CAMS `air_quality
 Mỗi source giữ observation/scheduled/collection clocks độc lập.
 
 DAG `catchup=True`, `max_active_runs=1`, bắt đầu từ
-`AIRFLOW_SUPABASE_START_DATE` (mặc định `2026-10-27`). Khi unpause, các khoảng
+`AIRFLOW_SUPABASE_START_DATE` (mặc định `2026-11-05`). Khi unpause, các khoảng
 lịch còn thiếu từ ngày này có thể được tạo. Cấu hình credentials và audit gate
 trong [Supabase README](../supabase/README.md) trước khi bật lịch:
 
@@ -116,8 +116,9 @@ trong [Supabase README](../supabase/README.md) trước khi bật lịch:
 docker compose exec -T airflow-scheduler airflow dags unpause supabase_daily_to_gold
 ```
 
-Cửa sổ daily derive từ `data_interval_end`; nhập ngày vào JSON trigger không
-đổi cửa sổ. Dùng lịch/catchup của Airflow cho backfill các ngày cần đồng bộ.
+Cửa sổ daily lấy từ `data_interval_end`. Khi trigger thủ công, có thể nhập
+`{"business_date": "2026-11-05"}` để chọn ngày dữ liệu; để trống thì dùng ngày
+theo lịch. Run tự động đầu tiên xử lý ngày 05/11 lúc 00:30 ngày 06/11.
 
 ## Theo dõi và retry
 

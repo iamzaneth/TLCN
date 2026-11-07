@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from app.api.auth import require_admin
 from app.api.dependencies import get_dashboard_service
 from app.schemas.dashboard import AdminDashboardData, DashboardData
 from app.services.dashboard import DashboardService
@@ -47,6 +48,7 @@ def get_dashboard(
 
 @router.get(
     "/admin/dashboard",
+    dependencies=[Depends(require_admin)],
     response_model=AdminDashboardData,
     response_model_exclude_unset=True,
     responses={503: {"description": "The configured data source is unavailable"}},

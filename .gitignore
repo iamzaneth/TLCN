@@ -1,6 +1,7 @@
 # Environment files and local overrides
 .env
 .env.*
+frontend/.env.local
 *.env
 *.env.*
 *.local
