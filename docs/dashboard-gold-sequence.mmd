@@ -1,0 +1,47 @@
+sequenceDiagram
+    actor U as Người dùng
+    participant FE as Frontend<br/>React
+    participant API as FastAPI
+    participant GR as Gold Repository
+    participant TR as Trino
+    participant NS as Nessie<br/>Iceberg Catalog
+    participant MN as MinIO<br/>Iceberg Metadata/Parquet
+
+    U->>FE: Chọn nguồn, thời gian, độ phân giải
+    FE->>FE: temporalQuery() tạo query parameters
+    FE->>API: GET /api/dashboard?... hoặc /api/admin/dashboard?...
+
+    API->>API: Validate DashboardQuery và thời gian
+    API->>GR: DashboardService.get_dashboard(query)
+
+    GR->>TR: SELECT Gold timeline hiện hành
+    TR->>NS: Tra cứu bảng Iceberg trong catalog
+    NS-->>TR: Vị trí metadata của bảng
+    TR->>MN: Đọc metadata/data của gold_timeline_current
+    MN-->>TR: Timeline manifest
+    TR-->>GR: timeline_id, segments và snapshot mappings
+
+    GR->>GR: Chọn publication segments theo<br/>source, thời gian và compatibility_id
+    GR->>GR: Loại scope withdrawn và xác định<br/>các Iceberg snapshot đã công bố
+
+    loop Mỗi bảng/segment Gold cần đọc
+        GR->>TR: SQL SELECT ...<br/>FROM iceberg.gold.table<br/>FOR VERSION AS OF snapshot_id
+        TR->>NS: Resolve snapshot trong Nessie catalog
+        NS-->>TR: Iceberg metadata của snapshot
+        TR->>MN: Đọc manifest và Parquet files
+        MN-->>TR: Dữ liệu Gold tại snapshot đã pin
+        TR-->>GR: Trang kết quả và nextUri
+        GR->>TR: GET nextUri khi còn trang
+    end
+
+    GR->>GR: Kiểm tra source/series/method tương thích
+    GR->>GR: Ghép lịch sử, bổ sung model AQI<br/>và pivot pollutant theo tỉnh–thời gian
+    GR->>GR: Tạo snapshots, trend records và metadata
+    GR-->>API: DashboardData / AdminDashboardData
+
+    API->>API: Pydantic serialize snake_case → camelCase
+    API-->>FE: HTTP JSON (GZip nếu đủ lớn)
+
+    FE->>FE: Kiểm tra response, cập nhật cache
+    FE->>FE: Tính view model, KPI, ranking và series biểu đồ
+    FE-->>U: Hiển thị bản đồ, KPI, biểu đồ và bảng dữ liệu
