@@ -38,6 +38,8 @@ Trên `/user` và `/admin`, người dùng chuyển được giữa:
 | `/admin` | Admin | Giám sát Live, dashboard điều hành lịch sử, KPI, xếp hạng, chất lượng dữ liệu | Live API, Admin Dashboard/Gold API |
 | `/user/province/:code` | User | Chi tiết một tỉnh, xu hướng, lịch AQI 12 tháng, dữ liệu môi trường | Dashboard và Gold API |
 | `/admin/province/:code` | Admin | Cùng trang chi tiết tỉnh như User, liên kết quay về Admin | Dashboard và Gold API |
+| `/user/station` | User | Chi tiết lịch sử WAQI theo trạm, gồm lịch sử CSV native và chuỗi WAQI đã sync/publish khi có dữ liệu | Gold native và provider history API |
+| `/admin/station` | Admin | Cùng trang lịch sử trạm như User, liên kết quay về Admin | Gold native và provider history API |
 | `/user/exceedances` | User | Kiểm tra dữ liệu có đủ điều kiện đối chiếu QCVN hay không | Exceedance API |
 | `/admin/exceedances` | Admin | Như User, thêm KPI tỷ lệ đủ điều kiện và chẩn đoán lý do loại trừ | Exceedance API |
 | `/admin/emissions` | Admin | Tổng quan phát thải, ngành/phân ngành và danh sách nguồn phát thải | Admin Emissions API |
@@ -63,6 +65,7 @@ Trên `/user` và `/admin`, người dùng chuyển được giữa:
 - **Bản đồ choropleth tỉnh/thành**: tô màu theo AQI của điểm đại diện API Ninjas; viền đứt biểu thị dữ liệu cũ. Đây là AQI tại điểm đại diện, không phải trung bình toàn tỉnh.
 - **Marker trạm WAQI**: hiển thị AQI từng trạm; các trạm gần nhau được gom thành cụm có số lượng, bấm để phóng to hoặc chọn trạm.
 - Hover/focus/bấm lên tỉnh hoặc marker để xem thẻ xem trước; bấm bản đồ nền để bỏ chọn tỉnh.
+- Thẻ xem trước có liên kết **Xem lịch sử** ở cuối nội dung: trạm WAQI mở lịch sử trạm, tỉnh mở chi tiết lịch sử tỉnh. Liên kết nằm trong chính thẻ hiện có; rê chuột vào thẻ để nhấn không làm thẻ đóng.
 - Chú giải phân biệt điểm đại diện API Ninjas, trạm WAQI, thiếu dữ liệu và các dải màu AQI chung.
 
 #### Danh sách và chi tiết địa điểm

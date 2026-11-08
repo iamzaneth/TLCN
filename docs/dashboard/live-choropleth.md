@@ -70,8 +70,11 @@ remount map; reconcile khi tab trình duyệt hiện lại.
 `MapHoverCard` là shell dùng chung cho Stream/Historical. Panel neo một góc ngang
 hoặc dọc với con trỏ, chừa khoảng cách để không che con trỏ; tự đổi hướng theo
 diện tích trống và tránh zoom controls. Khi vào nội dung, panel giữ yên để đọc.
-Stream không có nút xem chi tiết trong thẻ hover; bấm trạm hoặc tỉnh để chọn.
-Historical giữ liên kết trang chi tiết. Keyboard/touch vẫn có điểm neo phù hợp.
+Thẻ hover trên bản đồ Live có liên kết “Xem lịch sử” ở cuối nội dung: trạm WAQI
+mở trang lịch sử trạm, còn tỉnh mở trang chi tiết tỉnh với nguồn CAMS. Liên kết
+nằm ngay trong thẻ hiện có; rê chuột vào thẻ và nhấn liên kết không làm thẻ biến
+mất. Bấm trạm hoặc tỉnh vẫn giữ hành vi chọn hiện tại. Keyboard/touch vẫn có điểm
+neo phù hợp.
 
 - DOM panel được dùng lại giữa các bản ghi hợp lệ. Observer/listener không bị dựng
   lại khi chỉ thay nội dung. Kích thước được cache; di chuyển dùng `translate3d`
@@ -79,7 +82,8 @@ Historical giữ liên kết trang chi tiết. Keyboard/touch vẫn có điểm 
 - Boundary, callback và lớp trạm ổn định qua hover. Không ghi lại style tỉnh khác,
   tạo lại cluster icon hoặc làm mất focus marker chỉ vì mở panel.
 - Stream mở sau 40ms, đóng hover sau grace 180ms; Historical có grace 160ms.
-  Hover và pinned selection tách biệt. Escape, close, focus, tap và detail action
+  Hover và pinned selection tách biệt. Rê chuột hoặc focus vào nội dung giữ thẻ
+  mở để tương tác với liên kết lịch sử. Escape, close, focus, tap và detail action
   được hỗ trợ; panel của mode bị ẩn không tràn sang mode còn lại.
 - Hover dùng dữ liệu snapshot chung; không fetch detail/history. Source revision
   cập nhật polygon/marker/panel hiện tại, vẫn giữ zoom, pan và lựa chọn.

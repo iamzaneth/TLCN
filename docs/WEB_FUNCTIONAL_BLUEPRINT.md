@@ -302,9 +302,9 @@ Ký hiệu: `X` = xem; `A` = thao tác phân tích; `M` = quản lý; `–` = kh
 
 - **Trạng thái:** ĐÃ CÓ.
 - **Dữ liệu:** WAQI (marker trạm), API Ninjas (điểm đại diện tỉnh), độ mới và cờ chất lượng.
-- **Tương tác:** Tìm tỉnh/trạm, lọc nguồn/trạng thái, zoom, cluster, chọn tỉnh hoặc marker, xem preview, toàn màn hình.
-- **Đề xuất cải thiện:** Thanh tìm kiếm nổi bật trên mobile; chú giải nguồn riêng; liên kết từ popup sang lịch sử cùng khu vực; nhãn dễ hiểu “Mới/Cũ/Không rõ”.
-- **Nghiệm thu:** Bản đồ và danh sách cùng phản ánh bộ lọc; chọn địa điểm nào thì chi tiết khớp địa điểm đó.
+- **Tương tác:** Tìm tỉnh/trạm, lọc nguồn/trạng thái, zoom, cluster, chọn tỉnh hoặc marker, xem preview, toàn màn hình; mở lịch sử từ liên kết ở cuối thẻ preview.
+- **Hành vi liên kết:** Trạm WAQI mở trang lịch sử trạm; tỉnh mở trang chi tiết lịch sử tỉnh. Liên kết nằm trong thẻ hiện có và thẻ giữ mở khi rê chuột hoặc focus vào nội dung.
+- **Nghiệm thu:** Bản đồ và danh sách cùng phản ánh bộ lọc; chọn địa điểm nào thì chi tiết khớp địa điểm đó; liên kết lịch sử mở đúng trạm/tỉnh mà không làm mất thẻ trước khi nhấn.
 
 ## P03. Lịch sử cơ bản 7/30 ngày và chi tiết tỉnh
 

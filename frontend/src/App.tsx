@@ -5,6 +5,7 @@ import { AccountBar } from './auth/AccountBar'
 
 const DashboardModes = lazy(() => import('./features/live/DashboardModes').then(m => ({ default: m.DashboardModes })))
 const ProvinceDetail = lazy(() => import('./pages/ProvinceDetail'))
+const StationDetail = lazy(() => import('./pages/StationDetail'))
 const AdminEmissions = lazy(() => import('./pages/admin/AdminEmissions'))
 
 const ExceedanceDashboard = lazy(() => import('./features/exceedances/ExceedanceDashboard'))
@@ -13,6 +14,8 @@ function dashboardForPath(pathname: string) {
   const path = pathname.replace(/\/+$/, '') || '/'
   const province = path.match(/^\/(user|admin)\/province\/([a-zA-Z0-9_-]+)$/)
   if (province) return <ProvinceDetail role={province[1]} code={province[2]} />
+  const station = path.match(/^\/(user|admin)\/station$/)
+  if (station) return <StationDetail role={station[1]} />
   if (path === '/user/exceedances' || path === '/admin/exceedances') return <ExceedanceDashboard admin={path.startsWith('/admin')} />
   if (path === '/admin') return <DashboardModes admin />
   if (path === '/' || path === '/user') return <DashboardModes />

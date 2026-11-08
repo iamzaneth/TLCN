@@ -55,6 +55,27 @@ def native_emissions(request:Request,pollutant:Annotated[str,Query(pattern=r'^[a
     return checked(native.native_emissions,pollutant,period_type,aggregation_level,year,source_type,limit)
 
 
+def waqi_native_repository(request: Request):
+    from app.repositories.gold.waqi_native import WaqiNativeHistoryRepository
+    base = repository(request)
+    return WaqiNativeHistoryRepository(base.client, request.app.state.gold_schema)
+
+
+@router.get('/native/waqi/stations')
+def waqi_native_stations(request: Request):
+    return checked(waqi_native_repository(request).stations)
+
+
+@router.get('/native/waqi/stations/{station_id}/history')
+def waqi_native_station_history(request: Request, station_id: str,
+                                pollutant: Literal['aqi','pm25','pm10','o3','no2','so2','co']='aqi',
+                                start: date | None = None, end: date | None = None,
+                                limit: Annotated[int, Query(ge=1, le=25000)] = 10000,
+                                release_id: str | None = None):
+    return checked(waqi_native_repository(request).history, station_id, pollutant, start, end, limit,
+                   release_id=release_id)
+
+
 @router.get('/history')
 def history(request:Request,resolution:Resolution='hourly',start:datetime|None=None,end:datetime|None=None,
             pollutant:Pollutant='pm25',admin_code:str|None=None,source:str|None=None,series_id:str|None=None,
@@ -128,6 +149,11 @@ def provider_history_catalog(request: Request):
     context = provider_history_repository(request).resolve(include_projection=False)
     return dict(channel='provider_air_quality', published_timeline_id=context['timeline_id'],
                 segments=[{k: v for k, v in s.items() if k != 'snapshots'} for s in context['segments']])
+
+
+@router.get('/provider/history/stations')
+def provider_history_stations(request: Request):
+    return checked(provider_history_repository(request).provider_station_catalog)
 
 
 @router.get('/provider/history')

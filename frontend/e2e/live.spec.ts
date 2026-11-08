@@ -138,10 +138,10 @@ test('station details lead with province and preserve the full source address at
  }
 })
 
-test('province clicks synchronize all dashboards and background clicks restore national scope without resetting other filters', async ({page}) => {
+test('province clicks synchronize Live User and both Admin modes without resetting filters', async ({page}) => {
  test.setTimeout(60_000)
  await fixture(page)
- for(const role of ['user','admin'])for(const mode of ['live','historical']) {
+ for(const role of ['user','admin'])for(const mode of role === 'admin' ? ['live','historical'] : ['live']) {
   await page.mouse.move(0,0)
   await page.goto(`/${role}?mode=${mode}${mode==='live'?'&live_source=api_ninjas&live_freshness=fresh':'&source=cams&timeline_id=gold-pinned'}`)
   const map=page.locator(mode==='live'?'.live-map':'.historical-province-map')
@@ -184,7 +184,7 @@ test('province clicks synchronize all dashboards and background clicks restore n
  }
 })
 
-test('Historical User and Admin expose column and weather groups with the same pinned source and period',async({page})=>{
+test('Historical Admin exposes column and weather groups with the same pinned source and period',async({page})=>{
  await fixture(page)
  let calls=0
  await page.route(/\/api\/(?:admin\/)?dashboard(?:\?|$)/,route=>{
@@ -193,7 +193,7 @@ test('Historical User and Admin expose column and weather groups with the same p
    dashboardTrendRecords:[{provinceCode:'01',date:'2025-01-01T17:00:00Z',pm25:10,pm10:20,coColumn:120,t2m:-3,u10:-2,metricSampleCounts:{coColumn:1,t2m:1,u10:1}}],
    emissionRecords:[],emissionSectors:[],priorityAreas:[],annualProvinceSummaries:[],metadata:{source:'cams',publishedTimelineId:'gold-pinned',compatibilityId:'cams-test',generation:'pinned',timezone:'Asia/Ho_Chi_Minh',start:'2025-01-01T17:00:00Z',end:'2025-01-01T17:00:00Z',observationStart:'2025-01-01T17:00:00Z',observationEnd:'2025-01-01T17:00:00Z',cadenceHours:1,metrics:{pm25:{unit:'µg/m³'},coColumn:{unit:'mg/m²'},t2m:{unit:'°C'},u10:{unit:'m/s'}}}}})
  })
- for(const role of ['user','admin']) {
+ for(const role of ['admin']) {
   await page.goto(`/${role}?mode=historical&source=cams&timeline_id=gold-pinned`)
   const groups=page.getByLabel('Nhóm dữ liệu'),metric=page.getByRole('button',{name:'Chỉ số',exact:true})
   await expect(groups).toBeVisible()
@@ -224,15 +224,10 @@ test('Historical distinguishes a query gap from a source failure and retries env
     environmentalStatus:unavailable?'unavailable':'empty',environmentalNote:unavailable?'Không tải được dữ liệu tổng cột/khí tượng. Vui lòng thử lại.':'Không có mẫu tổng cột/khí tượng hợp lệ trong khoảng thời gian đang chọn.',
     metrics:{pm25:{unit:'µg/m³'},...unavailable?{}:{coColumn:{unit:'mg/m²'},t2m:{unit:'°C'}}}}}})
  })
- await page.goto('/user?mode=historical&source=cams&timeline_id=gold-pinned')
- const groups=page.getByLabel('Nhóm dữ liệu')
- await expect(groups.locator('option[value="columns"]')).toBeEnabled()
- await groups.selectOption('columns')
- await expect(page.getByRole('button',{name:'Chỉ số',exact:true})).toHaveAttribute('title','CO tổng cột')
- await expect(page.getByText('Không có mẫu tổng cột/khí tượng hợp lệ trong khoảng thời gian đang chọn.',{exact:true})).toBeVisible()
  unavailable=true
  await page.goto('/admin?mode=historical&source=cams&timeline_id=gold-pinned')
- await expect(page.getByRole('alert')).toContainText('Không tải được dữ liệu tổng cột/khí tượng')
+ const groups=page.getByLabel('Nhóm dữ liệu')
+ await expect(page.getByText('Không tải được dữ liệu tổng cột/khí tượng. Vui lòng thử lại.',{exact:true})).toBeVisible()
  await expect(groups.locator('option[value="weather"]')).toHaveText('Khí tượng (lỗi tải dữ liệu)')
  const before=calls
  unavailable=false
@@ -293,12 +288,9 @@ test('independent revisions, conditional reconciliation and Gold mode preservati
  const calls=f.metrics.live;f.emit('3');f.emit('2');await page.waitForTimeout(650);expect(f.metrics.live).toBe(calls)
  await page.locator('.live-station').click()
  await expect(page.locator('.live-detail .live-station-address')).toHaveText(f.station.display_name)
- await page.getByRole('button',{name:'Historical Analysis',exact:true}).click()
- await expect(page.getByRole('heading',{name:'Chất lượng không khí',exact:true})).toBeVisible()
+ await expect(page.locator('.live-mode-selector')).toHaveCount(0)
+ await expect(page.locator('.live-map')).toBeVisible()
  await expect(page.locator('.live-station-preview')).toHaveCount(0)
- await expect(page.getByRole('region',{name:'Bản đồ chất lượng không khí Việt Nam'}).locator('path[aria-label="Thành phố Hà Nội"]').first()).toHaveAttribute('fill','#00e400')
- await page.goBack()
- await expect(page.locator('.live-detail .live-station-address')).toHaveText(f.station.display_name)
  expect(await page.locator('.live-map').evaluate((node,old)=>node===old,instance)).toBe(true)
  f.station.overall_aqi=96;f.station.version='4';f.disconnect()
  await expect.poll(()=>f.metrics.connections).toBeGreaterThan(1)
@@ -582,20 +574,44 @@ test('hover updates reuse cards without restyling unrelated provinces in either 
  }
 })
 
-test('Historical keyboard preview resolves data that arrives after boundary initialization',async({page})=>{
- await fixture(page)
- let release: () => void = () => {}
- const pending=new Promise<void>(resolve=>{release=resolve})
- await page.route('http://127.0.0.1:5178/api/dashboard**',async route=>{await pending;await route.fallback()})
- await page.goto('/user?mode=historical')
- const shape=page.locator('.historical-province-map path[aria-label="Thành phố Hà Nội"]').first()
- await expect(shape).toBeVisible()
- release()
- await expect(shape).toHaveAttribute('fill','#00e400')
- await shape.focus()
- const card=page.locator('.province-map-popover')
- await expect(card).toContainText('Hà Nội');await expect(card).toContainText('42')
- await page.keyboard.press('Escape');await expect(card).toHaveCount(0)
+test('legacy User Historical bookmark opens Live and does not request historical dashboard data',async({page})=>{
+ const f=await fixture(page)
+ await page.goto('/user?mode=historical&source=cams&timeline_id=gold-pinned')
+ await expect(page.locator('.live-map')).toBeVisible()
+ await expect(page.locator('.live-mode-selector')).toHaveCount(0)
+ await expect(page.getByLabel('Tỉnh / Thành phố')).toHaveValue('')
+ await expect.poll(()=>new URL(page.url()).searchParams.has('mode')).toBe(false)
+ await expect.poll(()=>new URL(page.url()).searchParams.has('timeline_id')).toBe(false)
+ expect(f.metrics.gold).toBe(0)
+})
+
+test('selecting a Live province loads independent CAMS history on demand and keeps the Live map active',async({page})=>{
+ const f=await fixture(page)
+ const requests: URL[]=[]
+ await page.route('**/api/gold/model-aqi?**',route=>{
+  const url=new URL(route.request().url());requests.push(url)
+  return route.fulfill({json:{rows:[
+   {aqi_date_local:'2026-11-05',aqi:31},
+   {aqi_date_local:'2026-11-07',aqi:44},
+  ],missing_scopes:[],method_version:'cams-model-aqi-trapezoidal-v2'}})
+ })
+ await page.goto('/user')
+ await page.getByLabel('Tỉnh / Thành phố').selectOption('48')
+ const panel=page.getByRole('region',{name:'Đà Nẵng',exact:false})
+ await expect(panel.getByRole('heading',{name:'Diễn biến lịch sử · CAMS'})).toBeVisible()
+ await expect(panel).toContainText('AQI mô hình · 2 ngày có dữ liệu')
+ await expect(panel).toContainText('Trung bình: 37,5')
+ await expect(panel.getByRole('link',{name:'Xem lịch sử đầy đủ của tỉnh →'})).toHaveAttribute('href','/user/province/48?source=cams')
+ expect(requests).toHaveLength(1)
+ expect(requests[0].searchParams.get('admin_code')).toBe('48')
+ expect(requests[0].searchParams.get('resolution')).toBe('daily')
+ expect(requests[0].searchParams.get('start')).toContain('+07:00')
+ await expect(page.locator('.live-connection')).toBeVisible()
+ await expect(page.locator('.live-map')).toBeVisible()
+ expect(f.metrics.gold).toBe(0)
+ await panel.getByLabel('Khoảng').selectOption('30')
+ await expect.poll(()=>requests.length).toBe(2)
+ expect(requests[1].searchParams.get('admin_code')).toBe('48')
 })
 
 test('Stream fullscreen keeps the map and opens live details in a dismissible right drawer',async({page})=>{
@@ -681,7 +697,7 @@ test('mobile fullscreen drawer supports touch, source details, close and viewpor
  }
 })
 
-test('fullscreen contains keyboard focus and restores background when changing mode',async({page})=>{
+test('fullscreen contains keyboard focus and ignores retired User Historical mode',async({page})=>{
  await fixture(page);await page.goto('/user?mode=live')
  await expect(page.locator('.live-station')).toBeVisible()
  const instance=await page.locator('.live-map').elementHandle()
@@ -693,7 +709,8 @@ test('fullscreen contains keyboard focus and restores background when changing m
  expect(await dialog.evaluate(node=>node.contains(document.activeElement))).toBe(true)
  await page.evaluate(()=>{history.pushState(null,'','/user?mode=historical');window.dispatchEvent(new PopStateEvent('popstate'))})
  await expect(dialog).toHaveCount(0)
- await expect(page.locator('.historical-province-map')).toBeVisible()
+ await expect(page.locator('.live-map')).toBeVisible()
+ await expect(page.locator('.live-mode-selector')).toHaveCount(0)
  expect(await page.evaluate(()=>document.querySelectorAll('[inert]').length)).toBe(0)
  expect(await page.evaluate(()=>document.documentElement.style.overflow)).not.toBe('hidden')
  await page.goBack()

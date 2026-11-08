@@ -6,12 +6,21 @@ function location(source: 'waqi' | 'api_ninjas', key: string, lat: number, lon: 
   return { verification_status:'verified',id:`${source}:${key}`,source,source_key:key,display_name:source==='waqi'?'Hanoi test station':'Da Nang test proxy',latitude:lat,longitude:lon,province_code:province,province_name:province==='01'?'Hà Nội':'Đà Nẵng',declared_province_code:province,declared_province_name:null,spatial_candidates:[province],spatial_representation:source==='waqi'?'station':'city_proxy',spatial_validation_status:'valid',mapped:true,boundary_version:'test-boundary',overall_aqi:87,aqi_scheme:`${source}-provider-reported-v1`,applicability_profile:source==='waqi'?'station_reference':'proxy_estimate',dominant_pollutant:source==='waqi'?'pm25':null,observed_at_utc:source==='waqi'?now:null,scheduled_at_utc:now,collected_at_utc:now,latest_collected_at_utc:now,latest_snapshot_id:'1',snapshot_id:'1',attempt_number:1,collection_status:'succeeded',validation_status:'valid',freshness:{status:'fresh',basis:source==='waqi'?'observation':'collection',age_seconds:0,threshold_seconds:7200},version:'1' }
 }
 export async function liveFixture(page: Page) {
+  await page.addInitScript(() => {
+    const now = Math.floor(Date.now() / 1000)
+    try { localStorage.setItem('sb-127-auth-token', JSON.stringify({
+      access_token: 'e2e-access-token', token_type: 'bearer', expires_in: 3600, expires_at: now + 3600,
+      refresh_token: 'e2e-refresh-token',
+      user: { id: '11111111-1111-4111-8111-111111111111', aud: 'authenticated', role: 'authenticated', email: 'admin@example.test', app_metadata: { provider: 'email', providers: ['email'] }, user_metadata: { full_name: 'E2E Admin' }, created_at: new Date(now * 1000).toISOString() },
+    })) } catch { /* The initial about:blank document has no storage origin. */ }
+  })
   const station=location('waqi','1583',21.0285,105.8542,'01')
   const proxy=location('api_ninjas','da-nang',16.0544,108.2022,'48')
   const mismatch={...location('api_ninjas','wrong',16.0544,108.2022,'79'),display_name:'Mismatched proxy',mapped:false,province_code:null,spatial_validation_status:'mismatch',spatial_candidates:['48']}
   const records=[station,proxy,mismatch]
   for (const record of records) record.measurements = ['pm25','pm10','co','no2','so2','o3'].map((pollutant, i) => ({ pollutant, aqi: i === 0 ? record.overall_aqi : i === 5 ? null : i * 3, concentration_native: record.source === 'api_ninjas' ? 23.4 : null, native_unit: record.source === 'api_ninjas' ? 'µg/m³' : null, concentration_standard: null, standard_unit: null }))
   const metrics={live:0,gold:0,detail:0,connections:0,notModified:0}
+  await page.route('http://127.0.0.1:54321/rest/v1/profiles**', route => route.fulfill({json:[{id:'11111111-1111-4111-8111-111111111111',full_name:'E2E Admin',role:'admin',is_active:true}]}))
   let socket: WebSocketRoute | undefined, join: string, topic: string
   await page.routeWebSocket('**/realtime/v1/websocket**', ws => {
     socket=ws;metrics.connections++

@@ -52,7 +52,7 @@ const StationMarker = memo(function StationMarker({ location, selected, onHover,
 
 export interface LiveMapControls { closePreview: () => void }
 
-function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geography, province, onProvince }: { controlsRef?: Ref<LiveMapControls>; active: boolean; locations: LiveLocation[]; selected: string | null; onSelect: (id: string) => void; geography: ProvinceFeatureCollection | null; province: string; onProvince: (code: string) => void }) {
+function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geography, province, onProvince, onClearProvince }: { controlsRef?: Ref<LiveMapControls>; active: boolean; locations: LiveLocation[]; selected: string | null; onSelect: (id: string) => void; geography: ProvinceFeatureCollection | null; province: string; onProvince: (code: string) => void; onClearProvince: () => void }) {
   const map = useMap()
   const [zoom, setZoom] = useState(() => map.getZoom())
   const [hovered, setHovered] = useState<string | null>(null)
@@ -93,11 +93,16 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geogr
   const provinceInfo = provinceCode ? provinces.get(provinceCode) : null
   const preview = provinceCode ? proxies.get(provinceCode) : locations.find(l => l.id === inspected && l.mapped)
   const provincePin = useCallback((code: string) => {
+    if (province === code) {
+      cancel(); setHovered(null); setPinned(null); setHoverAnchor(null); setPinnedAnchor(null)
+      onClearProvince()
+      return
+    }
     const current = interaction.current
     cancel(); setPinnedAnchor(current.hovered === `province:${code}` ? current.hoverAnchor : null)
     setHovered(null); setPinned(`province:${code}`); onProvince(code)
     const proxy = proxies.get(code); if (proxy) onSelect(proxy.id)
-  }, [cancel, onProvince, onSelect, proxies])
+  }, [cancel, onClearProvince, onProvince, onSelect, province, proxies])
   const hoverProvince = useCallback((p: ProvinceSnapshot, x: number, y: number, input?: 'pointer' | 'keyboard') => enter(`province:${p.provinceCode}`, input === 'keyboard' ? undefined : { x, y }), [enter])
   const selectProvince = useCallback((p: ProvinceSnapshot) => provincePin(p.provinceCode), [provincePin])
   const provinceStyle = useCallback((code: string) => {
@@ -122,6 +127,7 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geogr
     {active && !preview && provinceInfo && <LivePreviewCard pointerAnchor={hovered ? hoverAnchor : pinnedAnchor} followPointer={!!hovered && !!hoverAnchor}
       label={`Thông tin ${provinceInfo.provinceName}`} className="live-province-empty" onEnter={keep} onLeave={leave}>
       <div className="live-preview-heading"><strong>{provinceInfo.provinceName}</strong><button aria-label="Đóng thông tin trên bản đồ" onClick={dismiss}>×</button></div><p>Chưa có dữ liệu API Ninjas hợp lệ trong bộ lọc hiện tại</p><small>Điểm đại diện tỉnh · không dùng AQI trạm WAQI để thay thế.</small>
+      <a className="live-preview-history" href={`/user/province/${encodeURIComponent(provinceInfo.provinceCode)}?source=cams`}>Xem lịch sử →</a>
     </LivePreviewCard>}
   </>
 }
@@ -142,7 +148,7 @@ export const LiveMap = memo(function LiveMap({ fullscreen = false, onToggleFulls
       <MapBackgroundReset onReset={onClearProvince} />
       <WorldBasemap tone="neutral" /><AttributionControl position={fullscreen ? 'bottomleft' : 'bottomright'} prefix={false} />
       <Pane name="province-selection" className="pointer-events-none z-[450]" />
-      <LiveMarkers controlsRef={controlsRef} active={active} geography={geography} province={province} onProvince={onProvince} locations={locations} selected={selected} onSelect={onSelect} />
+      <LiveMarkers controlsRef={controlsRef} active={active} geography={geography} province={province} onProvince={onProvince} onClearProvince={onClearProvince} locations={locations} selected={selected} onSelect={onSelect} />
     </MapContainer>
     <div className="live-map-legend">
       <div className="live-source-legend"><span><i className="legend-province" /> Điểm đại diện · API Ninjas</span><span><i className="legend-station" /> Trạm · WAQI</span><span><i style={{ background: PROXY_NO_DATA }} />Chưa có dữ liệu</span><span>Viền đứt: dữ liệu cũ</span></div>

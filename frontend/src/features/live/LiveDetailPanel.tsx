@@ -51,5 +51,6 @@ export function LiveDetailPanel({ selected, locations, provinces, onSelect, onCl
         {detail.source_url && <a href={detail.source_url} target="_blank" rel="noreferrer" className="mt-2 block text-accent underline">Nguồn dữ liệu ↗</a>}
       </div>}
     </>}
+    {selected.source === 'waqi' && <a className="mt-4 block rounded-lg border border-border p-3 text-sm font-medium text-accent underline" href={`/user/station?${new URLSearchParams({ source_key: selected.source_key, name: selected.display_name })}`}>Xem lịch sử đầy đủ của trạm →</a>}
   </aside>
 }

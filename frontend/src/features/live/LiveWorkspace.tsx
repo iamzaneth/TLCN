@@ -6,10 +6,11 @@ import { LiveDetailPanel } from './LiveDetailPanel'
 import { LiveMap, type LiveMapControls } from './LiveMap'
 import type { ExplorerProvince } from './locationGroups'
 import type { LiveLocation } from './types'
+import { ProvinceHistoryPanel } from './ProvinceHistoryPanel'
 
 /** One mounted map and detail reader in both layouts; fullscreen is viewport-sized. */
-export function LiveWorkspace({ admin, active, locations, provinces, province, selected, onSelect, onProvince, onClearProvince, onClose }: {
-  admin: boolean; active: boolean; locations: LiveLocation[]; province: string; selected: LiveLocation | null
+export function LiveWorkspace({ admin, active, locations, allLocations, provinces, province, selected, selectedProvince, onSelect, onProvince, onClearProvince, onClose }: {
+  admin: boolean; active: boolean; locations: LiveLocation[]; allLocations: LiveLocation[]; province: string; selected: LiveLocation | null; selectedProvince: ExplorerProvince | null
   provinces: ExplorerProvince[]
   onSelect: (id: string) => void; onProvince: (code: string) => void; onClearProvince: () => void; onClose: () => void
 }) {
@@ -37,6 +38,10 @@ export function LiveWorkspace({ admin, active, locations, provinces, province, s
     onSelect(id)
     if (fullscreen) openDrawer()
   }, [onSelect, fullscreen, openDrawer])
+  const selectProvince = useCallback((code: string) => {
+    onProvince(code)
+    if (fullscreen) openDrawer()
+  }, [onProvince, fullscreen, openDrawer])
   const toggle = useCallback(() => {
     controls.current?.closePreview()
     setDrawerOpen(false)
@@ -117,13 +122,16 @@ export function LiveWorkspace({ admin, active, locations, provinces, province, s
         <Button onClick={drawerOpen ? closeDrawer : openDrawer} aria-controls={drawerId} aria-expanded={drawerOpen} className="live-fullscreen-browse"><DashboardIcon name="layers" /><span>Địa điểm</span></Button>
       </header>}
       <LiveMap active={active && !(fullscreen && drawerOpen)} locations={locations} province={province} selected={selected?.id ?? null}
-        onSelect={select} onProvince={onProvince} onClearProvince={onClearProvince} fullscreen={fullscreen} onToggleFullscreen={toggle} controlsRef={controls} />
+        onSelect={select} onProvince={selectProvince} onClearProvince={onClearProvince} fullscreen={fullscreen} onToggleFullscreen={toggle} controlsRef={controls} />
       {fullscreen && <button type="button" className="live-drawer-scrim" hidden={!drawerOpen} tabIndex={-1} aria-hidden="true" onClick={closeDrawer} />}
       <div id={drawerId} className="live-detail-container" data-open={fullscreen && drawerOpen}
         inert={fullscreen && !drawerOpen} aria-hidden={fullscreen && !drawerOpen ? true : undefined}
         role={fullscreen ? 'region' : undefined} aria-label={fullscreen ? 'Cửa sổ thông tin địa điểm' : undefined}>
         {fullscreen && <header className="live-drawer-header"><h2>Thông tin địa điểm</h2><Button variant="icon" data-drawer-close aria-label="Đóng cửa sổ chi tiết" title="Đóng cửa sổ chi tiết" onClick={closeDrawer}><DashboardIcon name="close" /></Button></header>}
-        <LiveDetailPanel selected={selected} locations={locations} provinces={provinces} onSelect={select} onClose={onClose} active={active} />
+        <div className="live-detail-stack">
+          <LiveDetailPanel selected={selected} locations={locations} provinces={provinces} onSelect={select} onClose={onClose} active={active} />
+          {selectedProvince && <ProvinceHistoryPanel province={selectedProvince} locations={allLocations} />}
+        </div>
       </div>
     </section>
   </MapOverlayContext>

@@ -51,6 +51,39 @@ class GoldHistoryRepository:
         result['_daily_serving_snapshot']=projection_snapshot(self,result) if include_projection else None
         return result
 
+    def provider_station_catalog(self):
+        """Resolve WAQI station labels from the same immutable published timeline."""
+        context=self.resolve(include_projection=False)
+        active=[s for s in context['segments'] if not s.get('withdrawn')]
+        series={}
+        for segment in active:
+            for item in segment['series']:
+                if item['source_system']=='waqi':
+                    current=series.setdefault(item['series_id'],dict(start=segment['start'],end=segment['end']))
+                    current['start']=min(current['start'],segment['start'])
+                    current['end']=max(current['end'],segment['end'])
+        if not series:
+            return dict(published_timeline_id=context['timeline_id'],stations=[])
+        latest=max(active,key=lambda s:s['end'])
+        snapshots=latest['snapshots']
+        if not all(name in snapshots for name in ('dim_air_quality_series','dim_location')):
+            raise DataSourceUnavailable('Provider station dimensions are absent from the published timeline')
+        series_table=self.prefix+'dim_air_quality_series FOR VERSION AS OF '+str(int(snapshots['dim_air_quality_series']))
+        location_table=self.prefix+'dim_location FOR VERSION AS OF '+str(int(snapshots['dim_location']))
+        rows=self.client.query(
+            'SELECT DISTINCT s.series_id,s.location_id,l.name station_name '
+            'FROM '+series_table+' s JOIN '+location_table+' l ON l.release_id=s.release_id AND l.location_id=s.location_id '
+            "WHERE s.source_system='waqi' LIMIT 10000"
+        )
+        stations=[]
+        for row in rows:
+            bounds=series.get(row['series_id'])
+            if bounds:
+                stations.append(dict(series_id=row['series_id'],location_id=row['location_id'],
+                    station_name=row['station_name'],start=bounds['start'][:10],end=bounds['end'][:10]))
+        stations.sort(key=lambda row:(row['station_name'] or '').casefold())
+        return dict(published_timeline_id=context['timeline_id'],stations=stations)
+
     def select(self,context,start=None,end=None,source=None,series_id=None,method_version=None,applicability_profile=None,compatibility_id=None):
         candidates=context['segments']
         if not candidates:raise DataSourceUnavailable('Empty historical timeline')

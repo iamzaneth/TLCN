@@ -42,6 +42,7 @@ export function LiveDashboard({ admin, active }: { admin: boolean; active: boole
   const clearProvince = useCallback(() => { change('province', ''); setSelected(null) }, [change])
   const visible = useMemo(() => filteredLocations(state.locations, filters.source, filters.province, filters.freshness, search).sort((a,b) => sort === 'aqi' ? a.source.localeCompare(b.source) || (b.overall_aqi ?? -1) - (a.overall_aqi ?? -1) : locationLabel(a).localeCompare(locationLabel(b), 'vi')), [state.locations, filters, search, sort])
   const selectedLocation = visible.find(l => l.id === selected) ?? null
+  const selectedProvince = provinces.find(item => item.code === filters.province) ?? null
   const provinceCodes = useMemo(() => new Set(provinces.map(p => p.code)), [provinces])
   const close = () => { setSelected(null); setTimeout(() => document.querySelector<HTMLElement>('.live-explorer [role="tabpanel"]:not([hidden]) .live-location-row')?.focus(), 0) }
   return <main className="live-dashboard mx-auto max-w-[1800px] px-8 pb-6 max-md:px-4">
@@ -61,7 +62,7 @@ export function LiveDashboard({ admin, active }: { admin: boolean; active: boole
       <div className="live-filter-actions">{hasFilters && <button className="live-reset" onClick={resetFilters}>Đặt lại</button>}<button className="live-refresh" onClick={() => liveStore.refresh()} disabled={state.loading}>{state.loading ? 'Đang tải…' : 'Cập nhật'}</button></div>
     </section>
     <div className="live-monitoring-status"><ProviderAges locations={state.locations} />{(hasFilters || state.loading) && <p className="text-xs text-muted" role="status">{state.loading ? 'Đang tải dữ liệu…' : `${visible.length} địa điểm`}</p>}</div>
-    <LiveWorkspace admin={admin} active={active} locations={visible} provinces={provinces} province={filters.province} selected={selectedLocation}
+    <LiveWorkspace admin={admin} active={active} locations={visible} allLocations={state.locations} provinces={provinces} province={filters.province} selected={selectedLocation} selectedProvince={admin ? null : selectedProvince}
       onSelect={setSelected} onProvince={selectProvince} onClearProvince={clearProvince} onClose={close} />
     {admin && <details className="live-diagnostics mt-4 rounded-card border border-border bg-surface p-3">
       <summary className="cursor-pointer text-sm font-semibold text-heading">Chẩn đoán vận hành</summary>
