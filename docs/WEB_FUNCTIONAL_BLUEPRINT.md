@@ -13,6 +13,8 @@
 >
 > **Nguyên tắc khoa học:** Không lấy dữ liệu thiếu làm 0; không gọi dữ liệu mô hình là quan trắc; không suy ra nhân quả từ tương quan; không kết luận vượt quy chuẩn nếu chưa xác minh đủ loại đại lượng, đơn vị, kỳ trung bình, độ phủ và điều kiện áp dụng. Các ví dụ tính năng không đồng nghĩa hệ thống hiện có dữ liệu để chạy chúng.
 
+> **Cập nhật trạng thái mã nguồn 08/11/2026:** Blueprint giữ các phương án và nhận định của thời điểm lập làm bối cảnh thiết kế. Đối chiếu trạng thái hiện hành trong [WEB_FEATURES.md](WEB_FEATURES.md). Các điểm đã thay đổi: Supabase Auth/RBAC đã có; `/admin` mặc định Historical và có `/admin/operations`; Priority Areas đã dùng `GET /api/admin/priorities` độc lập năm, nhưng chưa kiểm thử tích hợp với Trino/publication thật; nguồn điểm Climate TRACE từ 2026 có thể được kiểm tra tỉnh qua polygon. Các đề xuất khác không mặc nhiên đã triển khai. Quy tắc Priority Areas hiện hành là PM2.5 CAMS theo năm và WHO 2021, không dùng điểm đa tiêu chí.
+
 ---
 
 ## MỤC LỤC
@@ -74,7 +76,7 @@ Mục tiêu nâng cấp không phải là tăng số biểu đồ một cách c�
 
 | Route hiện có | Vai trò giao diện | Chức năng | Trạng thái / ghi chú |
 |---|---|---|---|
-| `/user` | User | Live Monitoring; Historical Analysis | ĐÃ CÓ; không yêu cầu đăng nhập |
+| `/user` | User | Live Monitoring; lịch sử qua chi tiết tỉnh/trạm | ĐÃ CÓ; không yêu cầu đăng nhập; Historical User component chưa route |
 | `/admin`, `/` | Admin | Live, Historical, KPI, Top 5, các tab phân tích và chất lượng | ĐÃ CÓ UI; hiện **chưa được bảo vệ bằng xác thực/phân quyền** |
 | `/user/province/:code` | User | Chi tiết tỉnh, trend, lịch AQI 12 tháng, môi trường | ĐÃ CÓ |
 | `/admin/province/:code` | Admin | Chi tiết tỉnh gần giống User | ĐÃ CÓ; khác đường dẫn quay về |
@@ -131,8 +133,8 @@ Mục tiêu nâng cấp không phải là tăng số biểu đồ một cách c�
 
 | Mã | Giới hạn hiện tại | Hệ quả trên website | Yêu cầu xử lý |
 |---|---|---|---|
-| G01 | Chưa có authentication / authorization | Route và API Admin chưa có ranh giới quyền | Xây dựng xác thực và RBAC trên backend |
-| G02 | `priorityAreas` hiện trả `[]` | Bảng khu vực ưu tiên rỗng | Xây dựng logic tổng hợp dựa trên dữ liệu hợp lệ |
+| G01 | Supabase Auth và RBAC đã có | Route/API Admin có kiểm tra profile và role | Tiếp tục kiểm thử tích hợp với Supabase thật |
+| G02 | `/api/admin/dashboard` còn trả `priorityAreas: []`; bảng dùng `/api/admin/priorities` riêng | Có UI và truy vấn năm CAMS; dữ liệu thiếu tách riêng | Kiểm thử Trino/publication thực, kiểm tra độ phủ từng tỉnh và hiệu năng |
 | G03 | `annualProvinceSummaries` trả `[]` | Tab tổng hợp QCVN năm bị ẩn | Chỉ bật khi có dữ liệu năm thực và phương pháp đủ điều kiện |
 | G04 | `emissionRecords`, `emissionSectors` trong Admin Dashboard trả rỗng | Phát thải chưa tích hợp vào dashboard tỉnh | Dùng trang phát thải độc lập trước; nghiên cứu liên kết sau |
 | G05 | Đơn vị Climate TRACE trong tập hiện tại chưa xác minh | Không được khẳng định tấn hoặc CO₂e | Xác minh metadata và đơn vị nguồn |
@@ -257,7 +259,7 @@ WEB CLKK
 | `/expert/emissions` | Khám phá phát thải | Expert | ĐIỀU KIỆN / dùng dữ liệu có quyền |
 | `/expert/saved` | Phân tích đã lưu | Expert | ĐỀ XUẤT |
 | `/admin` | Tổng quan điều hành | Leader/Admin | ĐÃ CÓ phần lõi; cần thiết kế lại |
-| `/admin/priorities` | Khu vực ưu tiên | Leader/Admin | GIỚI HẠN tại UI cũ; route mới ĐỀ XUẤT |
+| `/admin/priorities` | Khu vực ưu tiên | Leader/Admin | ĐỀ XUẤT route riêng; hiện nằm trong tab Tỉnh/thành phố của `/admin` |
 | `/admin/trends` | Xu hướng và so sánh | Leader/Admin | ĐỀ XUẤT mở rộng |
 | `/admin/emissions` | Phát thải | Leader/Admin | ĐÃ CÓ |
 | `/admin/reports` | Báo cáo | Leader/Admin | ĐỀ XUẤT |
@@ -696,16 +698,13 @@ Không nên đưa toàn bộ cron/cache/provider kỹ thuật lên khu vực đ�
 
 ## A02. Bảng xếp hạng khu vực ưu tiên (Priority Areas)
 
-- **Trạng thái:** Có UI nhưng `priorityAreas: []`; ĐỀ XUẤT hoàn thiện chức năng chính.
-- **Câu hỏi:** Tỉnh nào cần được xem xét trước dựa trên bộ tiêu chí rõ ràng?
-- **Chỉ tiêu ban đầu phù hợp dữ liệu:** Trung bình PM2.5 theo kỳ; P90 hoặc tần suất giá trị cao theo ngưỡng phân tích định nghĩa rõ; xu hướng tăng/giảm; độ biến động; coverage.
-- **Đầu ra:** Bảng xếp hạng, điểm từng tiêu chí, độ phủ, nguồn, lý do xếp hạng, liên kết chi tiết tỉnh.
-- **Lựa chọn phương pháp:**
-  - **MVP minh bạch:** Xếp hạng độc lập theo một chỉ tiêu được chọn (ví dụ median PM2.5), không cần “điểm rủi ro” tổng hợp.
-  - **Mở rộng:** Điểm đa tiêu chí chuẩn hóa theo định nghĩa cố định, có trọng số hiển thị và kiểm tra độ nhạy; điểm này là **chỉ số ưu tiên nội bộ**, không phải kết quả rủi ro sức khỏe đã được thẩm định.
-- **Không đưa vào điểm ưu tiên:** Phát thải tỉnh, số ngày vượt QCVN nếu chưa xác minh/không có dữ liệu; có thể để trạng thái “chưa đủ dữ liệu”.
-- **Nghiệm thu:** Mỗi vị trí xếp hạng có cột căn cứ; tỉnh không đạt coverage nằm riêng, không bị gán điểm 0 rồi xếp cuối như tỉnh sạch.
-- **Ưu tiên:** P0/P1 cao nhất trong Admin.
+- **Trạng thái 08/11/2026:** Đã có UI và `GET /api/admin/priorities?year=...`, quyền admin. API tổng hợp `mart_air_quality_hourly` theo timeline/snapshot đã công bố; chưa kiểm thử SQL với Trino/publication thực tế, chưa xác nhận dữ liệu năm 2025. Bộ lọc năm độc lập Historical.
+- **Phương pháp hiện hành:** Trung bình số học của các mẫu PM2.5 CAMS hợp lệ, cadence cố định 1 giờ hoặc 3 giờ, năm lịch Việt Nam; sắp xếp theo giá trị gốc giảm dần, đồng hạng kiểu 1–1–3. So sánh năm trước chỉ khi cùng chuỗi, cadence, nguồn và compatibility lane.
+- **WHO 2021:** ≤5 AQG; >5–10 IT-4; >10–15 IT-3; >15–25 IT-2; >25–35 IT-1; >35 cao hơn IT-1 (µg/m³). Đây là mức nồng độ tham chiếu, không phải mức rủi ro sức khỏe hay kết luận pháp lý.
+- **Điều kiện:** Năm hoàn chỉnh, 100% số mẫu gốc kỳ vọng, không trùng/sai mốc, hợp đồng nguồn/đơn vị/không gian tương thích. Mức 100% là chính sách đầy đủ dữ liệu thận trọng của sản phẩm, không phải ngưỡng WHO. Tỉnh thiếu mẫu được tách ra, có thể hiển thị trung bình mẫu sơ bộ và lý do; không xếp hạng, không gán 0.
+- **Giao diện:** Năm, tìm kiếm, lọc WHO, Top 5/10/tất cả, sắp xếp, chi tiết tỉnh, CSV và metadata. Chưa có bản đồ WHO, báo cáo PDF hoặc kiểm thử trình duyệt/integration hoàn chỉnh.
+- **Không sử dụng:** Priority Score, trọng số tự đặt, phát thải, ngày vượt QCVN hoặc kết luận nhân quả.
+- **Việc còn lại:** Kiểm thử thực tế các năm công bố, tính đúng cadence và publication, kiểm tra hiệu năng và điều kiện dữ liệu; chỉ bổ sung bản đồ khi kết quả thực tế được xác nhận.
 
 ## A03. Theo dõi biến động theo kỳ và theo địa phương
 
@@ -773,7 +772,7 @@ Không nên đưa toàn bộ cron/cache/provider kỹ thuật lên khu vực đ�
 
 ## A10. Chẩn đoán chất lượng dữ liệu và hoạt động nguồn
 
-- **Trạng thái:** ĐÃ CÓ Live diagnostics và thống kê Gold; ĐỀ XUẤT tách thành Operations.
+- **Trạng thái:** ĐÃ CÓ `/admin/operations` tái sử dụng Live diagnostics; chế độ Live cũ vẫn khả dụng trên `/admin?mode=live`.
 - **Thông tin:** Số nguồn đang hoạt động; dữ liệu mới/cũ; tuổi cache; thu thập thành công/kỳ vọng; độ phủ tỉnh/trạm; số vị trí bị sai ánh xạ; khoảng dữ liệu thiếu; lỗi kết nối.
 - **UI:** Health status theo nguồn, trend chất lượng nguồn, bảng cảnh báo, chi tiết lý do, thời điểm gần nhất.
 - **Quy tắc:** Hiển thị lỗi vận hành có dữ liệu kiểm chứng; không suy trạng thái healthy chỉ vì frontend load thành công.
@@ -846,7 +845,7 @@ Không nên đưa toàn bộ cron/cache/provider kỹ thuật lên khu vực đ�
 | V-C08 | Thanh ngang theo phân ngành | Admin Emissions | Cơ cấu phân ngành |
 | V-C09 | Lịch 24 giờ QCVN | User/Admin Exceedances | Trạng thái đủ điều kiện, hiện không có kết quả hợp lệ |
 | V-C10 | Progress Bar lý do loại QCVN | Admin Exceedances | Đếm nhóm không đủ điều kiện |
-| V-C11 | Bảng chi tiết quan sát | User/Admin Historical | 50 dòng/trang, CSV |
+| V-C11 | Bảng chi tiết quan sát | Component Historical User chưa route | 50 dòng/trang, CSV; đã bỏ khỏi Admin Historical |
 | V-C12 | Bảng lịch sử provider | User/Admin Historical | Series, snapshot, địa điểm, AQI nguồn |
 | V-C13 | Bảng chẩn đoán Live | Admin Live | Vị trí, tình trạng dữ liệu và provider |
 | V-C14 | Bảng khu vực ưu tiên | Admin Historical | Có UI, dữ liệu hiện rỗng |
@@ -1054,6 +1053,7 @@ Nếu lãnh đạo yêu cầu một `priority_score`, cần chốt trước:
 | `/api/live/*` | Bản đồ Live, chi tiết địa điểm, diagnostics | Dữ liệu từ WAQI và API Ninjas; trạng thái realtime/cache |
 | `/api/dashboard` | Historical Public | Bản đồ, trend, KPI, bảng quan sát |
 | `/api/admin/dashboard` | Historical Admin | Có các mảng trả rỗng cho một số tính năng |
+| `/api/admin/priorities` | Xếp hạng PM2.5 năm CAMS | GET, quyền admin; đã có code và test fixture, chưa kiểm thử Trino thật |
 | `/api/gold/*` | Lịch tỉnh, history, environmental, quality | Chỉ mô tả theo tài liệu; chưa kiểm tra endpoint cụ thể ngoài các mục được nêu |
 | `/api/gold/provinces/:code/aqi-calendar` | Lịch AQI 12 tháng | Đã được ghi trong bản kiểm kê |
 | `/api/gold/provider/history*` | Lịch sử provider | Phân trang theo cursor |
@@ -1061,7 +1061,7 @@ Nếu lãnh đạo yêu cầu một `priority_score`, cần chốt trước:
 | `/api/admin/emissions/*` | Trang phát thải | Đơn vị và mapping còn giới hạn |
 | `/api/dashboard/analytics` | Thành phần `PollutionAnalytics` chưa được gắn route | **Có mã trong repository nhưng không phải chức năng web hiện hành** |
 
-**Quan trọng:** Các endpoint ở mục 10.2 là **đường dẫn thiết kế gợi ý**, không xác nhận repository đã triển khai. Khi hiện thực, nhóm có thể mở rộng API hiện hữu thay vì tạo mới để tránh trùng lặp.
+**Quan trọng:** Các endpoint ở mục 10.2 là **đường dẫn thiết kế gợi ý**, trừ `/api/admin/priorities` đã được triển khai. Khi hiện thực, nhóm có thể mở rộng API hiện hữu thay vì tạo mới để tránh trùng lặp.
 
 ## 10.2. Danh sách API đề xuất theo nhiệm vụ
 
@@ -1079,7 +1079,7 @@ Nếu lãnh đạo yêu cầu một `priority_score`, cần chốt trước:
 | `/api/expert/validation` | POST | Cặp model–observed và error metrics | Expert | P3 / có điều kiện |
 | `/api/expert/analyses` | GET/POST | Danh sách, lưu cấu hình | Expert | P2 |
 | `/api/expert/analyses/:id` | GET/PATCH/DELETE | Đọc/sửa/xóa phân tích của chủ sở hữu | Expert | P2 |
-| `/api/admin/priorities` | GET/POST | Xếp hạng tỉnh cùng điều kiện chất lượng | Leader/Admin | P1 |
+| `/api/admin/priorities` | GET | Đã triển khai xếp hạng PM2.5 năm có điều kiện; cần kiểm thử Gold thực | Admin | P0 |
 | `/api/admin/comparisons` | POST | So hai kỳ nhiều tỉnh | Leader/Admin | P1 |
 | `/api/admin/reports` | GET/POST | Danh sách / tạo báo cáo | Leader/Admin | P2 |
 | `/api/admin/operations/health` | GET | Sức khỏe nguồn, tổng hợp diagnostics | Operator/Admin | P1 |
@@ -1615,7 +1615,7 @@ Nếu cả ba demo chạy được bằng **dữ liệu thật có nguồn/đơn
 ## 17.4. Epic 04 – Leadership Decision Support
 
 - [ ] Tách trang điều hành khỏi chẩn đoán vận hành.
-- [ ] Hoàn thiện Priority Areas dựa trên chỉ tiêu thực hợp lệ.
+- [ ] Kiểm thử Priority Areas với timeline và publication CAMS thực; xác nhận kết quả, cadence và hiệu năng.
 - [ ] Bảng căn cứ từng tỉnh và coverage.
 - [ ] So sánh hai kỳ, delta map, change ranking.
 - [ ] Rà soát nhãn đơn vị và cấp tổng hợp Emissions.
@@ -1664,10 +1664,10 @@ Nếu cả ba demo chạy được bằng **dữ liệu thật có nguồn/đơn
 | Phát hiện bất thường | Chưa ghi nhận | Baseline + anomaly flags | Bản tin có điều kiện | Chính | Tóm tắt |
 | QCVN | Có eligibility | Đánh giá vượt hợp lệ khi có dữ liệu | Giải thích | Phân tích | Tổng hợp |
 | Phát thải | Có Admin Emissions | Đơn vị, mapping, bản đồ | Không trọng tâm | Khám phá | Chính |
-| Ưu tiên tỉnh | Có UI rỗng | Ranking thật, căn cứ & coverage | Không | Chứng cứ | Chính |
+| Ưu tiên tỉnh | UI và endpoint năm đã triển khai, chưa xác minh Trino thật | Kiểm thử publication thật và bản đồ WHO | Không | Chứng cứ | Chính |
 | Báo cáo | Có export CSV/SVG | Báo cáo nghiên cứu/điều hành | Chia sẻ | Chính | Chính |
-| Đăng nhập / Role | Không | Authentication + RBAC | Không bắt buộc | Bắt buộc | Bắt buộc |
-| Chẩn đoán provider/cache | Có trong Admin | Tách Ops và cảnh báo | Chỉ báo đơn giản | Quality context | Ops |
+| Đăng nhập / Role | Có Supabase Auth và RBAC | Kiểm thử tích hợp và quản lý tài khoản | Không bắt buộc | Bắt buộc | Bắt buộc |
+| Chẩn đoán provider/cache | Có trong Admin và `/admin/operations` | Cảnh báo nâng cao | Chỉ báo đơn giản | Quality context | Ops |
 | Lưu phiên phân tích | Không | Saved analyses | Favorites đơn giản | Chính | Tùy chọn |
 
 ## 18.2. Cấu trúc tài liệu kỹ thuật nên tách khi bắt tay lập trình

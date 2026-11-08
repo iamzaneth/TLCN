@@ -6,6 +6,7 @@ from app.repositories.gold.emissions import EmissionsRepository
 from app.repositories.gold.serving import GoldServingRepository
 
 from app.api.auth import require_admin
+from app.repositories.live import LiveUnavailable
 
 router = APIRouter(prefix='/admin/emissions', tags=['admin-emissions'], dependencies=[Depends(require_admin)])
 Pollutant = Literal['co2', 'pm2_5', 'so2']
@@ -37,4 +38,11 @@ def sources(request: Request, pollutant: Pollutant = 'co2',
             sector: Sector = None, search: Annotated[str, Query(max_length=100)] = '',
             page: Annotated[int, Query(ge=0, le=1000)] = 0,
             page_size: Annotated[int, Query(ge=1, le=100)] = 25, release_id: Release = None):
-    return checked(repository(request).sources, pollutant, year, source_type, sector, search, page, page_size, release_id)
+    data = checked(repository(request).sources, pollutant, year, source_type, sector, search, page, page_size, release_id)
+    geography = None
+    if source_type == 'point-source' and year >= 2026 and any(EmissionsRepository._point(row) for row in data['rows']):
+        try:
+            geography = request.app.state.live_service.geography
+        except LiveUnavailable:
+            pass
+    return EmissionsRepository.annotate_provinces(data, geography)

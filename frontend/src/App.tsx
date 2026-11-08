@@ -7,6 +7,7 @@ const DashboardModes = lazy(() => import('./features/live/DashboardModes').then(
 const ProvinceDetail = lazy(() => import('./pages/ProvinceDetail'))
 const StationDetail = lazy(() => import('./pages/StationDetail'))
 const AdminEmissions = lazy(() => import('./pages/admin/AdminEmissions'))
+const AdminOperations = lazy(() => import('./pages/admin/AdminOperations'))
 
 const ExceedanceDashboard = lazy(() => import('./features/exceedances/ExceedanceDashboard'))
 
@@ -21,6 +22,7 @@ function dashboardForPath(pathname: string) {
   if (path === '/' || path === '/user') return <DashboardModes />
   if (path === '/expert') return <main className="mx-auto max-w-4xl p-8"><h1 className="text-2xl font-semibold text-heading">Khu vực chuyên gia</h1><p className="mt-4 text-muted">Các chức năng phân tích chuyên sâu đang được phát triển.</p></main>
   if (path === '/admin/emissions') return <AdminEmissions />
+  if (path === '/admin/operations') return <AdminOperations />
   return (
     <main className="mx-auto grid min-h-screen max-w-xl place-content-center gap-4 px-6 text-center">
       <h1 className="text-2xl font-semibold text-heading">Không tìm thấy trang</h1>

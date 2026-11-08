@@ -14,10 +14,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>(() => supabase ? initial : { ...initial, loading: false, error: 'Hệ thống xác thực chưa sẵn sàng.' })
   useEffect(() => {
     let active = true, generation = 0
-    const apply = async (session: Session | null) => {
-      const version = ++generation
-      if (!session || !supabase) { if (active) setState({ ...initial, loading: false }); return }
-      setState({ ...initial, loading: true })
+    const apply = async (session: Session | null, version: number) => {
+      if (!active || version !== generation) return
+      if (!session || !supabase) { setState({ ...initial, loading: false }); return }
+      // Keep the mounted dashboard for the same verified user while checking
+      // their profile again; a different account must pass the initial gate.
+      setState(current => current.isAuthenticated && current.user?.id === session.user.id
+        && (current.session?.expires_at ?? 0) * 1000 > Date.now()
+        ? { ...current, session, user: session.user }
+        : { ...initial, loading: true })
       const { data, error } = await supabase.from('profiles').select('id,full_name,role,is_active').eq('id', session.user.id).maybeSingle()
       if (!active || version !== generation) return
       const valid = !error && data && data.id === session.user.id && data.is_active === true && ['user', 'expert', 'admin'].includes(data.role)
@@ -28,8 +33,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!supabase) return
     const client = supabase
     // Defer profile queries until the auth callback releases the Supabase auth lock.
-    const { data: listener } = client.auth.onAuthStateChange((_event, session) => { setTimeout(() => { if (active) void apply(session) }, 0) })
-    const refresh = () => { if (document.visibilityState === 'visible') void client.auth.getSession().then(({ data }) => apply(data.session)) }
+    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
+      const version = ++generation
+      setTimeout(() => { void apply(session, version) }, 0)
+    })
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return
+      const version = ++generation
+      void client.auth.getSession().then(({ data }) => apply(data.session, version))
+    }
     document.addEventListener('visibilitychange', refresh)
     return () => { active = false; generation++; listener.subscription.unsubscribe(); document.removeEventListener('visibilitychange', refresh) }
   }, [])

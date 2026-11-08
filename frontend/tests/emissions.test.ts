@@ -23,7 +23,8 @@ test('annual native values are preserved without creating monthly observations',
     { period: '2016-01-01', quantity: 250, partial: false },
   ] } as EmissionOverview
   assert.deepEqual(emissionTrend(data).map(row => [row.label, row.value]), [['2015', 100], ['2016', 250]])
-  assert.equal(sourceName('climate_trace:123', false), 'Nguồn #123')
-  assert.equal(sourceName('climate_trace:123', true), 'Vùng tổng hợp #123')
+  assert.equal(sourceName('climate_trace:123', false), 'Nguồn · #123')
+  assert.equal(sourceName('climate_trace:123', true), 'Vùng tổng hợp · #123')
+  assert.equal(sourceName('climate_trace:123', false, 'cement', 'Hà Nội'), 'Nguồn xi măng tại Hà Nội · #123')
   assert.equal(emissionSubsectorLabel('unknown_internal_code'), 'Phân ngành khác')
 })

@@ -128,9 +128,34 @@ class EmissionsRepository:
             'FROM ' + table + ' WHERE ' + where +
             ' ORDER BY quantity_native DESC,source_id OFFSET ' + str(int(page * page_size)) +
             ' LIMIT ' + str(int(page_size)))
+        # Historical extracts do not provide source positions; never infer them
+        # from another year, even if a malformed row contains coordinates.
+        if year < 2026 or source_type != 'point-source':
+            for row in rows:
+                row['latitude'] = row['longitude'] = None
         return dict(release_id=release['release_id'], pollutant=pollutant, year=year, source_type=source_type,
                     unit=summary['unit'], records=summary['records'], maximum=summary['maximum'],
                     partial_records=summary['partial_records'], page=page, page_size=page_size, rows=rows)
+
+    @classmethod
+    def annotate_provinces(cls, result, geography):
+        """Apply the same exact, unambiguous province validation as Live."""
+        for row in result['rows']:
+            row.update(province_code=None, province_name=None, boundary_version=None)
+            if result['source_type'] != 'point-source':
+                row['province_status'] = 'aggregate'
+            elif result['year'] < 2026:
+                row['province_status'] = 'historical_position_unavailable'
+            elif not cls._point(row):
+                row['province_status'] = 'invalid_coordinates'
+            elif geography is None:
+                row['province_status'] = 'boundary_unavailable'
+            else:
+                validation = geography.validate(row['latitude'], row['longitude'])
+                row.update(province_code=validation['province_code'], province_name=validation['province_name'],
+                           boundary_version=validation['boundary_version'],
+                           province_status=validation['spatial_validation_status'])
+        return result
 
     @staticmethod
     def _point(row):

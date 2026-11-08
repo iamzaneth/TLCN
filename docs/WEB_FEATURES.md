@@ -1,6 +1,6 @@
 # Kiểm kê chức năng ứng dụng web
 
-> Phạm vi kiểm kê: mã nguồn và tài liệu trong repository, cập nhật ngày 07/11/2026. Tài liệu này mô tả chức năng người dùng nhìn thấy hoặc thao tác được trên giao diện, không mô tả hạ tầng Lakehouse và pipeline xử lý dữ liệu.
+> Phạm vi kiểm kê: mã nguồn và tài liệu trong repository, cập nhật ngày 08/11/2026. Tài liệu này mô tả chức năng người dùng nhìn thấy hoặc thao tác được trên giao diện, không mô tả hạ tầng Lakehouse và pipeline xử lý dữ liệu.
 
 ## 1. Tổng quan ứng dụng web
 
@@ -10,17 +10,17 @@
 - **Khu vực Expert** tại `/expert`: route và cơ chế bảo vệ đã có; nội dung phân tích chuyên sâu hiện là trang thông báo đang phát triển.
 - **Dashboard Admin/người ra quyết định** tại `/admin`: có toàn bộ nhóm theo dõi không khí, thêm KPI điều hành, xếp hạng tỉnh, chất lượng dữ liệu, chẩn đoán Live và trang phân tích phát thải riêng.
 
-Trên `/user` và `/admin`, người dùng chuyển được giữa:
+Public `/user` mặc định mở Live; Admin `/admin` mặc định mở Historical và vẫn cho chuyển giữa:
 
 1. **Live Monitoring**: dữ liệu gần thời gian thực từ WAQI và API Ninjas.
 2. **Historical Analysis**: dữ liệu Gold đã công bố, chủ yếu từ mô hình CAMS và các chuỗi provider đã công bố.
 
-Ứng dụng đã tích hợp Supabase Auth cho đăng ký, đăng nhập, đăng xuất và khôi phục phiên. Quyền ứng dụng lấy từ `public.profiles`: `user` dùng khu vực Public, `expert` vào được Public và Expert, còn `admin` vào được cả ba khu vực. Frontend chặn route trước khi render dashboard; FastAPI kiểm tra token, trạng thái `is_active` và role trước khi phục vụ API quản trị.
+Ứng dụng đã tích hợp Supabase Auth cho đăng ký, đăng nhập, đăng xuất và khôi phục phiên. Khi quay lại tab, phiên cùng người dùng còn hiệu lực giữ dashboard đã mở trong lúc kiểm tra lại profile; kết quả đổi quyền hoặc vô hiệu hóa vẫn được áp dụng. Quyền ứng dụng lấy từ `public.profiles`: `user` dùng khu vực Public, `expert` vào được Public và Expert, còn `admin` vào được cả ba khu vực. Frontend chặn route trước khi render dashboard; FastAPI kiểm tra token, trạng thái `is_active` và role trước khi phục vụ API quản trị.
 
 ### Nguồn và trạng thái dữ liệu
 
 - Live gọi trực tiếp các API `/api/live/*`, có cập nhật bằng Supabase Realtime hoặc SSE relay và có polling dự phòng.
-- Historical User gọi `/api/dashboard`; Historical Admin gọi `/api/admin/dashboard` và một số `/api/gold/*`.
+- Historical Admin gọi `/api/admin/dashboard` và một số `/api/gold/*`; bảng Priority Areas gọi riêng `/api/admin/priorities` với năm đánh giá độc lập. Component Historical User còn trong mã nhưng `/user` hiện mở Live.
 - Phát thải Admin gọi `/api/admin/emissions/*`.
 - Vượt ngưỡng gọi `/api/exceedances/summary`.
 - Không có nguồn mock hoặc demo trong đường chạy production. Fixture/mock chỉ xuất hiện trong test; khi nguồn thật không sẵn sàng, UI hiển thị lỗi/rỗng và cho thử lại, không tự thay bằng dữ liệu mẫu.
@@ -31,7 +31,7 @@ Trên `/user` và `/admin`, người dùng chuyển được giữa:
 | Route | Đối tượng | Chức năng chính | Kết nối dữ liệu |
 | --- | --- | --- | --- |
 | `/` | Tất cả | Mở Public Dashboard | Live API và Dashboard/Gold API |
-| `/user` | User | Live Monitoring và Historical Analysis; bản đồ, danh sách địa điểm, xu hướng, so sánh, bảng dữ liệu | Live API và Dashboard/Gold API |
+| `/user` | User | Live Monitoring, bản đồ, danh sách địa điểm và lịch sử tại trang chi tiết | Live API và Gold API |
 | `/login` | Khách | Đăng nhập bằng email/mật khẩu và điều hướng theo role | Supabase Auth và `public.profiles` |
 | `/signup` | Khách | Đăng ký tài khoản mặc định role `user`; hỗ trợ luồng xác nhận email | Supabase Auth và trigger tạo profile |
 | `/expert` | Expert/Admin | Placeholder cho khu vực phân tích chuyên sâu | Chưa có API Expert riêng |
@@ -43,9 +43,10 @@ Trên `/user` và `/admin`, người dùng chuyển được giữa:
 | `/user/exceedances` | User | Kiểm tra dữ liệu có đủ điều kiện đối chiếu QCVN hay không | Exceedance API |
 | `/admin/exceedances` | Admin | Như User, thêm KPI tỷ lệ đủ điều kiện và chẩn đoán lý do loại trừ | Exceedance API |
 | `/admin/emissions` | Admin | Tổng quan phát thải, ngành/phân ngành và danh sách nguồn phát thải | Admin Emissions API |
+| `/admin/operations` | Admin | Giám sát Live và chẩn đoán provider, cache, thu thập, độ phủ | Live API |
 | Route khác | Tất cả | Trang “Không tìm thấy”, liên kết về User/Admin | Không cần API |
 
-Điều hướng Admin hiện có hai mục: **Chất lượng không khí** và **Phát thải**. Liên kết **Vượt ngưỡng quy chuẩn** nằm cạnh bộ chọn Live/Historical trên cả User và Admin.
+Điều hướng Admin có **Tổng quan điều hành**, **Phân tích phát thải** và **Giám sát vận hành**. Liên kết **Vượt ngưỡng quy chuẩn** nằm cạnh bộ chọn Live/Historical trên cả User và Admin.
 
 ## 3. Chi tiết chức năng Dashboard User
 
@@ -86,6 +87,8 @@ Trên `/user` và `/admin`, người dùng chuyển được giữa:
   - Ghi nguồn, liên kết nguồn dữ liệu và cảnh báo “điểm đại diện” hoặc sai lệch vị trí.
 
 ### 3.2. Historical Analysis – “Chất lượng không khí”
+
+> Component Historical User còn trong mã nhưng hiện không được route `/user` mở; mô tả bên dưới là khả năng component, không phải chế độ điều hướng Public hiện tại.
 
 #### Thông tin chính
 
@@ -152,7 +155,7 @@ Trang `/user/exceedances` là công cụ kiểm tra **độ phù hợp của d�
 
 ### 4.1. Live Monitoring – “Giám sát vận hành”
 
-Admin có toàn bộ bản đồ, bộ lọc, danh sách và chi tiết Live giống User. Khác biệt là có thêm khối **Chẩn đoán vận hành**:
+Admin có thể mở Live tại `/admin/operations` hoặc qua chế độ Live cũ ở `/admin?mode=live`. Ngoài bản đồ, bộ lọc, danh sách và chi tiết Live, có thêm khối **Chẩn đoán vận hành**:
 
 - KPI theo từng provider: số cấu hình, số địa điểm có AQI hợp lệ, mới, cũ, chưa có, hợp lệ một phần, không hợp lệ và sai lệch địa lý.
 - Trạng thái cron/SQL và lượt thu thập gần nhất; số bản ghi thành công/kỳ vọng; thời gian lần thu thập hợp lệ cuối.
@@ -191,12 +194,14 @@ Khối **Chất lượng nguồn và phân bố AQI ngày** hiển thị:
 
 - **Tổng quan**: thấp nhất, cao nhất, số mẫu có giá trị và số vùng báo cáo.
 - **Chất ô nhiễm**: danh sách giá trị các chỉ số và biểu đồ xu hướng của chỉ số được chọn.
-- **Tỉnh, thành phố**: bảng khu vực ưu tiên với PM2.5 trung bình, thay đổi năm trước, số ngày vượt ngưỡng, tổng phát thải, ngành chính và xu hướng; có tìm tỉnh và sắp xếp.
+- **Tỉnh, thành phố**: Priority Areas dùng `/api/admin/priorities`, chọn năm độc lập với khoảng Historical; tìm tỉnh, lọc mức WHO, chọn Top 5/10/tất cả, sắp xếp, mở chi tiết tỉnh và xuất CSV. Bảng hiển thị PM2.5 năm, hạng, mức WHO, thay đổi năm trước và độ phủ; các tỉnh chưa đủ điều kiện nằm riêng với lý do và trung bình mẫu sơ bộ.
 - **Ngưỡng chất lượng không khí**: bảng số ngày vượt ngưỡng theo tỉnh và năm, chỉ xuất hiện khi API có tổng hợp cả năm phù hợp.
 - **Chất lượng dữ liệu**: số mẫu kỳ vọng, hợp lệ, thiếu/không hợp lệ, số tỉnh có giá trị, tỷ lệ phủ/thiếu, nguồn, độ phân giải, khoảng dữ liệu, đơn vị và chất lượng từng chỉ số.
 - **Lịch sử**: so sánh theo tỉnh hoặc năm như User.
 
-**Giới hạn dữ liệu hiện tại:** Gold repository đang chủ động trả rỗng cho `priorityAreas`, `annualProvinceSummaries`, `emissionRecords` và `emissionSectors` trong `/api/admin/dashboard`. Do đó bảng khu vực ưu tiên hiện ở trạng thái rỗng; tab QCVN tổng hợp năm bị ẩn; bộ lọc phát thải nhúng không xuất hiện. Phát thải thực tế được triển khai ở trang riêng `/admin/emissions`.
+**Priority Areas và giới hạn:** endpoint riêng tổng hợp PM2.5 CAMS từ `mart_air_quality_hourly` theo năm lịch Việt Nam, dùng các mẫu gốc hợp lệ với cadence 1 hoặc 3 giờ. Xếp hạng yêu cầu năm hoàn chỉnh, không trùng/sai mốc, chuỗi tương thích và 100% mẫu kỳ vọng; đây là quy tắc đầy đủ dữ liệu thận trọng của sản phẩm, không phải ngưỡng WHO. Đồng hạng theo giá trị gốc; mức WHO là mục tiêu nồng độ, không phải phân loại sức khỏe hay tuân thủ pháp luật. Dữ liệu thiếu giữ riêng, không thay bằng 0. Truy vấn/API/UI đã có kiểm thử fixture nhưng chưa được kiểm thử tích hợp với Trino/publication thật trong môi trường phát triển này; chưa xác nhận năm 2025 hoặc tỉnh nào đủ điều kiện. Chưa có bản đồ WHO.
+
+`/api/admin/dashboard` vẫn trả rỗng `priorityAreas`, `annualProvinceSummaries`, `emissionRecords` và `emissionSectors`; bảng ưu tiên dùng endpoint riêng. Tab QCVN năm vẫn có điều kiện, phát thải dùng `/admin/emissions`.
 
 ### 4.3. Trang chi tiết tỉnh Admin
 
@@ -233,10 +238,10 @@ Tổng quốc gia, ngành và phân ngành là các cấp tổng hợp riêng, k
 - Chọn loại **nguồn tại địa điểm cụ thể** hoặc **vùng tổng hợp**.
 - Lọc theo năm, ngành và tìm theo mã nguồn.
 - KPI: số nguồn/vùng phù hợp, giá trị lớn nhất, số bản ghi chưa đủ kỳ.
-- Bảng nguồn: mã/tên nguồn, ngành/phân ngành, giá trị theo nguồn, trạng thái kỳ và tọa độ với nguồn điểm; 25 dòng/trang.
+- Bảng nguồn: tên theo phân ngành, ID, tỉnh đã xác minh khi có, giá trị theo nguồn, trạng thái kỳ và tọa độ với nguồn điểm; 25 dòng/trang. API Admin tái sử dụng `ProvinceValidator` của Live để đối chiếu polygon, trả mã/tên tỉnh, trạng thái và phiên bản ranh giới.
 - Phân trang và xuất CSV của trang hiện tại.
 
-**Giới hạn:** đơn vị Climate TRACE trong dataset hiện chưa được xác minh nên UI giữ nhãn “giá trị theo nguồn”, không tự quy đổi sang tấn hoặc CO₂ tương đương. Vùng tổng hợp và nguồn điểm chưa được đối chiếu với 34 tỉnh/thành; không có bản đồ phát thải. Dữ liệu phát thải không được dùng để tính AQI.
+**Giới hạn:** đơn vị Climate TRACE trong dataset hiện chưa được xác minh nên UI giữ nhãn “giá trị theo nguồn”, không tự quy đổi sang tấn hoặc CO₂ tương đương. Nguồn điểm từ 2026 chỉ được gán tỉnh khi tọa độ của chính bản ghi thuộc đúng một polygon; tọa độ thiếu, ngoài vùng hoặc trên ranh giới mơ hồ giữ trạng thái chưa xác minh. Không gán tọa độ năm mới cho dữ liệu trước 2026 hoặc vùng tổng hợp. Admin chưa có bản đồ phát thải; User có lớp marker cho nguồn điểm đủ điều kiện. Dữ liệu phát thải không được dùng để tính AQI.
 
 ## 5. Tổng hợp biểu đồ, bản đồ, bảng dữ liệu và KPI
 
@@ -245,8 +250,8 @@ Tổng quốc gia, ngành và phân ngành là các cấp tổng hợp riêng, k
 | Thành phần | Loại | Trang | Dữ liệu/mục đích | Tương tác |
 | --- | --- | --- | --- | --- |
 | Bản đồ Live | Choropleth tỉnh + marker/cụm trạm | User/Admin Live | AQI điểm đại diện API Ninjas và trạm WAQI | Hover/focus, chọn tỉnh/trạm, zoom, bỏ chọn, toàn màn hình |
-| Bản đồ AQI lịch sử | Choropleth 34 tỉnh/thành | User/Admin Historical | AQI tại phạm vi/mốc đã chọn | Hover, chọn tỉnh, ẩn/hiện lớp, zoom, mở chi tiết |
-| Xu hướng chỉ số | Đường SVG hoặc một điểm | User/Admin Historical, chi tiết tỉnh | AQI/nồng độ/khí tượng theo thời gian | Tooltip, mở rộng kỳ, xuất SVG/CSV |
+| Bản đồ AQI lịch sử | Choropleth 34 tỉnh/thành | Admin Historical; component User chưa route | AQI tại phạm vi/mốc đã chọn | Hover, chọn tỉnh, ẩn/hiện lớp, zoom, mở chi tiết |
+| Xu hướng chỉ số | Đường SVG hoặc một điểm | Admin Historical, chi tiết tỉnh | AQI/nồng độ/khí tượng theo thời gian | Tooltip, mở rộng kỳ, xuất SVG/CSV |
 | Xếp hạng tỉnh | Thanh ngang SVG | Admin Historical | Top 5 tỉnh theo chỉ số trung bình kỳ | Chọn thanh để lọc tỉnh, xuất SVG/CSV |
 | Cơ cấu ngành | Thanh ngang SVG | Admin Emissions | Giá trị phát thải theo ngành | Chọn ngành, xuất SVG/CSV |
 | Phân ngành | Thanh ngang SVG | Admin Emissions | Giá trị phát thải theo phân ngành | Xuất SVG/CSV |
@@ -293,7 +298,7 @@ Tổng quốc gia, ngành và phân ngành là các cấp tổng hợp riêng, k
 - Độ phân giải: giờ, 3 giờ, ngày, tháng (tùy phạm vi dữ liệu).
 - Khu vực: toàn quốc hoặc một tỉnh; ô chọn có tìm kiếm.
 - Nhóm dữ liệu và chỉ số cụ thể.
-- Khoảng thời gian bằng lịch, ngày bắt đầu/kết thúc, một thời điểm, tháng hoặc cả năm.
+- Khoảng thời gian qua ô nhập/chọn ngày bắt đầu và kết thúc hoặc một thời điểm; với hourly, giá trị mặc định được căn về mốc giờ tròn. Hai mốc không ghi đè lẫn nhau; phần lịch lớn phía dưới đã bỏ.
 - Chọn nhanh: 24 giờ, 48 giờ, 7 ngày, 30 ngày, tháng gần nhất, năm gần nhất hoặc toàn bộ lịch sử khi phù hợp.
 - Dịch sang khoảng trước/sau; riêng hourly có giờ trước/sau và preset 24h/48h/7 ngày.
 - Đặt lại bộ lọc; breadcrumb để quay về toàn quốc.
@@ -333,12 +338,12 @@ Quy ước: **Hoạt động qua API** = UI có đường gọi backend thật; 
 | Historical User | Có | Có, `/api/dashboard`, `/api/gold/*` | Không | Hoạt động khi có Gold publication/Trino |
 | Historical Admin KPI/bản đồ/xu hướng/xếp hạng | Có | Có, `/api/admin/dashboard`, `/api/gold/*` | Không | Hoạt động với dữ liệu Gold |
 | So sánh tỉnh/năm | Có | Có; có thể gọi thêm dashboard request | Không | Hoạt động; hiển thị rỗng nếu ngoài phạm vi nguồn |
-| Bảng quan sát và xuất CSV/SVG | Có | Dùng dữ liệu API đã tải | Không | Hoạt động phía trình duyệt |
+| Bảng quan sát và xuất CSV/SVG | Có trong Historical User component | Dùng dữ liệu API đã tải | Không | Đã bỏ bảng quan sát khỏi Historical Admin; biểu đồ vẫn có xuất CSV/SVG |
 | Trang chi tiết tỉnh và môi trường | Có | Có, dashboard, calendar, environmental | Không | Hoạt động; môi trường chỉ tải ở hourly hiện tại |
 | Lịch AQI 12 tháng | Có | Có, `/api/gold/provinces/:code/aqi-calendar` | Không | Hoạt động; giữ ngày thiếu là thiếu |
 | Lịch sử provider Gold | Có | Có, `/api/gold/provider/history*` | Không | Hoạt động khi có scope provider đã công bố |
 | Chất lượng/Phân bố AQI Gold | Có | Có, history quality/distribution | Không | Hoạt động khi timeline Gold hợp lệ |
-| Bảng khu vực ưu tiên Admin | Có | Contract có nhưng Gold trả `[]` | Không | Có UI, hiện không có dữ liệu |
+| Bảng khu vực ưu tiên Admin | Có | Có, `/api/admin/priorities` | Không | Đã nối truy vấn Gold và UI; chưa kiểm thử tích hợp publication/Trino thật; dữ liệu không đủ điều kiện không xếp hạng |
 | QCVN tổng hợp năm trong tab Admin | Có điều kiện | Contract có nhưng Gold trả `[]` | Không | Tab bị ẩn do không có annual summary |
 | Phát thải nhúng trong Admin dashboard | Bộ lọc/component phụ có trong mã | `/api/admin/dashboard` trả mảng rỗng | Không | Không xuất hiện/không có dữ liệu |
 | Trang phát thải riêng | Có | Có, `/api/admin/emissions/*` | Không | Hoạt động khi channel phát thải có publication |
@@ -354,9 +359,9 @@ Chỉ liệt kê các khoảng trống xác nhận được từ code và tài l
 
 1. **Xác thực cần hoàn tất kiểm thử tích hợp với Supabase thật.** Code đăng ký, đăng nhập, phiên, route guard và quyền API đã có; môi trường triển khai vẫn phải cấu hình Auth, bảng `profiles`, RLS và trigger tạo profile. Chưa có quên mật khẩu, MFA, audit hoặc giao diện quản lý tài khoản.
 2. **Expert mới có route và placeholder.** Chưa có các chức năng phân tích chuyên sâu hoặc API Expert riêng.
-3. **Khu vực ưu tiên Admin chưa có dữ liệu.** UI và model đã có, nhưng Gold admin repository trả `priorityAreas: []`; các cột phát thải/ngày vượt cũng không có dữ liệu.
+3. **Priority Areas cần xác minh tích hợp Gold.** Endpoint và UI đã triển khai với fixture, nhưng chưa kiểm tra được Trino/publication thực tế hoặc xác nhận tỉnh nào đạt quy tắc đủ 100% mẫu. Chưa có bản đồ WHO; không kết hợp phát thải/ngày vượt vào xếp hạng.
 4. **Tab ngưỡng chất lượng không khí theo năm chưa khả dụng.** Gold trả `annualProvinceSummaries: []`, nên tab chỉ có điều kiện và hiện bị ẩn.
-5. **Phát thải chưa tích hợp vào dashboard không khí theo tỉnh.** `/api/admin/dashboard` trả `emissionRecords` và `emissionSectors` rỗng. Trang phát thải riêng hoạt động nhưng chưa đối chiếu nguồn/vùng tổng hợp với 34 tỉnh và không có bản đồ.
+5. **Phát thải chưa tích hợp vào dashboard không khí theo tỉnh.** `/api/admin/dashboard` trả `emissionRecords` và `emissionSectors` rỗng. Trang phát thải riêng có đối chiếu nguồn điểm đủ tọa độ từ 2026 với 34 tỉnh; vùng tổng hợp không được gán tỉnh và Admin chưa có bản đồ nguồn.
 6. **Đơn vị phát thải chưa được xác minh.** UI không thể trình bày chắc chắn dưới dạng tấn hay CO₂ tương đương và chỉ cho so sánh trong cùng chất/nguồn.
 7. **Phân tích vượt ngưỡng mới hoàn thiện phần kiểm tra eligibility.** Chưa có nguồn production chứng minh đủ điều kiện QCVN; do đó chưa có kết quả dương, biểu đồ nồng độ so với giới hạn, xếp hạng, phân bố mức vượt, bản đồ vượt ngưỡng hay timeline sự kiện thực.
 8. **`PollutionAnalytics` nâng cao chưa được gắn vào giao diện.** Repository có component và API analytics, nhưng không có route/import sử dụng trong các trang hiện hành, nên không tính là chức năng người dùng đang sử dụng được.
@@ -367,7 +372,7 @@ Chỉ liệt kê các khoảng trống xác nhận được từ code và tài l
 | Nhóm | Giống nhau | Khác nhau |
 | --- | --- | --- |
 | Live | Chung nguồn, bộ lọc, bản đồ, danh sách và chi tiết địa điểm | Admin có chẩn đoán provider, cache, thu thập, độ phủ và bảng kiểm tra vị trí |
-| Historical | Chung bộ lọc, bản đồ, xu hướng, lịch tỉnh, thông tin tỉnh, bảng quan sát, so sánh và lịch sử provider | User nhấn mạnh AQI/nồng độ dễ đọc; Admin thêm 5 KPI, Top 5 tỉnh, thống kê Gold và các tab phân tích/chất lượng |
+| Historical | Chung component lọc, bản đồ, xu hướng, lịch tỉnh, thông tin tỉnh, so sánh và lịch sử provider; bảng quan sát không còn trên Admin | User nhấn mạnh AQI/nồng độ dễ đọc; Admin thêm 5 KPI, Top 5 tỉnh, thống kê Gold và các tab phân tích/chất lượng |
 | Chi tiết tỉnh | Cùng component và dữ liệu | Chỉ khác đường dẫn quay về và tiền tố URL |
 | Vượt ngưỡng | Chung bộ lọc, KPI cơ bản, bảng ứng viên, lịch và chi tiết | Admin thêm tỷ lệ đủ điều kiện, số ngày vượt và biểu đồ chẩn đoán lý do loại |
 | Phát thải | Không có ở User | Admin có trang riêng `/admin/emissions` |

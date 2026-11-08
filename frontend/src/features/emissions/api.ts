@@ -21,7 +21,7 @@ export interface EmissionOverview {
 export interface EmissionSources {
   release_id: string; pollutant: EmissionPollutant; year: number; source_type: EmissionSourceType; unit: string | null
   records: number; maximum: number | null; partial_records: number; page: number; page_size: number
-  rows: Array<{ source_id: string; sector: string; subsector: string; quantity: number; unit: string | null; period_status: string; latitude: number | null; longitude: number | null }>
+  rows: Array<{ source_id: string; sector: string; subsector: string; quantity: number; unit: string | null; period_status: string; latitude: number | null; longitude: number | null; province_code: string | null; province_name: string | null; province_status: string; boundary_version: string | null }>
 }
 
 // Data from a different query is hidden immediately while the next scope loads.

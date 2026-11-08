@@ -7,6 +7,8 @@ from app.main import create_app
 from app.repositories.base import DataSourceUnavailable
 from app.repositories.gold.emissions import EmissionsRepository
 from app.repositories.gold.serving import GoldServingRepository
+from app.services.live.geography import ProvinceValidator
+from shapely.geometry import Polygon
 
 
 def row(period, value, level='totals', sector=None, unit=None, status='actual', subsector=None):
@@ -33,6 +35,24 @@ def repository(rows):
 
 
 class AdminEmissionTests(unittest.TestCase):
+    def test_province_validation_uses_exact_geometry_and_does_not_guess(self):
+        geo = object.__new__(ProvinceValidator)
+        geo.version = 'test-boundaries'
+        geo.names = {'01': 'Tỉnh A', '02': 'Tỉnh B'}
+        geo.codes_by_name = {}
+        geo.shapes = {'01': Polygon([(0, 0), (1, 0), (1, 1), (0, 1)]),
+                      '02': Polygon([(1, 0), (2, 0), (2, 1), (1, 1)])}
+        rows = [dict(latitude=0.5, longitude=0.5), dict(latitude=0.5, longitude=1),
+                dict(latitude=0.5, longitude=3), dict(latitude=None, longitude=None)]
+        result = EmissionsRepository.annotate_provinces(dict(year=2026, source_type='point-source', rows=rows), geo)
+        self.assertEqual([(r['province_status'], r['province_name']) for r in result['rows']],
+                         [('assigned', 'Tỉnh A'), ('ambiguous', None), ('out_of_coverage', None), ('invalid_coordinates', None)])
+        self.assertEqual(rows[0]['boundary_version'], 'test-boundaries')
+        EmissionsRepository.annotate_provinces(dict(year=2025, source_type='point-source', rows=rows), geo)
+        self.assertTrue(all(r['province_status'] == 'historical_position_unavailable' and r['province_name'] is None for r in rows))
+        EmissionsRepository.annotate_provinces(dict(year=2026, source_type='gadm-aggregation', rows=rows), geo)
+        self.assertTrue(all(r['province_status'] == 'aggregate' and r['province_name'] is None for r in rows))
+
     def test_hierarchy_levels_are_never_added_to_country_total(self):
         repo, client = repository([row('2026-01-01', 100), row('2026-02-01', 200),
                                    row('2026-01-01', 60, 'sectors', 'power'),

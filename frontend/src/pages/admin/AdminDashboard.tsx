@@ -7,7 +7,6 @@ import { Button } from '../../components/ui/Button'
 import { DashboardBreadcrumb } from '../../features/dashboard/components/DashboardBreadcrumb'
 import { DashboardFilters } from '../../features/dashboard/components/DashboardFilters'
 import { KpiCard } from '../../features/dashboard/components/KpiCard'
-import { ObservationTable } from '../../features/dashboard/components/ObservationTable'
 import { HorizontalBarChart } from '../../features/analytics/HorizontalBarChart'
 import { TrendChart } from '../../features/analytics/TrendChart'
 import { VietnamProvinceMap } from '../../features/geography/VietnamProvinceMap'
@@ -83,7 +82,6 @@ export function AdminDashboard() {
     {dataReady && data?.provinceSnapshots.filter(p => p.provinceCode === filters.provinceCode).map(p => <div key={p.provinceCode} className="selected-province-panel"><button className="mb-2 min-h-10 text-xs text-accent underline" onClick={() => setFilters(current => ({ ...current, provinceCode: 'all' }))}>Đóng thông tin tỉnh</button><ProvinceInformation province={p} metadata={data.metadata} detailHref={`/admin/province/${p.provinceCode}?${new URLSearchParams({source: data.metadata?.source ?? '', timeline_id: data.metadata?.publishedTimelineId ?? '', compatibility_id: data.metadata?.compatibilityId ?? ''})}`} /></div>)}
     {dataReady && filters.provinceCode !== 'all' && data?.metadata && <ProvinceCalendarPreview code={filters.provinceCode} metadata={data.metadata} onDaySelect={date => setFilters(current => ({ ...current, resolution: 'daily', startDate: date, endDate: date, year: 'all', month: 'all', timelineId: data.metadata?.publishedTimelineId ?? undefined, compatibilityId: data.metadata?.compatibilityId ?? undefined, source: data.metadata?.source }))} />}
     <GoldAnalyticsPanel metadata={visibleData?.metadata} pollutant={selectedPollutant} provinceCode={filters.provinceCode} />
-    <AdminAnalytics data={visibleData} filters={filters} view={view} loading={loading} tab={tab} onTabChange={setTab} onProvinceSelect={selectProvinceCode} onPollutantSelect={selectPollutant} onExpandPeriod={expandedPeriod ? () => selectFilters(expandedPeriod) : undefined} />
-    <ObservationTable key={`${query}-${filters.provinceCode}`} timezone={data?.metadata?.timezone} records={monitoring.records} provinces={data?.provinceSnapshots ?? []} provinceCode={filters.provinceCode} pollutant={selectedPollutant} metricLabel={metric.label} unit={metric.unit} dataReady={dataReady} loading={loading} />
+    <AdminAnalytics data={visibleData} filters={filters} view={view} loading={loading} tab={tab} onTabChange={setTab} onPollutantSelect={selectPollutant} onExpandPeriod={expandedPeriod ? () => selectFilters(expandedPeriod) : undefined} />
   </main>
 }

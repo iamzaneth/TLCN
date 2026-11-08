@@ -1,6 +1,31 @@
 import type { DashboardFiltersValue, DashboardMetadata } from '../types'
 import { formatDate, formatDateTime } from '../../../utils/dates'
 
+/** Query bounds may be inclusive instants such as 23:59:59, not observation hours. */
+export function alignHourlyPeriod(filters: DashboardFiltersValue): DashboardFiltersValue {
+  if (filters.resolution !== 'hourly') return filters
+  const align = (value: string, start: boolean) => {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return value
+    const instant = Date.parse(`${value}:00Z`)
+    if (!Number.isFinite(instant)) return value
+    const hours = instant / 3_600_000
+    return new Date((start ? Math.ceil(hours) : Math.floor(hours)) * 3_600_000).toISOString().slice(0, 16)
+  }
+  if (filters.startDate && filters.startDate === filters.endDate) {
+    const point = align(filters.endDate, false)
+    return { ...filters, startDate: point, endDate: point }
+  }
+  return { ...filters, startDate: align(filters.startDate, true), endDate: align(filters.endDate, false) }
+}
+
+/** Change one calendar endpoint without silently overwriting the other. */
+export function selectPeriodDate(filters: DashboardFiltersValue, key: 'startDate' | 'endDate', date: string): DashboardFiltersValue {
+  const timed = filters.resolution === 'hourly' || filters.resolution === '3h'
+  const fallback = key === 'startDate' ? '00:00' : filters.resolution === 'hourly' ? '23:00' : '21:00'
+  const time = filters[key].split('T')[1] || fallback
+  return { ...filters, year: 'all', month: 'all', [key]: date ? `${date}${timed ? `T${time}` : ''}` : '' }
+}
+
 type Resolution = DashboardFiltersValue['resolution']
 export type PeriodPreset = 'latest' | '24h' | '48h' | '7d' | '30d' | 'month' | 'year' | 'history'
 const DAY = 86_400_000

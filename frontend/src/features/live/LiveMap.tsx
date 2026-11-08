@@ -19,6 +19,7 @@ import { clusterLocations } from './clusters'
 import { LIVE_AQI_BANDS, liveAqiColor, MISSING_AQI_COLOR } from './aqiColors'
 import { displayValue, sourceLabels } from './model'
 import type { ClimateTraceSource } from './EmissionContextPanel'
+import { sourceName, emissionSectorLabel, emissionSubsectorLabel } from '../emissions/presentation'
 
 const StationMarker = memo(function StationMarker({ location, selected, onHover, onLeave, onPin }: { location: LiveLocation; selected: boolean; onHover: (id: string, pointer?: PreviewPointer) => void; onLeave: () => void; onPin: (id: string) => void }) {
   const marker = useRef<LeafletMarker>(null)
@@ -127,7 +128,7 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geogr
     {emissionCenter && emissionRadius && <Circle center={emissionCenter} radius={emissionRadius * 1000} pathOptions={{ color: '#7a4bb7', weight: 1.5, dashArray: '5 5', fillOpacity: 0.04 }} />}
     {emissionSources.map(source => <Marker key={`${source.source_id}/${source.sector}`} position={[source.latitude, source.longitude]}
       icon={emissionSourceIcon} bubblingMouseEvents={false}>
-      <Popup><div className="max-w-64 text-xs"><strong>{source.source_id}</strong><p className="mt-1">{source.sector} · {source.subsector}</p>{source.distance_km != null && <p>Khoảng cách: {source.distance_km} km</p>}<p>Năm ghi nhận vị trí: {source.location_recorded_from_year}</p>{source.quantity != null && source.unit ? <p>Phát thải {source.quantity.toLocaleString('vi-VN')} {source.unit}</p> : <p>Chưa có đơn vị</p>}</div></Popup>
+      <Popup><div className="max-w-64 text-xs"><strong>{sourceName(source.source_id, false, source.subsector, source.province_name)}</strong><p className="mt-1">{emissionSectorLabel(source.sector)} · {emissionSubsectorLabel(source.subsector)}</p>{source.distance_km != null && <p>Khoảng cách: {source.distance_km} km</p>}<p>Năm ghi nhận vị trí: {source.location_recorded_from_year}</p>{source.quantity != null && source.unit ? <p>Phát thải {source.quantity.toLocaleString('vi-VN')} {source.unit}</p> : <p>Chưa có đơn vị</p>}</div></Popup>
     </Marker>)}
     {geography && <ProvinceBoundaryLayer stopClickPropagation data={geography} selectedProvinceCode={province} metric="aqi" metricUnit="" colorScale={null} layerVisible metricsByProvince={provinces}
       styleForProvince={provinceStyle} onProvinceHover={hoverProvince} onProvinceLeave={leave} onProvinceSelect={selectProvince} />}

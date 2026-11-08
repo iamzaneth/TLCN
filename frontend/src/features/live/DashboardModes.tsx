@@ -25,7 +25,8 @@ function PublicDashboard() {
 }
 
 function AdminDashboardModes() {
-  const mode = dashboardMode(useSyncExternalStore(subscribe, search, () => ''))
+  const currentSearch = useSyncExternalStore(subscribe, search, () => '')
+  const mode = currentSearch ? dashboardMode(currentSearch) : 'historical'
   const [seenHistory, setSeenHistory] = useState(mode === 'historical')
   const [seenLive, setSeenLive] = useState(mode === 'live')
   // Preserve filters and Leaflet instances. Activity would disconnect MapContainer effects.

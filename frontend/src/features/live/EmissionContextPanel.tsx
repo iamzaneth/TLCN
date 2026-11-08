@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { LiveLocation } from './types'
 import type { ExplorerProvince } from './locationGroups'
+import { sourceName } from '../emissions/presentation'
 
-export type ClimateTraceSource = { source_id: string; sector: string; subsector: string; quantity: number | null; unit: string | null; unit_status?: string; latitude: number; longitude: number; distance_km?: number; location_recorded_from_year: number; period_status: string }
+export type ClimateTraceSource = { source_id: string; sector: string; subsector: string; quantity: number | null; unit: string | null; unit_status?: string; latitude: number; longitude: number; distance_km?: number; location_recorded_from_year: number; period_status: string; province_name?: string | null }
 type Result = { release_id: string; records: number; records_without_position_national?: number | null; national_records?: number; position_coverage: string; note: string; rows: ClimateTraceSource[] }
 type Catalog = { years: number[]; sectors: string[] }
 type Props = { location: LiveLocation | null; province: ExplorerProvince | null; onLayer: (rows: ClimateTraceSource[], enabled: boolean, center?: [number, number], radius?: number) => void }
@@ -49,8 +50,8 @@ export function EmissionContextPanel({ location, province, onLayer }: Props) {
   useEffect(() => {
     const result = state?.key === queryKey ? state.data : undefined
     const center = isNearby && location?.latitude != null && location.longitude != null ? [location.latitude, location.longitude] as [number, number] : undefined
-    onLayer(result?.rows ?? [], showMap && Boolean(result?.rows.length), center, isNearby ? radius : undefined)
-  }, [state, queryKey, onLayer, showMap, isNearby, location?.latitude, location?.longitude, radius])
+    onLayer((result?.rows ?? []).map(row => ({ ...row, province_name: isNearby ? null : (province?.name ?? location?.province_name ?? null) })), showMap && Boolean(result?.rows.length), center, isNearby ? radius : undefined)
+  }, [state, queryKey, onLayer, showMap, isNearby, location?.latitude, location?.longitude, location?.province_name, province?.name, radius])
   const noPublishedYear = Boolean(canQuery && catalog && !catalog.years.includes(year))
   const result = noPublishedYear ? { key: queryKey, data: { release_id: '', records: 0, position_coverage: 'not_published', note: '', rows: [] } as Result } : state?.key === queryKey ? state : null
   if (!location && !province) return null
@@ -73,7 +74,7 @@ export function EmissionContextPanel({ location, province, onLayer }: Props) {
     {result?.data && <>
       <p className="mt-3 text-xs font-medium">{result.data.records} nguồn điểm phù hợp · {labels[pollutant]} · {year}{isNearby ? ` · trong ${radius} km` : ''}</p>
       {!result.data.rows.length && <p role="status" className="mt-2 text-xs text-muted">Chưa có dữ liệu nguồn phát thải phù hợp cho bộ lọc này.</p>}
-      {result.data.rows.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-border overflow-auto text-xs">{result.data.rows.slice(0, 30).map(row => <li key={row.source_id} className="py-2"><strong>{row.source_id}</strong> · {sectorName(row.sector)}{row.distance_km != null && ` · ${row.distance_km} km`}{row.quantity != null && row.unit ? ` · ${row.quantity.toLocaleString('vi-VN')} ${row.unit}` : ' · Chưa có đơn vị'}{row.period_status !== 'actual' && <p className="mt-1 text-muted">Kỳ báo cáo chưa hoàn tất</p>}</li>)}</ul>}
+      {result.data.rows.length > 0 && <ul className="mt-2 max-h-56 divide-y divide-border overflow-auto text-xs">{result.data.rows.slice(0, 30).map(row => <li key={row.source_id} className="py-2"><strong>{sourceName(row.source_id, false, row.subsector, isNearby ? null : province?.name ?? location?.province_name)}</strong> · {sectorName(row.sector)}{row.distance_km != null && ` · ${row.distance_km} km`}{row.quantity != null && row.unit ? ` · ${row.quantity.toLocaleString('vi-VN')} ${row.unit}` : ' · Chưa có đơn vị'}{row.period_status !== 'actual' && <p className="mt-1 text-muted">Kỳ báo cáo chưa hoàn tất</p>}</li>)}</ul>}
       {showMap && result.data.rows.length > 500 && <p className="mt-1 text-xs text-muted">Để giữ bản đồ phản hồi nhanh, lớp marker hiện tối đa 500 nguồn đầu tiên.</p>}
     </>}
   </section>

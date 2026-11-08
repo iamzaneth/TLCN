@@ -194,6 +194,14 @@ def test_admin_annual_projection_weights_valid_source_samples(hourly):
     assert annual[0].pm25_average == pytest.approx(100 * 744 / (744 + 11 * 672))
 
 
+def test_admin_projection_does_not_rank_partial_year(hourly):
+    from app.services.admin_projection import project_admin_dashboard
+    repo, _ = hourly
+    data = repo.get_dashboard(DashboardQuery('hourly'))
+    assert data.dashboard_trend_records
+    assert project_admin_dashboard(data).priority_areas == []
+
+
 def test_aggregated_cache_copies_isolate_quality_and_counts(hourly):
     repo,_=hourly
     response=repo.get_dashboard(DashboardQuery('daily'))

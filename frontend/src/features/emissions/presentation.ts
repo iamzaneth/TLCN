@@ -43,7 +43,11 @@ export const emissionSectorLabel = (value: string) => SECTORS[value] ?? 'Ngành 
 export const emissionSubsectorLabel = (value: string) => SUBSECTORS[value] ?? 'Phân ngành khác'
 export const emissionNumber = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
 export const emissionUnit = (unit: string | null | undefined) => unit ?? 'Giá trị theo nguồn'
-export const sourceName = (id: string, regional: boolean) => `${regional ? 'Vùng tổng hợp' : 'Nguồn'} #${id.split(':').at(-1)}`
+export const sourceName = (id: string, regional: boolean, subsector?: string | null, province?: string | null) => {
+  const category = subsector ? ` ${emissionSubsectorLabel(subsector).toLocaleLowerCase('vi-VN')}` : ''
+  const place = province ? ` tại ${province}` : ''
+  return `${regional ? 'Vùng tổng hợp' : 'Nguồn'}${category}${place} · #${id.split(':').at(-1)}`
+}
 
 // Preserve missing months as gaps, and never turn missing observations into zero.
 export function emissionTrend(data: EmissionOverview) {

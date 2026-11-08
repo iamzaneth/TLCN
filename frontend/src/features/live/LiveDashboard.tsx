@@ -50,7 +50,7 @@ export function LiveDashboard({ admin, active }: { admin: boolean; active: boole
       <h1 className="text-xl font-semibold text-heading">{admin ? 'Giám sát vận hành' : 'Không khí quanh bạn'}</h1>
       <p className="live-connection text-xs text-muted" role="status" data-status={state.connection}>{connectionLabels[state.connection]}</p>
     </header>
-    {admin && <AdminNavigation active="air" />}
+    {admin && <AdminNavigation active={window.location.pathname.replace(/\/+$/, '') === '/admin/operations' ? 'operations' : 'air'} />}
     {state.error && <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-danger/25 bg-danger-soft p-3 text-sm text-danger"><span>{state.error}</span><button onClick={() => liveStore.refresh()} className="min-h-9 shrink-0 rounded border px-3">Thử lại</button></div>}
     {Object.values(state.cache ?? {}).some(c => c.state === 'degraded') && <p role="status" className="mb-2 rounded-lg border border-highlight-border bg-highlight-soft p-2 text-xs text-highlight">Kết nối nguồn đang gián đoạn. Đang hiển thị dữ liệu gần nhất.</p>}
     {state.providers?.filter(p => p.status === 'unavailable').map(p => <p role="status" key={p.source} className="mb-2 text-xs text-highlight">{p.source === 'waqi' ? 'WAQI' : 'API Ninjas'} chưa khả dụng.</p>)}

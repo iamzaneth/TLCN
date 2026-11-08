@@ -9,8 +9,10 @@ chính để cài môi trường, chạy server, đổi cổng, kiểm tra proxy
 
 | Route | API |
 | --- | --- |
-| `/user` | `GET /api/dashboard` |
-| `/admin` | `GET /api/admin/dashboard` |
+| `/user` | `/api/live/*`; lịch sử qua Gold trong trang chi tiết |
+| `/admin` | `GET /api/admin/dashboard`, `GET /api/admin/priorities` |
+| `/admin/operations` | `/api/live/*`, `/api/admin/live/summary` |
+| `/admin/emissions` | `/api/admin/emissions/*` |
 | `/{user,admin}/province/:code` | Gold dashboard, daily calendar và environmental snapshot |
 
 Vite dev/preview chuyển tiếp `/api` đến `API_PROXY_TARGET`, mặc định
@@ -21,7 +23,9 @@ Bản build nằm trong `dist/app/`; khi triển khai, máy chủ cần chuyển
 Frontend mặc định xem hourly. API dùng UTC; mốc giờ hiển thị theo UTC+7. Bộ lọc
 tỉnh, chỉ số và kỳ dữ liệu được dùng chung cho bản đồ, thẻ, biểu đồ và bảng.
 Truy vấn thời gian có giới hạn, dùng cache ngắn và hủy/bỏ qua request cũ.
-Frontend không đọc GRIB, không tính mật độ và không tự nội suy dữ liệu thiếu.
+Bảng Priority Areas có năm đánh giá riêng, độc lập khoảng thời gian Historical; truy vấn được thực hiện ở backend. Chọn giờ căn về mốc giờ tròn và các ô bắt đầu/kết thúc không ghi đè nhau. Frontend không đọc GRIB, không tính mật độ và không tự nội suy dữ liệu thiếu.
+
+Khi người dùng quay lại tab, dashboard của cùng phiên còn hiệu lực được giữ nguyên trong lúc profile được kiểm tra lại; thay đổi quyền hoặc trạng thái tài khoản vẫn được áp dụng. Kiểm thử trình duyệt auth-visibility cần môi trường chạy được Vite và Chrome.
 
 Sáu concentration pollutants được phục vụ từ Gold; tất cả đơn vị đọc từ response metadata (bao gồm CO). PM1 và 13 biến môi trường khác được xem ở trang tỉnh, tách khỏi AQI. Admin tách khí tổng cột/AOD và khí tượng thành nhóm riêng.
 Thông tin nguồn và phương pháp mở từ biểu tượng thông tin trên dashboard.
