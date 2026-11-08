@@ -190,6 +190,9 @@ city proxy location keeps the exact queried coordinates and a checked
 - Generate `aggregate_id` after normalization, using explicit sentinels for
   nullable hierarchy fields as documented in `silver.sql`.
 - Namespace point-source IDs with the source system.
+- Preserve optional latitude/longitude on each `emission_source_observation`
+  row, keyed to the same source/year/pollutant record. Historical rows without
+  coordinates retain their emission value and must not inherit a later position.
 - The current source file contains exact duplicate source observations. Remove
   exact duplicates before `MERGE`, count them in `duplicate_rows`, and reject
   any duplicate logical key whose non-key values conflict.

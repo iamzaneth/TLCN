@@ -2,7 +2,8 @@
 
 Trang `/admin/emissions` khai thác Climate TRACE từ bản Gold đang công bố.
 Điều hướng **Chất lượng không khí / Phát thải** nằm ở đầu trang quản trị.
-Trang user không có điều hướng hoặc truy vấn danh sách nguồn phát thải.
+Public Live có panel khám phá phát thải theo tỉnh/gần trạm qua API chỉ đọc riêng;
+không dùng endpoint Admin.
 
 - **Tổng quan và ngành**: chọn CO₂, PM2.5 hoặc SO₂, kỳ tháng/năm và năm.
   Tổng quốc gia, ngành và phân ngành dùng các cấp tổng hợp riêng, không cộng
@@ -22,7 +23,26 @@ chiếu, giá trị trước bằng 0 hoặc dữ liệu chưa đủ kỳ thì k
 Các endpoint `/api/admin/emissions/catalog`, `/overview`, `/sources` đọc channel
 `native_sources`, pin cùng `release_id` từ catalog. Không thay đổi pipeline hoặc
 công bố lại Gold. User/admin hiện là phân luồng giao diện và endpoint; ứng dụng
-chưa có đăng nhập/phân quyền chặn truy cập trực tiếp URL hoặc API quản trị.
+đã có Supabase Auth và bảo vệ endpoint quản trị bằng role.
+
+## Public spatial exploration
+
+- Public chỉ truy vấn nguồn điểm có tọa độ theo từng observation phát thải từ
+  2026; backend kiểm tra tọa độ và polygon tỉnh. Không dùng vị trí của bản ghi
+  mới để gắn vào phát thải lịch sử thiếu tọa độ.
+- Silver `emission_source_observation` lưu latitude/longitude theo từng source ×
+  year × pollutant. Khi tọa độ thiếu, giá trị phát thải vẫn được giữ; spatial API
+  loại bản ghi khỏi marker/khoảng cách và báo số thiếu vị trí ở phạm vi toàn quốc.
+- Gold chưa có tên cơ sở/địa chỉ đã xác minh hay `admin_code`; UI dùng source ID
+  và chỉ xác định tỉnh bằng point-in-polygon. Khoảng cách chỉ mô tả vị trí địa lý,
+  không chứng minh hoạt động hiện tại hay quan hệ nhân quả với AQI.
+- Đơn vị chưa xác minh bị ẩn cùng giá trị. Phát thải là dữ liệu kiểm kê theo kỳ,
+  không phải dữ liệu Live.
+
+Các giới hạn trên là tài liệu kỹ thuật cho bảo trì và diễn giải dữ liệu. Public UI
+không hiển thị ghi chú về scope lọc, polygon, tọa độ thiếu hay quan hệ nhân quả;
+nó chỉ trình bày các nguồn tìm thấy, khoảng cách, đơn vị có sẵn và trạng thái dữ
+liệu phù hợp với người dùng.
 
 Kiểm tra:
 

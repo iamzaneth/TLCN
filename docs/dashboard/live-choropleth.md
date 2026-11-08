@@ -76,6 +76,11 @@ nằm ngay trong thẻ hiện có; rê chuột vào thẻ và nhấn liên kết
 mất. Bấm trạm hoặc tỉnh vẫn giữ hành vi chọn hiện tại. Keyboard/touch vẫn có điểm
 neo phù hợp.
 
+Public-facing explanatory text is limited to reading the displayed source and
+AQI values. Coordinate checks, province-polygon matching, filtering bounds and
+other implementation constraints remain in this guide rather than in the
+hover card or map popup.
+
 - DOM panel được dùng lại giữa các bản ghi hợp lệ. Observer/listener không bị dựng
   lại khi chỉ thay nội dung. Kích thước được cache; di chuyển dùng `translate3d`
   và một animation frame, không đọc layout ở từng pointer event.

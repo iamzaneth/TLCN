@@ -41,8 +41,8 @@ Table fact_emission_source_native {
   source_type STRING [not null]
   sector STRING [not null]
   subsector STRING [not null]
-  latitude DOUBLE [not null]
-  longitude DOUBLE [not null]
+  latitude DOUBLE
+  longitude DOUBLE
   admin_code STRING
   unit STRING
   unit_status STRING [not null]

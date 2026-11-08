@@ -8,6 +8,13 @@ unless `mode=live` is explicit. Mode changes preserve those selectors, independe
 routes retain their existing behavior. Hidden maps keep their Leaflet instances;
 `ResizeObserver` ignores zero-sized containers and invalidates them when visible.
 
+Public UI copy stays concise: it presents source, measurements, freshness and
+user-relevant interpretation. Filtering rules, coordinate validation, polygon
+checks, publication scope and pipeline details belong in this technical guide,
+not in hover previews, popups, panels or loading messages. Province selection
+passes the complete location list to the province history panel so it can find
+the representative point even when the visible station list is filtered.
+
 ## Data paths and isolation
 
 Live reads the existing Supabase `collection_runs`, `waqi_stations`,
@@ -60,6 +67,7 @@ All Live response models are in `backend/app/schemas/live.py`.
 | `/api/live/status` | Availability, hourly cadence, notification publication configured; 503 when unavailable |
 | `/api/live/locations` | Compact records, total/limit/offset, generation time; source, province, bbox, freshness, representation filters |
 | `/api/live/locations/{id}` | Identity, verified coordinates, AQI, pollutants, source metadata, weather where available, three clocks, validation, attribution |
+| `/api/live/locations/{id}/insights` | Rule-based source-aware interpretation; health category only for fresh valid WAQI AQI |
 | `/api/live/locations/{id}/observations?limit=24` | Bounded operational snapshot history (1–168 snapshots), retaining duplicate collector clocks; not a published Gold series |
 | `/api/admin/live/summary` | Read-only provider counts, latest run coverage, latest eligible completion, geographic diagnostics |
 | `/api/gold/provider/history/catalog` | Separate published provider timeline catalogue, with no raw snapshot manifest |
@@ -74,6 +82,16 @@ private, no-cache`); other Live routes use `no-store`. Missing locations return
 404, invalid filters 422, source failures sanitized 503. `/admin` has no new
 identity or privileged capabilities: its diagnostics contain only public-read
 measurement metadata/counts, and no mutation endpoints.
+
+User detail panels explain the six common pollutants from local Vietnamese
+content with WHO references. Insights use the published WAQI/US EPA scale only
+for fresh, valid WAQI readings; API Ninjas retains the provider AQI without a
+health category until its scale metadata is verified. Provider-dominant pollutant
+is used only when the provider supplies it. WAQI station bulletins query the
+published provider timeline for 7/30 calendar days; province CAMS bulletins are
+kept separate and label the latest 7/30 observation-days scope explicitly.
+Climate TRACE Public endpoints are documented in [emissions](emissions.md) and
+read only source-point observations with their own coordinates from 2026 onward.
 
 ## Validated snapshot cache and latency
 

@@ -45,8 +45,8 @@ Table emission_source {
   source_id STRING [pk, not null]
   source_native_id STRING [not null]
   country_code STRING [not null]
-  latitude DOUBLE [not null]
-  longitude DOUBLE [not null]
+  latitude DOUBLE
+  longitude DOUBLE
   sector STRING [not null]
   subsector STRING [not null]
   source_type STRING [not null]
@@ -66,6 +66,8 @@ Table emission_source_observation {
   variable_id STRING [not null]
   emission_quantity_native DOUBLE [not null]
   emission_quantity_standard DOUBLE
+  latitude DOUBLE
+  longitude DOUBLE
 
   indexes {
     (dataset_id, source_id, year_label, variable_id) [pk, name: 'pk_emission_source_observation']

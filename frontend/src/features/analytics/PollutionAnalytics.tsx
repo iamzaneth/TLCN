@@ -143,10 +143,6 @@ export function PollutionAnalytics({ data, loading, error, filters, onChange, on
           <Button onClick={() => selectProvince('all')}>← Về toàn quốc</Button>
         )}
       </div>
-      <p className="analytics-note">
-        Thống kê từ các giá trị trung bình tháng hợp lệ; mỗi tỉnh–tháng có trọng số bằng nhau. Xếp hạng toàn
-        quốc giữ nguyên phạm vi thời gian để đối chiếu tỉnh đang chọn. Giá trị thiếu không được tính là 0.
-      </p>
       {error && (
         <div role="alert" className="analytics-error">
           {error} <Button onClick={onRetry}>Thử lại phân tích</Button>
@@ -271,10 +267,7 @@ export function PollutionAnalytics({ data, loading, error, filters, onChange, on
                     </div>
                   ))}
                 </div>
-                <p className="analytics-note">
-                  {rows.length} tỉnh có dữ liệu. Các khoảng liền nhau không trùng biên; khoảng cuối gồm cả giá
-                  trị cao nhất.
-                </p>
+                <p className="analytics-note">{rows.length} tỉnh có dữ liệu.</p>
               </DataState>
               <h3 className="mt-6">Chi tiết tỉnh đang chọn</h3>
               {selected ? (
@@ -389,8 +382,7 @@ export function PollutionAnalytics({ data, loading, error, filters, onChange, on
                 </table>
               </div>
               <p className="analytics-note">
-                Màu từ đậm đến sáng: {number(heatMin)} → {number(heatMax)} {unit}. Dấu — là thiếu dữ liệu.{' '}
-                {heatmap.annual && 'Gộp trung bình các tháng hợp lệ theo năm khi kỳ dài hơn 24 tháng.'}
+                Màu từ đậm đến sáng: {number(heatMin)} → {number(heatMax)} {unit}. Dấu — là thiếu dữ liệu.
               </p>
             </DataState>
           </section>
@@ -399,7 +391,7 @@ export function PollutionAnalytics({ data, loading, error, filters, onChange, on
               Dẫn đầu theo từng chất và chỉ số aerosol
             </h3>
             <p className="analytics-note">
-              Mỗi bảng dùng đơn vị riêng. Các chỉ số tổng cột và AOD không phải nồng độ sát mặt đất hoặc AQI.
+              Đơn vị được ghi trên từng bảng. Chỉ số aerosol không phải nồng độ tại mặt đất hoặc AQI.
             </p>
             <div className="analytics-leaders">
               {data.rankings

@@ -458,7 +458,7 @@ CREATE TABLE IF NOT EXISTS nessie.{{schema}}.fact_emission_source_native (
     year_label INT NOT NULL, period_start DATE NOT NULL, period_end DATE NOT NULL,
     period_status STRING NOT NULL, pollutant STRING NOT NULL, quantity_native DOUBLE NOT NULL,
     source_type STRING NOT NULL, sector STRING NOT NULL, subsector STRING NOT NULL,
-    latitude DOUBLE NOT NULL, longitude DOUBLE NOT NULL, admin_code STRING,
+    latitude DOUBLE, longitude DOUBLE, admin_code STRING,
     geographic_mapping_status STRING NOT NULL, unit STRING, unit_status STRING NOT NULL,
     input_run_id STRING NOT NULL, input_snapshot_id BIGINT NOT NULL
 ) USING iceberg PARTITIONED BY (release_id, years(period_start))

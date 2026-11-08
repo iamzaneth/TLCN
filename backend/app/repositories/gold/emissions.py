@@ -1,6 +1,6 @@
 """Admin exploration of pinned Climate TRACE facts at their original grain."""
 from collections import defaultdict
-from math import isfinite
+from math import cos, isfinite, radians, asin, sin, sqrt
 
 from app.repositories.base import DataSourceUnavailable
 from app.repositories.gold.serving import literal
@@ -131,3 +131,86 @@ class EmissionsRepository:
         return dict(release_id=release['release_id'], pollutant=pollutant, year=year, source_type=source_type,
                     unit=summary['unit'], records=summary['records'], maximum=summary['maximum'],
                     partial_records=summary['partial_records'], page=page, page_size=page_size, rows=rows)
+
+    @staticmethod
+    def _point(row):
+        lat, lon = row.get('latitude'), row.get('longitude')
+        return (isinstance(lat, (int, float)) and not isinstance(lat, bool) and isfinite(lat) and -90 <= lat <= 90
+                and isinstance(lon, (int, float)) and not isinstance(lon, bool) and isfinite(lon) and -180 <= lon <= 180)
+
+    @staticmethod
+    def _distance_km(lat1, lon1, lat2, lon2):
+        dlat, dlon = radians(lat2-lat1), radians(lon2-lon1)
+        sin2 = sin(dlat / 2) ** 2 + cos(radians(lat1)) * cos(radians(lat2)) * sin(dlon / 2) ** 2
+        return 6371.0088 * 2 * asin(sqrt(min(1.0, sin2)))
+
+    def _public_point_rows(self, release, year, pollutant, sector=None, bounds=None, limit=5000):
+        # Coordinates first enter the Climate TRACE extracts in the 2026 source
+        # scope. Older emission values must not inherit those positions.
+        table = self.serving.table('fact_emission_source_native', release)
+        filters = [self.serving.release_filter(release), "source_type='point-source'",
+                   'year_label=' + str(int(year)), 'pollutant=' + literal(pollutant)]
+        if sector:
+            filters.append('sector=' + literal(sector))
+        summary = self.client.query('SELECT count(*) records,count(DISTINCT source_id) sources,'
+            'count(DISTINCT dataset_id) datasets,count(DISTINCT unit) units,min(unit) unit,'
+            'count_if(unit IS NULL) unknown_units,count_if(latitude IS NULL OR longitude IS NULL) without_position '
+            'FROM '+table+' WHERE '+' AND '.join(filters))[0]
+        if (summary['records'] != summary['sources'] or summary['datasets'] > 1 or summary['units'] > 1
+                or (summary['units'] and summary['unknown_units'])):
+            raise DataSourceUnavailable('Ambiguous public emission source scope')
+        positioned = filters + ['latitude IS NOT NULL', 'longitude IS NOT NULL']
+        if bounds:
+            south, west, north, east = bounds
+            positioned += [f'latitude BETWEEN {south:.8f} AND {north:.8f}',
+                           f'longitude BETWEEN {west:.8f} AND {east:.8f}']
+        rows = self.client.query(
+            'SELECT source_id,sector,subsector,quantity_native quantity,unit,unit_status,period_status,'
+            'latitude,longitude,geographic_mapping_status FROM ' + table + ' WHERE ' + ' AND '.join(positioned) +
+            ' ORDER BY source_id LIMIT ' + str(int(limit)+1))
+        if len(rows) > limit:
+            raise ValueError('Too many emission sources for this scope; narrow the filters')
+        return [row for row in rows if self._point(row)], summary['records'], summary['without_position']
+
+    def public_province_sources(self, province_code, year, pollutant, sector, geography, limit=5000):
+        release = self._release(None)
+        geometry = geography.shapes.get(province_code)
+        if geometry is None:
+            raise ValueError('Unknown province code')
+        minx, miny, maxx, maxy = geometry.bounds
+        rows, national_records, no_position = self._public_point_rows(release, year, pollutant, sector,
+                                       (miny, minx, maxy, maxx), limit)
+        from shapely.geometry import Point
+        selected = [row for row in rows if geometry.covers(Point(row['longitude'], row['latitude']))]
+        for row in selected:
+            row['quantity'] = row['quantity'] if row.get('unit_status') == 'source_declared' and row.get('unit') else None
+            row['location_recorded_from_year'] = 2026
+        return dict(release_id=release['release_id'], province_code=province_code, year=year,
+                    pollutant=pollutant, sector=sector, records=len(selected),
+                    records_without_position_national=no_position, national_records=national_records,
+                    position_coverage='per_observation',
+                    note='Chỉ lọc source point có vị trí trong kỳ từ 2026 và nằm trong polygon tỉnh. Đây là vị trí theo nguồn, không chứng minh cơ sở đang hoạt động hoặc gây AQI. Unit chỉ hiển thị khi được nguồn khai báo; dữ liệu vùng tổng hợp không tham gia.',
+                    rows=selected)
+
+    def public_nearby_sources(self, latitude, longitude, radius_km, year, pollutant, sector=None, limit=5000):
+        release = self._release(None)
+        lat_delta = radius_km / 110.574
+        cos_lat = max(0.01, abs(cos(radians(latitude))))
+        lon_delta = min(180, radius_km / (111.320 * cos_lat))
+        bounds = (max(-90, latitude-lat_delta), max(-180, longitude-lon_delta),
+                  min(90, latitude+lat_delta), min(180, longitude+lon_delta))
+        rows, national_records, no_position = self._public_point_rows(release, year, pollutant, sector, bounds, limit)
+        matched = []
+        for row in rows:
+            distance = self._distance_km(latitude, longitude, row['latitude'], row['longitude'])
+            if distance <= radius_km:
+                row['distance_km'] = round(distance, 2)
+                row['quantity'] = row['quantity'] if row.get('unit_status') == 'source_declared' and row.get('unit') else None
+                row['location_recorded_from_year'] = 2026
+                matched.append(row)
+        matched.sort(key=lambda row: (row['distance_km'], row['source_id']))
+        return dict(release_id=release['release_id'], year=year, pollutant=pollutant,
+                    latitude=latitude, longitude=longitude, radius_km=radius_km,
+                    records=len(matched), national_records=national_records, records_without_position_national=no_position,
+                    position_coverage='per_observation', rows=matched,
+                    note='Khoảng cách hình học tới tọa độ nguồn được ghi nhận trong scope từ 2026; không chứng minh hoạt động hiện tại hay quan hệ nhân quả với AQI. Unit chỉ hiển thị khi được nguồn khai báo.')

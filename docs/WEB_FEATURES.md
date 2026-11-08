@@ -66,7 +66,12 @@ Trên `/user` và `/admin`, người dùng chuyển được giữa:
 - **Marker trạm WAQI**: hiển thị AQI từng trạm; các trạm gần nhau được gom thành cụm có số lượng, bấm để phóng to hoặc chọn trạm.
 - Hover/focus/bấm lên tỉnh hoặc marker để xem thẻ xem trước; bấm bản đồ nền để bỏ chọn tỉnh.
 - Thẻ xem trước có liên kết **Xem lịch sử** ở cuối nội dung: trạm WAQI mở lịch sử trạm, tỉnh mở chi tiết lịch sử tỉnh. Liên kết nằm trong chính thẻ hiện có; rê chuột vào thẻ để nhấn không làm thẻ đóng.
+- Panel địa điểm User diễn giải AQI theo nguồn. WAQI dùng thang WAQI/US EPA đã công bố khi dữ liệu hợp lệ và mới; API Ninjas giữ số AQI theo nguồn, không áp nhãn sức khỏe khi metadata thang chưa xác minh. Dữ liệu cũ/thiếu không được mô tả là hiện trạng.
+- Bấm biểu tượng thông tin cạnh chất ô nhiễm để xem giải thích tiếng Việt về PM2.5, PM10, NO₂, SO₂, CO và O₃ cùng tham khảo WHO.
+- Trạm WAQI có bản tin lịch sử chọn 7/30 ngày lịch, chỉ dùng chuỗi WAQI đã publish; tỉnh có bản tin CAMS riêng theo 7/30 ngày quan sát gần nhất. Biểu đồ giữ khoảng thiếu và nêu rõ thời gian/độ phủ, không ghép nguồn.
+- Panel User cho phép khám phá Climate TRACE theo tỉnh hoặc bán kính 5/10/20/50 km quanh trạm có tọa độ đã xác minh. Lớp marker độc lập có thể bật/tắt; marker chỉ dùng tọa độ theo từng observation từ 2026 trở đi, còn bản ghi thiếu tọa độ không bị gán vị trí.
 - Chú giải phân biệt điểm đại diện API Ninjas, trạm WAQI, thiếu dữ liệu và các dải màu AQI chung.
+- Nội dung Live, lịch sử, phát thải và chi tiết tỉnh chỉ hiển thị nhãn, số liệu, nguồn, trạng thái và giải thích cần cho người dùng. Quy tắc lọc, kiểm tra tọa độ, phạm vi publication và chi tiết pipeline thuộc tài liệu kỹ thuật, không hiển thị trong preview, popup, panel hay trạng thái tải.
 
 #### Danh sách và chi tiết địa điểm
 
@@ -129,6 +134,7 @@ Trang `/user/province/:code` có:
 - Lịch AQI 12 tháng. Với nguồn CAMS, cho chuyển giữa **AQI Việt Nam tham chiếu** và **AQI ước tính từ mô hình CAMS**.
 - Khi xem hourly hiện tại: khối **Môi trường và khí quyển cùng thời điểm**, hiển thị các metric môi trường, giá trị, đơn vị, tầng/độ cao đại diện và chất lượng.
 - Khối **Nguồn và phương pháp**: nguồn dữ liệu, phương pháp AQI, cách tổng hợp thời gian, thời điểm và chất lượng dữ liệu.
+- Khi chọn tỉnh từ bản đồ Live, panel chi tiết tỉnh dùng danh sách địa điểm đầy đủ để tìm điểm đại diện và hiển thị lịch sử CAMS; panel địa điểm vẫn tuân theo bộ lọc hiện hành.
 
 ### 3.4. Phân tích vượt ngưỡng QCVN
 
@@ -320,6 +326,9 @@ Quy ước: **Hoạt động qua API** = UI có đường gọi backend thật; 
 | --- | ---: | ---: | ---: | --- |
 | Chuyển Live/Historical | Có | Có | Không | Hoạt động |
 | Live User: bản đồ, danh sách, chi tiết | Có | Có, `/api/live/*` | Không | Hoạt động khi Live DB/cache khả dụng |
+| Air Quality Insights và giải thích chất ô nhiễm | Có | Có, `/api/live/locations/{id}/insights`; nội dung chất tĩnh có nguồn tham khảo | Không | WAQI phân loại theo thang đã công bố; API Ninjas không gán mức sức khỏe khi thiếu metadata thang |
+| Bản tin AQI 7/30 ngày | Có | Có, `/api/gold/provider/history*`, `/api/gold/history*` | Không | Chỉ dùng chuỗi WAQI của trạm hoặc CAMS cấp tỉnh, giữ riêng nguồn và ngày thiếu |
+| Climate TRACE theo tỉnh/gần trạm | Có | Có, `/api/public/emissions/*` | Không | Chỉ tọa độ per-observation từ 2026; cần publication nguồn phù hợp; không kết luận nhân quả |
 | Live Admin diagnostics | Có | Có, response Live summary/cache | Không | Hoạt động; chỉ Admin UI hiển thị |
 | Historical User | Có | Có, `/api/dashboard`, `/api/gold/*` | Không | Hoạt động khi có Gold publication/Trino |
 | Historical Admin KPI/bản đồ/xu hướng/xếp hạng | Có | Có, `/api/admin/dashboard`, `/api/gold/*` | Không | Hoạt động với dữ liệu Gold |

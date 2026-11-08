@@ -14,6 +14,14 @@ from runtime import Build,bootstrap,spark_session,identifier
 from run import code_digest
 
 
+def migrate_emission_position_schema(spark, schema):
+    table = f'nessie.{schema}.fact_emission_source_native'
+    for column in ('latitude', 'longitude'):
+        field = next(field for field in spark.table(table).schema.fields if field.name == column)
+        if not field.nullable:
+            spark.sql(f'ALTER TABLE {table} ALTER COLUMN {column} DROP NOT NULL')
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--schema',default='gold',type=identifier)
@@ -24,6 +32,7 @@ def main():
         spark=spark_session()
         try:
             bootstrap(spark,args.schema,args.schema_sql)
+            migrate_emission_position_schema(spark,args.schema)
             build=Build(spark,args.schema,'silver',{'contract_version':'native-sources-v1','emission_unit_policy':'retain_unknown',
                         'gadm_policy':'unallocated_no_centroid_assignment','waqi_policy':'provider_daily_not_concentration'},
                         datetime(2014,1,1,tzinfo=timezone.utc),datetime(2027,1,1,tzinfo=timezone.utc),'native_sources',code_digest(args.schema_sql))
@@ -69,8 +78,9 @@ def main():
             ss=build.inputs[build.silver+'emission_source_observation']
             source=spark.sql(f"""SELECT '{rid}' release_id,o.dataset_id,o.source_id,o.year_label,o.period_start,o.period_end,
                 o.period_status,v.short_name pollutant,o.emission_quantity_native quantity_native,s.source_type,
-                s.sector,s.subsector,s.latitude,s.longitude,cast(NULL AS STRING) admin_code,
-                CASE WHEN s.source_type='gadm-aggregation' THEN 'gadm_crosswalk_unavailable'
+                s.sector,s.subsector,o.latitude,o.longitude,cast(NULL AS STRING) admin_code,
+                CASE WHEN o.latitude IS NULL OR o.longitude IS NULL THEN 'position_unavailable'
+                     WHEN s.source_type='gadm-aggregation' THEN 'gadm_crosswalk_unavailable'
                      WHEN s.source_type='point-source' THEN 'point_unmapped' ELSE 'unsupported_source_type' END geographic_mapping_status,
                 v.native_unit unit,CASE WHEN v.native_unit IS NULL THEN 'unverified' ELSE 'source_declared' END unit_status,
                 o.ingestion_run_id input_run_id,cast({ss} AS BIGINT) input_snapshot_id

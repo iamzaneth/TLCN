@@ -76,6 +76,15 @@ def detail(identifier: str, request: Request, response: Response):
     return result
 
 
+@router.get('/live/locations/{identifier}/insights')
+def location_insights(identifier: str, request: Request, response: Response):
+    from app.services.live.insights import assess
+    result = service(request, response).detail(identifier)
+    if result is None:
+        raise HTTPException(404, 'Live location not found')
+    return assess(result)
+
+
 @router.get('/live/locations/{identifier}/observations', response_model=list[LiveDetail])
 def observations(identifier: str, request: Request, response: Response, limit: Annotated[int, Query(ge=1, le=168)] = 24):
     result = service(request, response).observations(identifier, limit)

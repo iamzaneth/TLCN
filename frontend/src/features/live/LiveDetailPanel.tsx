@@ -8,8 +8,10 @@ import { liveRead, liveStore } from './transport'
 import type { LiveDetail, LiveLocation, Source } from './types'
 import { verificationLabels } from './errors'
 import { displayValue, hasGeographicIssue, spatialStatusLabel } from './model'
+import { PollutantHelp } from './PollutantHelp'
+import { StationAirQualityBulletin } from './StationAirQualityBulletin'
 
-export function LiveDetailPanel({ selected, locations, provinces, onSelect, onClose, active }: { selected: LiveLocation | null; locations: LiveLocation[]; provinces: ExplorerProvince[]; onSelect: (id: string) => void; onClose: () => void; active: boolean }) {
+export function LiveDetailPanel({ selected, locations, provinces, onSelect, onClose, active, publicMode }: { selected: LiveLocation | null; locations: LiveLocation[]; provinces: ExplorerProvince[]; onSelect: (id: string) => void; onClose: () => void; active: boolean; publicMode: boolean }) {
   const [state, setState] = useState<{ id: string; version: string; data?: LiveDetail; error?: string } | null>(null)
   const [explorerSource, setExplorerSource] = useState<Source>('waqi')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -44,13 +46,14 @@ export function LiveDetailPanel({ selected, locations, provinces, onSelect, onCl
     {!ready && !selected.measurements && <p role="status" className="my-4 text-sm text-muted">Đang tải chất ô nhiễm…</p>}
     {ready && state?.error && <p role="alert" className="my-3 text-sm text-danger">{state?.error}</p>}
     {detail && <>
-      <table className="live-pollutants"><caption>Chất ô nhiễm</caption><thead><tr><th>Chất</th><th>{selected.source === 'waqi' ? 'Chỉ số IAQI' : 'Chỉ số AQI'}</th>{selected.source === 'api_ninjas' && <th>Nồng độ µg/m³</th>}</tr></thead><tbody>{detail.measurements.map(m => <tr key={m.pollutant}><th>{m.pollutant === 'pm25' ? 'PM2.5' : m.pollutant.toUpperCase()}</th><td>{displayValue(m.aqi)}</td>{selected.source === 'api_ninjas' && <td>{displayValue(m.concentration_native)}</td>}</tr>)}</tbody></table>
+      <table className="live-pollutants"><caption>Chất ô nhiễm</caption><thead><tr><th>Chất</th><th>{selected.source === 'waqi' ? 'Chỉ số IAQI' : 'Chỉ số AQI'}</th>{selected.source === 'api_ninjas' && <th>Nồng độ µg/m³</th>}</tr></thead><tbody>{detail.measurements.map(m => <tr key={m.pollutant}><th>{m.pollutant === 'pm25' ? 'PM2.5' : m.pollutant.toUpperCase()} {publicMode && <PollutantHelp pollutant={m.pollutant} />}</th><td>{displayValue(m.aqi)}</td>{selected.source === 'api_ninjas' && <td>{displayValue(m.concentration_native)}</td>}</tr>)}</tbody></table>
       {Object.values(detail.weather).some(v => v !== null) && <div className="mt-3 text-xs text-secondary"><h3 className="mb-2 font-semibold">Thời tiết</h3>{Object.entries(detail.weather).filter(([,v]) => v != null).map(([k,v]) => <span key={k} className="mr-3 inline-block">{({ t: 'Nhiệt độ', h: 'Độ ẩm', p: 'Áp suất', w: 'Gió', wd: 'Hướng gió' } as Record<string,string>)[k] ?? k}: {displayValue(v)}</span>)}</div>}
       {(detail.attribution.length > 0 || detail.source_url) && <div className="mt-4 border-t border-border pt-3 text-xs text-muted">
         {detail.attribution.map((a,i) => <span key={i} className="mr-2">{a.url ? <a href={a.url} target="_blank" rel="noreferrer" className="text-accent underline">{a.name}</a> : a.name}</span>)}
         {detail.source_url && <a href={detail.source_url} target="_blank" rel="noreferrer" className="mt-2 block text-accent underline">Nguồn dữ liệu ↗</a>}
       </div>}
     </>}
+    {publicMode && selected.source === 'waqi' && <StationAirQualityBulletin location={selected} />}
     {selected.source === 'waqi' && <a className="mt-4 block rounded-lg border border-border p-3 text-sm font-medium text-accent underline" href={`/user/station?${new URLSearchParams({ source_key: selected.source_key, name: selected.display_name })}`}>Xem lịch sử đầy đủ của trạm →</a>}
   </aside>
 }

@@ -96,6 +96,11 @@ Mục tiêu nâng cấp không phải là tăng số biểu đồ một cách c�
 - Danh sách hai loại địa điểm: **Trạm quan trắc** và **Đại diện địa phương**; nhóm theo tỉnh, tìm kiếm, lọc, sắp xếp/thu gọn.
 - Chọn địa điểm trên bản đồ/danh sách, zoom, xem preview, mở toàn màn hình, làm mới và đặt lại bộ lọc.
 - Chi tiết chất ô nhiễm; khi có dữ liệu thì xem nhiệt độ, độ ẩm, áp suất, gió, hướng gió.
+- Panel User có Air Quality Insights rule-based: chỉ phân loại WAQI theo thang đã công bố khi AQI hợp lệ và mới; không áp thang WAQI cho API Ninjas nếu chưa có metadata xác nhận. Chất chi phối chỉ lấy khi nhà cung cấp nêu rõ.
+- Có popover giải thích PM2.5, PM10, NO₂, SO₂, CO, O₃ với nội dung tham khảo WHO.
+- Có bản tin lịch sử 7/30 ngày: trạm dùng WAQI provider history; tỉnh dùng CAMS riêng. Nêu số ngày có quan sát, khoảng ngày và giới hạn dữ liệu; không ghép nguồn hoặc thay ngày thiếu bằng 0.
+- Có nguồn Climate TRACE theo tỉnh và gần trạm, API Public riêng; khoảng cách Haversine với bán kính 5/10/20/50 km; lớp marker độc lập có thể bật/tắt.
+- Không gian phát thải chỉ dùng tọa độ lưu trên chính observation từ 2026 trở đi, kiểm tra tọa độ và polygon tỉnh. Dữ liệu trước 2026 không kế thừa tọa độ mới; unit chưa xác minh bị ẩn; gần trạm không chứng minh đang phát thải hoặc gây AQI.
 
 ### Historical Analysis
 
@@ -131,7 +136,7 @@ Mục tiêu nâng cấp không phải là tăng số biểu đồ một cách c�
 | G03 | `annualProvinceSummaries` trả `[]` | Tab tổng hợp QCVN năm bị ẩn | Chỉ bật khi có dữ liệu năm thực và phương pháp đủ điều kiện |
 | G04 | `emissionRecords`, `emissionSectors` trong Admin Dashboard trả rỗng | Phát thải chưa tích hợp vào dashboard tỉnh | Dùng trang phát thải độc lập trước; nghiên cứu liên kết sau |
 | G05 | Đơn vị Climate TRACE trong tập hiện tại chưa xác minh | Không được khẳng định tấn hoặc CO₂e | Xác minh metadata và đơn vị nguồn |
-| G06 | Nguồn điểm/vùng phát thải chưa đối chiếu 34 tỉnh | Chưa có bản đồ phát thải theo tỉnh chính xác | Xây dựng/kiểm chứng phương án gán không gian |
+| G06 | Climate TRACE Gold chưa có `admin_code` cho nguồn điểm; điểm cần kiểm tra với ranh giới tỉnh tại request time | Nguồn có tọa độ theo observation từ 2026 được kiểm tra với polygon tỉnh; vùng tổng hợp và bản ghi thiếu tọa độ vẫn không phân bổ được | Chỉ bật nguồn/tỉnh khi point-in-polygon trả đúng một polygon; không suy diễn địa chỉ/nhà máy |
 | G07 | QCVN chưa có cửa sổ production đạt điều kiện | Không có sự kiện/biểu đồ vượt chuẩn thật | Giữ `Chưa xác định` và giải thích lý do |
 | G08 | `PollutionAnalytics` và `/api/dashboard/analytics` có mã nhưng chưa gắn route | Không phải chức năng web đang sử dụng | Kiểm tra khả năng tái sử dụng trước khi tạo module Expert |
 | G09 | Không có fallback mock production | Nguồn không sẵn sàng dẫn đến trang rỗng/lỗi | Thiết kế empty/error state rõ ràng, không ngụy tạo số liệu |
@@ -304,6 +309,8 @@ Ký hiệu: `X` = xem; `A` = thao tác phân tích; `M` = quản lý; `–` = kh
 - **Dữ liệu:** WAQI (marker trạm), API Ninjas (điểm đại diện tỉnh), độ mới và cờ chất lượng.
 - **Tương tác:** Tìm tỉnh/trạm, lọc nguồn/trạng thái, zoom, cluster, chọn tỉnh hoặc marker, xem preview, toàn màn hình; mở lịch sử từ liên kết ở cuối thẻ preview.
 - **Hành vi liên kết:** Trạm WAQI mở trang lịch sử trạm; tỉnh mở trang chi tiết lịch sử tỉnh. Liên kết nằm trong thẻ hiện có và thẻ giữ mở khi rê chuột hoặc focus vào nội dung.
+- **Nội dung giao diện:** Chỉ trình bày thông tin cần cho người dùng như nguồn, chỉ số, trạng thái và cách đọc dữ liệu. Các quy tắc xử lý, điều kiện lọc/kiểm tra và chi tiết pipeline được giữ trong tài liệu kỹ thuật, không đưa vào preview, popup hoặc panel.
+- **Chọn tỉnh:** Panel tỉnh cần danh sách địa điểm đầy đủ để tìm điểm đại diện; danh sách địa điểm đang lọc tiếp tục được dùng riêng cho panel trạm/địa điểm.
 - **Nghiệm thu:** Bản đồ và danh sách cùng phản ánh bộ lọc; chọn địa điểm nào thì chi tiết khớp địa điểm đó; liên kết lịch sử mở đúng trạm/tỉnh mà không làm mất thẻ trước khi nhấn.
 
 ## P03. Lịch sử cơ bản 7/30 ngày và chi tiết tỉnh

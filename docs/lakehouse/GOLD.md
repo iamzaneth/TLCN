@@ -43,6 +43,11 @@ chưa xác minh không tự thành tấn. Supabase live publish provider AQI ri�
 channel `provider_air_quality`: WAQI station và API Ninjas city proxy là các
 compatibility lanes riêng. Không trộn chúng vào CAMS concentration timeline.
 
+Climate TRACE source Gold giữ tọa độ nullable theo đúng source observation.
+Spatial Public chỉ dùng tọa độ ở kỳ phát thải tương ứng (từ 2026 trở đi), kiểm
+tra point-in-polygon lúc truy vấn; bản ghi lịch sử thiếu tọa độ không kế thừa vị
+trí từ dimension mới hơn.
+
 ## AQI
 
 | Phương pháp | Đầu vào và cách hiểu |

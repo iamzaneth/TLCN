@@ -62,7 +62,7 @@ export default function AdminEmissions() {
     <DataState loading={catalog.loading} isEmpty={Boolean(catalog.data && !catalog.data.periods.length)} emptyMessage="Chưa có dữ liệu phát thải được công bố.">
       {catalog.data && <>
         <div className="flex flex-wrap items-center justify-between gap-3"><label className="grid w-48 max-w-full gap-1.5 text-xs font-medium text-secondary">Chất phát thải<select aria-label="Chất phát thải" className="filter-select" value={pollutant} onChange={event => setPollutant(event.target.value as EmissionPollutant)}>{([...new Set(catalog.data.periods.map(row => row.pollutant))]).map(value => <option key={value} value={value}>{EMISSION_POLLUTANTS[value]}</option>)}</select></label></div>
-        <p className="mt-4 rounded-xl border border-highlight-border bg-highlight-soft p-3 text-xs leading-relaxed text-secondary">Đơn vị của dữ liệu nguồn hiện chưa được xác minh. Các giá trị được giữ theo nguồn để đối chiếu trong cùng chất phát thải; chưa quy đổi sang tấn hoặc CO₂ tương đương. Phát thải theo kỳ được xem riêng với nồng độ không khí và AQI.</p>
+        <p className="mt-4 rounded-xl border border-highlight-border bg-highlight-soft p-3 text-xs leading-relaxed text-secondary">Đơn vị hiển thị theo dữ liệu nguồn. Số liệu phát thải được xem riêng với nồng độ không khí và AQI.</p>
         <AnalyticsTabs tabs={[{ id: 'overview', label: 'Tổng quan và ngành' }, { id: 'sources', label: 'Nguồn phát thải' }]} value={tab} onChange={setTab}>
           {tab === 'overview' ? <Overview key={pollutant} catalog={catalog.data} pollutant={pollutant} /> : <EmissionSourcesPanel key={pollutant} catalog={catalog.data} pollutant={pollutant} />}
         </AnalyticsTabs>

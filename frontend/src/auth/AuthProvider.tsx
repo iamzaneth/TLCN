@@ -11,7 +11,7 @@ const Context = createContext<AuthState>(initial)
 // eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(Context)
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>(() => supabase ? initial : { ...initial, loading: false, error: 'Chưa cấu hình xác thực Supabase.' })
+  const [state, setState] = useState<AuthState>(() => supabase ? initial : { ...initial, loading: false, error: 'Hệ thống xác thực chưa sẵn sàng.' })
   useEffect(() => {
     let active = true, generation = 0
     const apply = async (session: Session | null) => {

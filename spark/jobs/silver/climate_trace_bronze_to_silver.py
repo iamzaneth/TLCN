@@ -47,6 +47,19 @@ def parse_args():
     return parser.parse_args()
 
 
+def migrate_emission_position_schema(spark):
+    observation = f"{TABLE_PREFIX}.emission_source_observation"
+    existing = set(spark.table(observation).columns)
+    for column in ('latitude', 'longitude'):
+        if column not in existing:
+            spark.sql(f"ALTER TABLE {observation} ADD COLUMN {column} DOUBLE")
+    source = f"{TABLE_PREFIX}.emission_source"
+    for column in ('latitude', 'longitude'):
+        field = next(field for field in spark.table(source).schema.fields if field.name == column)
+        if not field.nullable:
+            spark.sql(f"ALTER TABLE {source} ALTER COLUMN {column} DROP NOT NULL")
+
+
 def read_sources(spark, batch):
     aggregates = []
     point_sources = []
@@ -258,9 +271,9 @@ def transform(spark, batch, run):
         | F.col("sector").isNull() | F.col("subsector").isNull() | F.col("source_type").isNull()
         | F.col("_year").isNull() | ~finite_number(F.col("_quantity"))
         | (~F.col("year").rlike("^[0-9]{4}$")) | (~F.col("_year").between(1, 9999))
-        | F.col("_latitude").isNull() | F.col("_longitude").isNull()
-        | (~F.col("_latitude").between(-90.0, 90.0))
-        | (~F.col("_longitude").between(-180.0, 180.0))
+        | (F.col("_latitude").isNull() != F.col("_longitude").isNull())
+        | (F.col("_latitude").isNotNull() & ~F.col("_latitude").between(-90.0, 90.0))
+        | (F.col("_longitude").isNotNull() & ~F.col("_longitude").between(-180.0, 180.0))
     )
     fail_invalid(
         spark, run, invalid_sources, "climate_trace_source_contract",
@@ -282,6 +295,8 @@ def transform(spark, batch, run):
         variable_map.getItem(F.col("gas")).alias("variable_id"),
         F.col("_quantity").alias("emission_quantity_native"),
         F.lit(None).cast("double").alias("emission_quantity_standard"),
+        F.col("_latitude").alias("latitude"),
+        F.col("_longitude").alias("longitude"),
         F.col("_source_file").alias("source_file"),
         F.col("_source_file_sha256").alias("source_file_sha256"),
         F.col("_locator").alias("source_record_locator"),
@@ -293,21 +308,21 @@ def transform(spark, batch, run):
         spark, source_observations, key_columns=observation_keys,
         compare_columns=[
             "period_start", "period_end", "period_status", "emission_quantity_native",
-            "emission_quantity_standard",
+            "emission_quantity_standard", "latitude", "longitude",
         ], run=run, rule_id="climate_trace_source_conflicting_duplicate",
     )
 
     source_entities = sources_typed.groupBy("_source_id").agg(
         F.countDistinct(
             F.to_json(F.struct(
-                "source_id", "country", "_latitude", "_longitude", "sector", "subsector",
+                "source_id", "country", "sector", "subsector",
                 "source_type", "asset_type",
             ))
         ).alias("_variants"),
         F.first("source_id").alias("source_native_id"),
         F.first(F.upper("country")).alias("country_code"),
-        F.first("_latitude").alias("latitude"),
-        F.first("_longitude").alias("longitude"),
+        F.first("_latitude", ignorenulls=True).alias("latitude"),
+        F.first("_longitude", ignorenulls=True).alias("longitude"),
         F.first("sector").alias("sector"),
         F.first("subsector").alias("subsector"),
         F.first("source_type").alias("source_type"),
@@ -355,6 +370,7 @@ def main():
     run = None
     try:
         bootstrap_schema(spark, args.schema_sql)
+        migrate_emission_position_schema(spark)
         batch = load_bronze_batch(spark, args.bronze_path)
         if batch.source != "climate_trace" or batch.dataset_name != "climate_trace_vietnam":
             raise ValueError(

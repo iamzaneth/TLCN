@@ -47,13 +47,11 @@ export function GoldAnalyticsPanel({metadata,pollutant,provinceCode}:{metadata?:
   const valid=rows.reduce((sum,row)=>sum+row.valid_measurements,0),expected=rows.reduce((sum,row)=>sum+row.expected_hours,0)
   return <section className="my-4 rounded-card border border-border bg-surface p-4" aria-label="Chất lượng nguồn và phân bố AQI ngày">
     <h2 className="text-sm font-semibold text-heading">Chất lượng nguồn và phân bố AQI ngày</h2>
-    <p className="mt-1 text-xs text-muted">Khoảng thời gian: {start && new Date(start).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} → {end && new Date(Date.parse(end)-1).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} · giờ Việt Nam. Độ phủ thể hiện mức đầy đủ của dữ liệu, không phải độ chính xác của mô hình.</p>
-    <p className="mt-1 text-xs text-muted">Độ phủ được tính theo 24 mốc giờ mỗi ngày. Số mẫu thực tế phụ thuộc tần suất của nguồn; dữ liệu thiếu và dữ liệu không hợp lệ được thống kê riêng.</p>
+    <p className="mt-1 text-xs text-muted">Khoảng thời gian: {start && new Date(start).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} → {end && new Date(Date.parse(end)-1).toLocaleDateString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})} · giờ Việt Nam.</p>
     {!ready?<p role="status">Đang tải phân tích chất lượng dữ liệu…</p>:state.error?<p role="alert">{state.error}</p>:<>
       <p className="mt-2 text-sm">Mẫu hợp lệ {valid.toLocaleString('vi-VN')} / {expected.toLocaleString('vi-VN')} giờ kỳ vọng{expected?` · ${(100*valid/expected).toFixed(1)}%`:''} · Không dùng được {rows.reduce((sum,row)=>sum+row.missing_hours,0)} · Chưa có mẫu {rows.every(row=>typeof row.absent_slots==='number') ? rows.reduce((sum,row)=>sum+(row.absent_slots??0),0) : 'chưa xác minh'} · Thiếu giá trị {rows.every(row=>typeof row.missing_value_slots==='number') ? rows.reduce((sum,row)=>sum+(row.missing_value_slots??0),0) : 'chưa xác minh'} · Không hợp lệ {rows.reduce((sum,row)=>sum+row.invalid_measurements,0)}</p>
-      <p className="mt-1 text-xs text-muted">Tổng lượt dữ liệu AQI theo ngày trong phạm vi đã chọn: {state.distribution?.series_days ?? 0}. Mỗi bộ dữ liệu được tính một lần cho mỗi ngày và phương pháp.</p>
       <ul className="mt-2 flex flex-wrap gap-3 text-xs">{Object.entries(state.distribution?.counts ?? {}).map(([category,count])=><li key={category}>{labels[category]??'Chưa phân loại'}: <strong>{count}</strong></li>)}</ul>
-      {metadata?.missingScopes?.length ? <p className="mt-2 text-xs text-muted">Có {metadata.missingScopes.length} khoảng chưa có dữ liệu được công bố; các khoảng này không được đưa vào thống kê độ phủ.</p>:null}
+      {metadata?.missingScopes?.length ? <p className="mt-2 text-xs text-muted">Có {metadata.missingScopes.length} khoảng thời gian chưa có dữ liệu.</p>:null}
     </>}
   </section>
 }
