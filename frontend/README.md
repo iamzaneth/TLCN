@@ -9,7 +9,7 @@ chính để cài môi trường, chạy server, đổi cổng, kiểm tra proxy
 
 | Route | API |
 | --- | --- |
-| `/user` | `/api/live/*`; lịch sử qua Gold trong trang chi tiết |
+| `/` | `/api/live/*`; lịch sử qua Gold trong trang chi tiết |
 | `/admin` | `GET /api/admin/dashboard`, `GET /api/admin/priorities` |
 | `/admin/operations` | `/api/live/*`, `/api/admin/live/summary` |
 | `/admin/emissions` | `/api/admin/emissions/*` |

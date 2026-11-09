@@ -6,8 +6,8 @@ for (const width of [1920,1440,1280,1024,768,390,360]) {
  test(`real exceedance eligibility at ${width}px`, async ({page}) => {
   test.skip(!base, 'Set TLCN_EXCEEDANCE_URL to the real running frontend')
   await page.setViewportSize({width,height:1000})
-  for(const role of ['user','admin']) {
-   await page.goto(`${base}/${role}/exceedances`)
+  for(const role of ['admin']) {
+   await page.goto(`${base}${role === 'admin' ? '/admin' : ''}/exceedances`)
    await expect(page.getByText('Chưa đủ dữ liệu nồng độ phù hợp để đánh giá vượt ngưỡng QCVN.',{exact:true})).toBeVisible()
    await expect(page.getByRole('table')).toBeVisible()
    expect(await page.getByRole('table').locator('tbody tr').count()).toBeGreaterThan(0)

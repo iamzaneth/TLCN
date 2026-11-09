@@ -1,3 +1,4 @@
+import { PageLoading } from '../../components/ui/PageLoading'
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react'
 import { dashboardMode, modeURL } from './model'
 import { LiveDashboard } from './LiveDashboard'
@@ -16,12 +17,7 @@ function PublicDashboard() {
     const next = `${url.pathname}${url.search}${url.hash}`
     if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) window.history.replaceState(null, '', next)
   }, [])
-  return <>
-    <div className="mx-auto flex max-w-[1800px] justify-end px-8 pt-5 pb-2 max-md:px-4">
-      <a className="text-sm text-accent underline" href="/user/exceedances">Vượt ngưỡng quy chuẩn</a>
-    </div>
-    <LiveDashboard admin={false} active />
-  </>
+  return <LiveDashboard admin={false} active />
 }
 
 function AdminDashboardModes() {
@@ -42,7 +38,7 @@ function AdminDashboardModes() {
       <a className="text-sm text-accent underline" href="/admin/exceedances">Vượt ngưỡng quy chuẩn</a>
     </div>
     <div hidden={mode !== 'live'}>{seenLive && <LiveDashboard admin active={mode === 'live'} />}</div>
-    <div hidden={mode !== 'historical'}>{seenHistory && <Suspense fallback={<p role="status" className="p-8 text-muted">Đang tải Historical Analysis…</p>}>
+    <div hidden={mode !== 'historical'}>{seenHistory && <Suspense fallback={<PageLoading overlay message="Đang tải dữ liệu lịch sử…" />}>
       <div className="mx-auto max-w-[1800px] px-8 max-md:px-4"><ProviderHistory /></div>
       <AdminHistorical />
     </Suspense>}</div>

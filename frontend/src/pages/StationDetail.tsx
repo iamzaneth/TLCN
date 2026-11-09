@@ -1,3 +1,5 @@
+import { InitialPageLoading } from '../components/ui/PageLoading'
+import { AccountBar } from '../auth/AccountBar'
 import { useEffect, useMemo, useState } from 'react'
 import { TrendChart } from '../features/analytics/TrendChart'
 import { goldRead } from '../features/dashboard/api/goldApi'
@@ -166,7 +168,8 @@ export default function StationDetail({ role }: { role: string }) {
   const syncedValues = syncedChart.map(point => point.value)
   const currentSyncedError = syncedHistoryError?.key === syncedKey ? syncedHistoryError.message : ''
   return <main className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
-    <a className="inline-flex min-h-11 items-center text-accent underline" href={`/${role}`}>← Về tổng quan</a>
+    <InitialPageLoading loading={(!catalog && !catalogError) || (!syncedCatalog && !syncedCatalogError)} />
+    <div className="flex items-center justify-between gap-3"><a className="inline-flex min-h-11 items-center text-accent underline" href={role === 'expert' ? '/expert/history' : role === 'admin' ? '/admin' : '/'}>← Về tổng quan</a>{role !== 'expert' && <AccountBar />}</div>
     <p className="mt-4 text-xs font-semibold text-accent">WAQI · LỊCH SỬ THEO TRẠM</p>
     <h1 className="my-2 text-2xl font-semibold text-heading">Lịch sử quan trắc theo trạm</h1>
     <p className="max-w-4xl text-sm text-secondary">Lịch sử từ tệp CSV và dữ liệu quan trắc WAQI được hiển thị riêng. AQI và IAQI là chỉ số, không phải nồng độ µg/m³.</p>
@@ -180,7 +183,7 @@ export default function StationDetail({ role }: { role: string }) {
       {!catalog.stations.length && <p role="status" className="rounded-lg border border-border p-4 text-sm text-muted">Chưa có dữ liệu lịch sử trạm CSV.</p>}
       {station && <>
         <section className="rounded-card border border-border bg-surface p-5 shadow-card">
-          <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold text-accent">{station.location_label}</p><h2 className="mt-1 text-xl font-semibold text-heading">{station.station_name}</h2><p className="mt-1 text-xs text-muted">Dữ liệu: {station.first_date} – {station.last_date} · {station.observed_days} ngày có bản ghi</p></div><a className="text-sm text-accent underline" href={`/${role}`}>← Về bản đồ Live</a></div>
+          <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold text-accent">{station.location_label}</p><h2 className="mt-1 text-xl font-semibold text-heading">{station.station_name}</h2><p className="mt-1 text-xs text-muted">Dữ liệu: {station.first_date} – {station.last_date} · {station.observed_days} ngày có bản ghi</p></div><a className="text-sm text-accent underline" href={role === 'expert' ? `/expert/live?${new URLSearchParams({live_province: params.get("live_province") ?? ""})}` : role === 'admin' ? '/admin' : '/'}>← Về bản đồ Live</a></div>
           <div className="my-4 flex flex-wrap items-end gap-3 border-y border-border py-4">
             <label className="text-sm">Chỉ số<select className="filter-select mt-1 block" value={pollutant} onChange={event => setPollutant(event.target.value as Pollutant)}>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
             <label className="text-sm">Từ ngày<input className="filter-select mt-1 block" type="date" min={station.first_date} max={station.last_date} value={start} onChange={event => setStart(event.target.value)} /></label>

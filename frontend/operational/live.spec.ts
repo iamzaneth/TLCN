@@ -26,7 +26,7 @@ test('actual User and Admin load verified Supabase data independently of connect
   expect(station).toBeTruthy();expect(proxy).toBeTruthy()
   const results=[]
   for(const role of ['user','admin']) {
-    await page.goto(`${actual}/${role}?mode=live`)
+    await page.goto(`${actual}/${role === 'admin' ? 'admin' : ''}?mode=live`)
     await expect(page.locator('.live-location-row').first()).toBeVisible()
     await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
     await page.getByLabel('Nguồn',{exact:true}).selectOption('waqi')
@@ -57,7 +57,7 @@ test('actual User and Admin load verified Supabase data independently of connect
 })
 
 test('actual browser survives API/network outage and reconciles on Realtime reconnect',async({page,context})=>{
-  await page.goto(actual+'/user?mode=live&live_source=api_ninjas&live_province=01')
+  await page.goto(actual+'/?mode=live&live_source=api_ninjas&live_province=01')
   await expect(page.locator(proxyShape)).toHaveCount(1)
   await page.locator(proxyShape).focus();await page.keyboard.press('Enter')
   await expect(page.locator('.live-pollutants')).toBeVisible()
@@ -92,7 +92,7 @@ test('real Supabase commit in an isolated schema reaches browser and updates sel
   })
   const expectedResponse=await page.request.get(actual+'/api/live/locations/'+encodeURIComponent('api_ninjas:ha-noi'))
   const expected=await expectedResponse.json() as LiveDetail
-  await page.goto(isolated+'/user?mode=live&live_source=api_ninjas&live_province=01')
+  await page.goto(isolated+'/?mode=live&live_source=api_ninjas&live_province=01')
   await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
   await expect(page.locator(proxyShape)).toHaveCount(1)
   await page.locator(proxyShape).focus();await page.keyboard.press('Enter')
@@ -136,11 +136,11 @@ test('actual historical dashboards and province calendar remain served by publis
     expect(api.status()).toBe(200)
     const body=await api.json();expect(body.provinceSnapshots).toHaveLength(34)
     expect(body.metadata.publishedTimelineId).toBe(timeline)
-    await page.goto(actual+`/${role}?mode=historical`)
+    await page.goto(actual+`/${role === 'admin' ? 'admin' : ''}?mode=historical`)
     await expect(page.getByRole('button',{name:'Historical Analysis',exact:true})).toHaveAttribute('aria-pressed','true')
     await expect(page.getByRole('heading',{name:'Xu hướng theo thời gian',exact:true}).first()).toBeVisible()
   }
-  await page.goto(actual+'/user/province/01?source=cams&timeline_id='+encodeURIComponent(timeline))
+  await page.goto(actual+'/province/01?source=cams&timeline_id='+encodeURIComponent(timeline))
   await expect(page.getByRole('heading',{name:'Hà Nội · Chất lượng không khí',exact:true})).toBeVisible()
   await expect(page.getByRole('region',{name:'Lịch AQI 12 tháng'})).toBeVisible()
   await expect(page.locator('.aqi-calendar-grid')).toBeVisible()
@@ -178,7 +178,7 @@ test('real snapshots supply hover cards on User/Admin with no detail requests an
   const results=[]
   for(const role of ['user','admin']) {
     const navigation=Date.now()
-    await page.goto(`${actual}/${role}?mode=live&live_source=waqi&live_province=${station.province_code}`)
+    await page.goto(`${actual}/${role === 'admin' ? 'admin' : ''}?mode=live&live_source=waqi&live_province=${station.province_code}`)
     const marker=page.getByTitle(`${station.display_name} · WAQI · Trạm quan trắc`,{exact:true})
     await expect(marker).toBeVisible()
     await expect.poll(async()=>await marker.innerText()===number(current(station).overall_aqi)).toBe(true)
@@ -234,7 +234,7 @@ test('real mobile touch opens the city-proxy preview without a detail request',a
     const page=await context.newPage()
     let detailRequests=0
     page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/api/live/locations/'))detailRequests++})
-    await page.goto(actual+'/user?mode=live&live_source=api_ninjas&live_province=01')
+    await page.goto(actual+'/?mode=live&live_source=api_ninjas&live_province=01')
     const marker=page.locator(proxyShape)
     await expect(marker).toBeVisible()
     await marker.scrollIntoViewIfNeeded()

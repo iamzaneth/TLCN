@@ -106,6 +106,8 @@ def test_leap_year_and_annual_completeness():
 
 def test_api_no_demo_fallback_and_policy_validation():
     app=FastAPI(); app.include_router(router,prefix='/api')
+    from app.api.auth import require_admin
+    app.dependency_overrides[require_admin] = lambda: {'role': 'admin'}
     app.state.dashboard_data_source='demo'
     client=TestClient(app)
     assert client.get('/api/standards/catalog').status_code==200
@@ -120,6 +122,8 @@ def test_gold_only_calls_bounded_published_dashboard():
     data=DashboardData(province_snapshots=[],emission_records=[],emission_sectors=[],dashboard_trend_records=[DashboardTrendRecord(province_code='01',date=date(2026,1,1),pm25=60,pm10=None,o3=None,no2=None,so2=None,co=None)],metadata=DashboardMetadata(source='cams',generation='published-test',start='2026-01-01',end='2026-01-01',snapshot_date=None,metrics={'pm25':MetricMetadata(unit='µg/m³',quantity='concentration')},temporal_aggregation='daily_available_sample_mean',timezone='Asia/Ho_Chi_Minh',minimum_spatial_coverage=None,minimum_monthly_coverage=None,note='fixture',published_timeline_id='published-test'))
     def read(query): calls.append(query); return data
     app=FastAPI();app.include_router(router,prefix='/api');app.state.dashboard_data_source='gold';app.state.dashboard_service=SimpleNamespace(get_dashboard=read)
+    from app.api.auth import require_admin
+    app.dependency_overrides[require_admin] = lambda: {'role': 'admin'}
     response=TestClient(app).get('/api/exceedances/summary?mode=historical&start=2026-01-01&end=2026-01-01&pollutant=pm25')
     assert response.status_code==200, response.text
     body=response.json()
@@ -145,3 +149,14 @@ def test_pinned_cache_never_reuses_latest_or_other_publication():
     for timeline in ['a','a','b',None,None]:
         read_published(service,DashboardQuery('daily','2026-01-01','2026-01-02',timeline_id=timeline))
     assert service.calls==4
+
+
+@pytest.mark.parametrize('role', ['user', 'expert'])
+def test_exceedances_reject_non_admin(role):
+    from app.api.auth import current_profile
+    app = FastAPI()
+    app.include_router(router, prefix='/api')
+    app.dependency_overrides[current_profile] = lambda: {'role': role}
+    client = TestClient(app)
+    for path in ['standards/catalog', 'exceedances/summary', 'exceedances/locations', 'exceedances/timeline', 'exceedances/calendar', 'admin/exceedances/quality']:
+        assert client.get('/api/' + path + '?start=2026-01-01&end=2026-01-02').status_code == 403

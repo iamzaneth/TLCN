@@ -1,3 +1,5 @@
+import { AccountBar } from '../../auth/AccountBar'
+import { InitialPageLoading } from '../../components/ui/PageLoading'
 import { locationLabel, proxyCityLabel } from './locationLabels'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { loadVietnamProvinceMapData } from '../geography/provinceMapData'
@@ -13,7 +15,7 @@ import { displayValue, filteredLocations, hasGeographicIssue, spatialStatusLabel
 const connectionLabels = { connecting: 'Đang kết nối', connected: 'Đã kết nối', reconnecting: 'Đang kết nối lại', polling: 'Cập nhật tự động', paused: 'Tạm dừng khi ẩn trang' }
 function initialFilters() { const p = new URLSearchParams(window.location.search); return { source: p.get('live_source') ?? '', province: p.get('live_province') ?? '', freshness: p.get('live_freshness') ?? '' } }
 
-export function LiveDashboard({ admin, active }: { admin: boolean; active: boolean }) {
+export function LiveDashboard({ admin, active, showAccount = true }: { admin: boolean; active: boolean; showAccount?: boolean }) {
   const state = useLiveData(active)
   const [filters, setFilters] = useState(initialFilters)
   const [search, setSearch] = useState('')
@@ -34,9 +36,9 @@ export function LiveDashboard({ admin, active }: { admin: boolean; active: boole
     const url = new URL(window.location.href)
     const name = `live_${key}`
     if (value) url.searchParams.set(name, value); else url.searchParams.delete(name)
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
+    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`); window.dispatchEvent(new Event('expert:scope'))
   }, [])
-  const resetFilters = () => { setSearch(''); setFilters({ source: '', province: '', freshness: '' }); const url = new URL(window.location.href); ['source', 'province', 'freshness'].forEach(key => url.searchParams.delete(`live_${key}`)); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`) }
+  const resetFilters = () => { setSearch(''); setFilters({ source: '', province: '', freshness: '' }); const url = new URL(window.location.href); ['source', 'province', 'freshness'].forEach(key => url.searchParams.delete(`live_${key}`)); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`); window.dispatchEvent(new Event('expert:scope')) }
   const hasFilters = Boolean(search || filters.source || filters.province || filters.freshness)
   const selectProvince = useCallback((code: string) => { change('province', code); setSelected(null) }, [change])
   const clearProvince = useCallback(() => { change('province', ''); setSelected(null) }, [change])
@@ -46,9 +48,10 @@ export function LiveDashboard({ admin, active }: { admin: boolean; active: boole
   const provinceCodes = useMemo(() => new Set(provinces.map(p => p.code)), [provinces])
   const close = () => { setSelected(null); setTimeout(() => document.querySelector<HTMLElement>('.live-explorer [role="tabpanel"]:not([hidden]) .live-location-row')?.focus(), 0) }
   return <main className="live-dashboard mx-auto max-w-[1800px] px-8 pb-6 max-md:px-4">
+    <InitialPageLoading loading={state.loading} />
     <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-xl font-semibold text-heading">{admin ? 'Giám sát vận hành' : 'Không khí quanh bạn'}</h1>
-      <p className="live-connection text-xs text-muted" role="status" data-status={state.connection}>{connectionLabels[state.connection]}</p>
+      <div className="flex items-center gap-3"><p className="live-connection text-xs text-muted" role="status" data-status={state.connection}>{connectionLabels[state.connection]}</p>{showAccount && <AccountBar />}</div>
     </header>
     {admin && <AdminNavigation active={window.location.pathname.replace(/\/+$/, '') === '/admin/operations' ? 'operations' : 'air'} />}
     {state.error && <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-danger/25 bg-danger-soft p-3 text-sm text-danger"><span>{state.error}</span><button onClick={() => liveStore.refresh()} className="min-h-9 shrink-0 rounded border px-3">Thử lại</button></div>}

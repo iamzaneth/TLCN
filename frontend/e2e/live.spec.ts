@@ -6,7 +6,7 @@ test('explorer source tabs keep station groups, flat proxies, keyboard, filters 
  const f=await fixture(page)
  f.records.push({...f.station,id:'waqi:second',source_key:'second',display_name:'Second Hanoi station'})
  for (const role of ['user','admin']) {
-  await page.goto(`/${role}?mode=live`)
+  await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=live`)
   await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
   const explorer=page.getByRole('complementary',{name:'Danh sách địa điểm',exact:true})
   const stations=explorer.getByRole('tab',{name:/^Trạm quan trắc/}), proxies=explorer.getByRole('tab',{name:/^Đại diện địa phương/})
@@ -58,7 +58,7 @@ test('compact dashboard retains AQI, source clocks, pollutant units and on-deman
  f.station.observed_at_utc='2026-11-04T00:00:00Z'
  await page.route('**/api/live/locations?**', route => route.fulfill({json:{locations:f.records,total:f.records.length,limit:1000,offset:0,generated_at_utc:new Date().toISOString(),providers:[{source:'waqi',status:'partial',issues:[],latest_run_status:'partial'}]}}))
  for(const role of ['user','admin']) {
-  await page.goto(`/${role}?mode=live`)
+  await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=live`)
   const row=page.locator('.live-location-row[data-source="waqi"]')
   await expect(row).toContainText('Quan trắc: 3 giờ trước')
   await expect(row).toContainText('Đã cũ')
@@ -143,7 +143,7 @@ test('province clicks synchronize Live User and both Admin modes without resetti
  await fixture(page)
  for(const role of ['user','admin'])for(const mode of role === 'admin' ? ['live','historical'] : ['live']) {
   await page.mouse.move(0,0)
-  await page.goto(`/${role}?mode=${mode}${mode==='live'?'&live_source=api_ninjas&live_freshness=fresh':'&source=cams&timeline_id=gold-pinned'}`)
+  await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=${mode}${mode==='live'?'&live_source=api_ninjas&live_freshness=fresh':'&source=cams&timeline_id=gold-pinned'}`)
   const map=page.locator(mode==='live'?'.live-map':'.historical-province-map')
   const province=map.locator('path[aria-label="Thành phố Đà Nẵng"]').first()
   await expect(province).toBeVisible()
@@ -194,7 +194,7 @@ test('Historical Admin exposes column and weather groups with the same pinned so
    emissionRecords:[],emissionSectors:[],priorityAreas:[],annualProvinceSummaries:[],metadata:{source:'cams',publishedTimelineId:'gold-pinned',compatibilityId:'cams-test',generation:'pinned',timezone:'Asia/Ho_Chi_Minh',start:'2025-01-01T17:00:00Z',end:'2025-01-01T17:00:00Z',observationStart:'2025-01-01T17:00:00Z',observationEnd:'2025-01-01T17:00:00Z',cadenceHours:1,metrics:{pm25:{unit:'µg/m³'},coColumn:{unit:'mg/m²'},t2m:{unit:'°C'},u10:{unit:'m/s'}}}}})
  })
  for(const role of ['admin']) {
-  await page.goto(`/${role}?mode=historical&source=cams&timeline_id=gold-pinned`)
+  await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=historical&source=cams&timeline_id=gold-pinned`)
   const groups=page.getByLabel('Nhóm dữ liệu'),metric=page.getByRole('button',{name:'Chỉ số',exact:true})
   await expect(groups).toBeVisible()
   await expect(groups.locator('option[value="columns"]')).toBeEnabled()
@@ -240,7 +240,7 @@ test('shared AQI colors preserve independent API Ninjas and WAQI values and revi
  const f=await fixture(page)
  f.proxy.overall_aqi=75;f.station.overall_aqi=121
  for(const role of ['user','admin']) {
-  await page.goto(`/${role}?mode=live`)
+  await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=live`)
   const province=page.locator('path[aria-label="Thành phố Đà Nẵng"]').first(),marker=page.locator('.live-station')
   const instance=await page.locator('.live-map').elementHandle()
   await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
@@ -269,7 +269,7 @@ test('shared AQI colors preserve independent API Ninjas and WAQI values and revi
 
 test('independent revisions, conditional reconciliation and Gold mode preservation',async({page})=>{
  const f=await fixture(page)
- await page.goto('/user?mode=live&source=cams&timeline_id=gold-pinned')
+ await page.goto('/?mode=live&source=cams&timeline_id=gold-pinned')
  await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
  await expect(page.locator('.live-station')).toHaveText('87')
  await expect(page.locator('.live-proxy')).toHaveCount(0)
@@ -298,7 +298,7 @@ test('independent revisions, conditional reconciliation and Gold mode preservati
 })
 
 test('province preview, missing fill and station priority are source aware with no detail reads',async({page})=>{
- const f=await fixture(page);await page.goto('/user')
+ const f=await fixture(page);await page.goto('/')
  const province=page.locator('path[aria-label="Thành phố Đà Nẵng"]').first(), card=page.locator('.live-station-preview')
  const provincePoint = await province.evaluate(element => {
   const path=element as SVGPathElement, box=path.getBBox(), matrix=path.getScreenCTM()!
@@ -336,7 +336,7 @@ test('relative labels tick without network reads and reconcile when visible',asy
  const f=await fixture(page)
  f.station.observed_at_utc='2026-11-04T02:50:00Z'
  f.station.collected_at_utc='2026-11-04T02:55:00Z'
- await page.goto('/user');await expect(page.locator('.live-location-row').filter({hasText:'Hanoi test station'})).toContainText('Quan trắc: 10 phút trước')
+ await page.goto('/');await expect(page.locator('.live-location-row').filter({hasText:'Hanoi test station'})).toContainText('Quan trắc: 10 phút trước')
  await page.waitForTimeout(1000)
  const calls=f.metrics.live, mapInstance=await page.locator('.live-map').elementHandle()
  // Keep transport paused while advancing the local minute timer. No new
@@ -370,7 +370,7 @@ test('admin coverage, mismatches, filtering and stale proxies remain explicit',a
 })
 
 test('touch province and station previews are clamped, map navigation keeps its instance',async({page})=>{
- await page.setViewportSize({width:360,height:844});await fixture(page);await page.goto('/user')
+ await page.setViewportSize({width:360,height:844});await fixture(page);await page.goto('/')
  const map=page.locator('.live-map'), instance=await map.elementHandle()
  await page.locator('.live-station').click()
  const card=page.locator('.live-station-preview')
@@ -391,7 +391,7 @@ test('WAQI-only clusters retain each station identity and never aggregate AQI',a
  // Add a second real-shaped fixture station at identical coordinates.
  const duplicate={...f.station,id:'waqi:other',source_key:'other',display_name:'Second station'}
  await page.route('**/api/live/locations?**',route=>route.fulfill({json:{locations:[f.station,duplicate,f.proxy],total:3,limit:1000,offset:0,generated_at_utc:new Date().toISOString()}}))
- await page.goto('/user');await expect(page.locator('.live-cluster')).toHaveText('2')
+ await page.goto('/');await expect(page.locator('.live-cluster')).toHaveText('2')
  await page.locator('.live-cluster').click()
  await expect(page.locator('.live-cluster-list')).toContainText('Second station')
  await expect(page.locator('.live-cluster-list')).not.toContainText('Da Nang test proxy')
@@ -403,7 +403,7 @@ test('responsive visual matrix preserves all four dashboard routes', async ({pag
  for (const width of [1920,1440,1280,1024,768,390,360]) {
   await page.setViewportSize({width,height:width < 600 ? 844 : 1000})
   for (const role of ['user','admin']) for (const mode of ['live','historical']) {
-   await page.goto(`/${role}?mode=${mode}`)
+   await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=${mode}`)
    if (mode === 'live') {await expect(page.locator('.live-station')).toHaveCount(1);await expect(page.locator('.leaflet-natural-earth-terrain-pane')).toHaveCount(0)}
    else {
     await expect(page.getByRole('heading',{name:role === 'admin' ? 'Tổng quan điều hành' : 'Chất lượng không khí',exact:true})).toBeVisible()
@@ -422,7 +422,7 @@ test('mobile province tap pins the proxy card instead of bubbling to map dismiss
  const context=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:390,height:844}})
  try {
   const page=await context.newPage();await fixture(page)
-  await page.goto('http://127.0.0.1:5178/user?mode=live&live_source=api_ninjas&live_province=48')
+  await page.goto('http://127.0.0.1:5178/?mode=live&live_source=api_ninjas&live_province=48')
   const shape=page.locator('path.live-province-shape[aria-label="Thành phố Đà Nẵng"]')
   await expect(shape).not.toHaveAttribute('fill','#e7ecea')
   await shape.scrollIntoViewIfNeeded()
@@ -447,7 +447,7 @@ test('Vietnam overview limits wheel, buttons and keyboard on both modes and resi
  await fixture(page)
  for(const role of ['user','admin'])for(const mode of ['live','historical']) {
   await page.setViewportSize({width:1440,height:1000})
-  await page.goto(`/${role}?mode=${mode}`)
+  await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=${mode}`)
   const map=page.locator(mode==='live'?'.live-map':'.historical-province-map')
   await expect(map).toBeVisible()
   const out=map.getByTitle('Thu nhỏ',{exact:true}), into=map.getByTitle('Phóng to',{exact:true})
@@ -487,7 +487,7 @@ test('cursor previews stay reachable, fit viewport edges and pin without moving 
  test.setTimeout(60_000)
  const f=await fixture(page)
  for(const role of ['user','admin']) {
-  await page.goto(`/${role}?mode=live`)
+  await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=live`)
   await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
   const map=page.locator('.live-map'),instance=await map.elementHandle()
   const station=page.locator('.live-station'),card=page.locator('.live-station-preview')
@@ -532,7 +532,7 @@ test('hover updates reuse cards without restyling unrelated provinces in either 
   // Previous route's detail action must not leave the real pointer over a
   // different province while the next map initializes beneath it.
   await page.mouse.move(8,8)
-  await page.goto(`/${role}?mode=${mode}`)
+  await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=${mode}`)
   const map=page.locator(mode==='live'?'.live-map':'.historical-province-map')
   const first=mode==='live'?map.locator('.live-marker-wrapper').first():map.locator('path[aria-label="Thành phố Hà Nội"]').first()
   const next=map.locator('path[aria-label="Thành phố Đà Nẵng"]').first()
@@ -576,7 +576,7 @@ test('hover updates reuse cards without restyling unrelated provinces in either 
 
 test('legacy User Historical bookmark opens Live and does not request historical dashboard data',async({page})=>{
  const f=await fixture(page)
- await page.goto('/user?mode=historical&source=cams&timeline_id=gold-pinned')
+ await page.goto('/?mode=historical&source=cams&timeline_id=gold-pinned')
  await expect(page.locator('.live-map')).toBeVisible()
  await expect(page.locator('.live-mode-selector')).toHaveCount(0)
  await expect(page.getByLabel('Tỉnh / Thành phố')).toHaveValue('')
@@ -595,13 +595,13 @@ test('selecting a Live province loads independent CAMS history on demand and kee
    {aqi_date_local:'2026-11-07',aqi:44},
   ],missing_scopes:[],method_version:'cams-model-aqi-trapezoidal-v2'}})
  })
- await page.goto('/user')
+ await page.goto('/')
  await page.getByLabel('Tỉnh / Thành phố').selectOption('48')
  const panel=page.getByRole('region',{name:'Đà Nẵng',exact:false})
  await expect(panel.getByRole('heading',{name:'Diễn biến lịch sử · CAMS'})).toBeVisible()
  await expect(panel).toContainText('AQI mô hình · 2 ngày có dữ liệu')
  await expect(panel).toContainText('Trung bình: 37,5')
- await expect(panel.getByRole('link',{name:'Xem lịch sử đầy đủ của tỉnh →'})).toHaveAttribute('href','/user/province/48?source=cams')
+ await expect(panel.getByRole('link',{name:'Xem lịch sử đầy đủ của tỉnh →'})).toHaveAttribute('href','/province/48?source=cams')
  expect(requests).toHaveLength(1)
  expect(requests[0].searchParams.get('admin_code')).toBe('48')
  expect(requests[0].searchParams.get('resolution')).toBe('daily')
@@ -619,7 +619,7 @@ test('Stream fullscreen keeps the map and opens live details in a dismissible ri
  const f=await fixture(page)
  for(const role of ['user','admin']) {
   const initialReconciliations=f.metrics.notModified
-  await page.goto(`/${role}?mode=live`)
+  await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=live`)
   await expect(page.locator('.live-connection[data-status="connected"]')).toBeVisible()
   await expect.poll(()=>f.metrics.notModified).toBeGreaterThan(initialReconciliations)
   const map=page.locator('.live-map'),instance=await map.elementHandle()
@@ -666,7 +666,7 @@ test('mobile fullscreen drawer supports touch, source details, close and viewpor
   const context=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width,height:844},reducedMotion:'reduce'})
   try {
    const page=await context.newPage();await fixture(page)
-   await page.goto(`http://127.0.0.1:5178/${role}?mode=live`)
+   await page.goto(`http://127.0.0.1:5178/${role === 'admin' ? 'admin' : ''}?mode=live`)
    await expect(page.locator('.live-station')).toBeVisible()
    const instance=await page.locator('.live-map').elementHandle()
    await page.getByRole('button',{name:'Mở bản đồ toàn màn hình',exact:true}).tap()
@@ -698,7 +698,7 @@ test('mobile fullscreen drawer supports touch, source details, close and viewpor
 })
 
 test('fullscreen contains keyboard focus and ignores retired User Historical mode',async({page})=>{
- await fixture(page);await page.goto('/user?mode=live')
+ await fixture(page);await page.goto('/?mode=live')
  await expect(page.locator('.live-station')).toBeVisible()
  const instance=await page.locator('.live-map').elementHandle()
  await page.getByRole('button',{name:'Mở bản đồ toàn màn hình',exact:true}).focus()
@@ -707,7 +707,7 @@ test('fullscreen contains keyboard focus and ignores retired User Historical mod
  await expect(dialog).toBeVisible()
  await dialog.getByRole('button',{name:'Địa điểm',exact:true}).focus();await page.keyboard.press('Shift+Tab')
  expect(await dialog.evaluate(node=>node.contains(document.activeElement))).toBe(true)
- await page.evaluate(()=>{history.pushState(null,'','/user?mode=historical');window.dispatchEvent(new PopStateEvent('popstate'))})
+ await page.evaluate(()=>{history.pushState(null,'','/?mode=historical');window.dispatchEvent(new PopStateEvent('popstate'))})
  await expect(dialog).toHaveCount(0)
  await expect(page.locator('.live-map')).toBeVisible()
  await expect(page.locator('.live-mode-selector')).toHaveCount(0)

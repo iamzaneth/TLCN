@@ -1,3 +1,5 @@
+import { AccountBar } from '../../auth/AccountBar'
+import { InitialPageLoading } from '../../components/ui/PageLoading'
 import { useState } from 'react'
 import { AdminNavigation } from './AdminNavigation'
 import { Button } from '../../components/ui/Button'
@@ -56,7 +58,8 @@ export default function AdminEmissions() {
   const [pollutant, setPollutant] = useState<EmissionPollutant>('co2')
   const [tab, setTab] = useState('overview')
   return <main className="mx-auto w-full max-w-[1800px] px-8 pt-6 pb-8 wrap-anywhere max-md:px-4 max-md:pt-4">
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[.7rem] font-semibold tracking-wider text-accent">QUẢN TRỊ · VIỆT NAM</p><h1 className="mt-1 text-xl font-semibold tracking-tight text-heading">Phân tích phát thải</h1></div><span className="rounded-full border border-accent-border bg-accent-soft px-3 py-1.5 text-xs text-accent">Nguồn: Climate TRACE</span></header>
+    <InitialPageLoading loading={catalog.loading} />
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[.7rem] font-semibold tracking-wider text-accent">QUẢN TRỊ · VIỆT NAM</p><h1 className="mt-1 text-xl font-semibold tracking-tight text-heading">Phân tích phát thải</h1></div><div className="flex items-center gap-3"><span className="rounded-full border border-accent-border bg-accent-soft px-3 py-1.5 text-xs text-accent">Nguồn: Climate TRACE</span><AccountBar /></div></header>
     <AdminNavigation active="emissions" />
     {catalog.error && <p role="alert" className="mb-4 text-sm text-danger">{catalog.error} <Button onClick={catalog.retry}>Thử lại</Button></p>}
     <DataState loading={catalog.loading} isEmpty={Boolean(catalog.data && !catalog.data.periods.length)} emptyMessage="Chưa có dữ liệu phát thải được công bố.">

@@ -1,3 +1,5 @@
+import { AccountBar } from '../../auth/AccountBar'
+import { InitialPageLoading } from '../../components/ui/PageLoading'
 import { ProvinceCalendarPreview } from '../../features/dashboard/components/ProvinceCalendarPreview'
 import { scopeFromURL } from '../../features/dashboard/model/temporal'
 import { ProvinceInformation } from '../../features/dashboard/components/ProvinceInformation'
@@ -54,9 +56,10 @@ export function AdminDashboard() {
   const aqi = aqiLevel(view.currentAqi)
 
   return <main className="mx-auto w-full max-w-[1800px] px-8 pt-6 pb-8 wrap-anywhere max-md:px-4 max-md:pt-4">
+    <InitialPageLoading loading={loading} />
     <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-xl font-semibold tracking-tight text-heading">Tổng quan điều hành</h1></div>
-      <SourceDetails metadata={data?.metadata} metric={selectedPollutant} />
+      <div className="flex items-center gap-3"><SourceDetails metadata={data?.metadata} metric={selectedPollutant} /><AccountBar /></div>
     </header>
     <AdminNavigation active="air" />
 

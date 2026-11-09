@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.api.routes import dashboard, health, gold, emissions, live, exceedances, public_emissions
+from app.api.routes import dashboard, health, gold, emissions, live, exceedances, public_emissions, expert
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
@@ -11,3 +11,5 @@ api_router.include_router(live.router)
 
 api_router.include_router(exceedances.router)
 api_router.include_router(public_emissions.router)
+
+api_router.include_router(expert.router)

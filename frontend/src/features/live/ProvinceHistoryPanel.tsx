@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { HistoryNavigation } from './historyNavigation'
 import { useEffect, useMemo, useState } from 'react'
 import { TrendChart } from '../analytics/TrendChart'
 import { goldRead } from '../dashboard/api/goldApi'
@@ -75,6 +77,7 @@ function readHistory(code: string, metric: Metric, days: number) {
 }
 
 export function ProvinceHistoryPanel({ province, locations }: { province: ExplorerProvince; locations: LiveLocation[] }) {
+  const historyNavigation = useContext(HistoryNavigation)
   const [days, setDays] = useState(7)
   const [metric, setMetric] = useState<Metric>('aqi')
   const [history, setHistory] = useState<History | null>(null)
@@ -94,7 +97,7 @@ export function ProvinceHistoryPanel({ province, locations }: { province: Explor
   const values = result?.points.map(point => point.value) ?? []
   const mean = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null
   const bulletin = bulletinSummary(result?.points.flatMap(point => point.timestamp ? [{ timestamp: point.timestamp, value: point.value }] : []) ?? [])
-  const fullHref = `/user/province/${encodeURIComponent(province.code)}?source=cams`
+  const fullHref = historyNavigation.province(province.code)
   return <section className="province-live-history mt-4 grid gap-4 rounded-card border border-border bg-surface p-4 shadow-card" aria-labelledby="province-live-history-heading">
     <header className="flex flex-wrap items-center justify-between gap-3">
           <div><p className="text-xs font-semibold text-accent">CHI TIẾT TỈNH</p><h2 id="province-live-history-heading" className="text-lg font-semibold text-heading">{province.name}</h2></div>

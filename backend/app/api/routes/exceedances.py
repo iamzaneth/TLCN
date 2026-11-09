@@ -13,7 +13,7 @@ from app.services.exceedances.registry import CATALOG, VERSION, Period, Policy
 from app.services.temporal import DashboardQuery
 from app.services.exceedances.published import read_published
 
-router = APIRouter(tags=['exceedances'])
+router = APIRouter(tags=['exceedances'], dependencies=[Depends(require_admin)])
 
 
 @router.get('/standards/catalog')

@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { HistoryNavigation } from './historyNavigation'
 import { memo, useCallback, useEffect, useLayoutEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { divIcon, latLngBounds, type Marker as LeafletMarker } from 'leaflet'
 import { AttributionControl, Circle, MapContainer, Marker, Pane, Popup, Tooltip, useMap, ZoomControl } from 'react-leaflet'
@@ -57,6 +59,7 @@ const emissionSourceIcon = divIcon({ className: 'emission-marker-wrapper', iconS
 export interface LiveMapControls { closePreview: () => void }
 
 function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geography, province, onProvince, onClearProvince, emissionSources, emissionCenter, emissionRadius }: { controlsRef?: Ref<LiveMapControls>; active: boolean; locations: LiveLocation[]; selected: string | null; onSelect: (id: string) => void; geography: ProvinceFeatureCollection | null; province: string; onProvince: (code: string) => void; onClearProvince: () => void; emissionSources: ClimateTraceSource[]; emissionCenter?: [number, number]; emissionRadius?: number }) {
+  const historyNavigation = useContext(HistoryNavigation)
   const map = useMap()
   const [zoom, setZoom] = useState(() => map.getZoom())
   const [hovered, setHovered] = useState<string | null>(null)
@@ -136,7 +139,7 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geogr
     {active && !preview && provinceInfo && <LivePreviewCard pointerAnchor={hovered ? hoverAnchor : pinnedAnchor} followPointer={!!hovered && !!hoverAnchor}
       label={`Thông tin ${provinceInfo.provinceName}`} className="live-province-empty" onEnter={keep} onLeave={leave}>
       <div className="live-preview-heading"><strong>{provinceInfo.provinceName}</strong><button aria-label="Đóng thông tin trên bản đồ" onClick={dismiss}>×</button></div><p>Chưa có dữ liệu đại diện địa phương trong bộ lọc hiện tại.</p>
-      <a className="live-preview-history" href={`/user/province/${encodeURIComponent(provinceInfo.provinceCode)}?source=cams`}>Xem lịch sử →</a>
+      <a className="live-preview-history" href={historyNavigation.province(provinceInfo.provinceCode)}>Xem lịch sử →</a>
     </LivePreviewCard>}
   </>
 }

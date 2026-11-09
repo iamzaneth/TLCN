@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { HistoryNavigation } from './historyNavigation'
 import { LiveLocationExplorer } from './LiveLocationExplorer'
 import type { ExplorerProvince } from './locationGroups'
 import { locationHeading, proxyCityLabel } from './locationLabels'
@@ -12,6 +14,7 @@ import { PollutantHelp } from './PollutantHelp'
 import { StationAirQualityBulletin } from './StationAirQualityBulletin'
 
 export function LiveDetailPanel({ selected, locations, provinces, onSelect, onClose, active, publicMode }: { selected: LiveLocation | null; locations: LiveLocation[]; provinces: ExplorerProvince[]; onSelect: (id: string) => void; onClose: () => void; active: boolean; publicMode: boolean }) {
+  const historyNavigation = useContext(HistoryNavigation)
   const [state, setState] = useState<{ id: string; version: string; data?: LiveDetail; error?: string } | null>(null)
   const [explorerSource, setExplorerSource] = useState<Source>('waqi')
   const heading = useRef<HTMLHeadingElement>(null)
@@ -54,6 +57,7 @@ export function LiveDetailPanel({ selected, locations, provinces, onSelect, onCl
       </div>}
     </>}
     {publicMode && selected.source === 'waqi' && <StationAirQualityBulletin location={selected} />}
-    {selected.source === 'waqi' && <a className="mt-4 block rounded-lg border border-border p-3 text-sm font-medium text-accent underline" href={`/user/station?${new URLSearchParams({ source_key: selected.source_key, name: selected.display_name })}`}>Xem lịch sử đầy đủ của trạm →</a>}
+    {historyNavigation.preferStation && selected.source === 'api_ninjas' && selected.province_code && <a className="mt-4 block rounded-lg border border-border p-3 text-sm font-medium text-accent underline" href={historyNavigation.province(selected.province_code)}>Xem lịch sử mô hình CAMS của tỉnh →</a>}
+    {selected.source === 'waqi' && <a className="mt-4 block rounded-lg border border-border p-3 text-sm font-medium text-accent underline" href={historyNavigation.station(selected)}>Xem lịch sử đầy đủ của trạm →</a>}
   </aside>
 }

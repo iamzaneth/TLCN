@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { liveFixture } from './fixtures/live'
 
 // Non-production API fixture: an ineligible concentration, never a fabricated exceedance.
 const fixture = {
@@ -9,17 +10,18 @@ const fixture = {
 }
 for (const width of [1920,1440,1280,1024,768,390,360]) {
  test(`exceedance diagnostics, calendar and detail at ${width}px`, async ({page}) => {
+  await liveFixture(page)
   await page.setViewportSize({width,height:1000})
   const queries: URL[]=[]
   await page.route('**/api/exceedances/summary?*', async route => {queries.push(new URL(route.request().url()));await route.fulfill({json:fixture})})
-  for (const role of ['user','admin']) {
-   await page.goto(`/${role}/exceedances`)
+  for (const role of ['admin']) {
+   await page.goto(`${role === 'admin' ? '/admin' : ''}/exceedances`)
    await expect(page.getByText(fixture.message,{exact:true})).toBeVisible()
    await expect(page.getByRole('button',{name:'Synthetic Hà Nội'})).toBeVisible()
    await page.getByRole('button',{name:'Synthetic Hà Nội'}).click()
    const details=page.getByRole('region',{name:'Chi tiết địa điểm'})
    await expect(details).toContainText('Chưa xác minh thể tích khí chuẩn')
-   await expect(details.getByRole('link',{name:'Mở chi tiết tỉnh / bản đồ'})).toHaveAttribute('href',`/${role}/province/01`)
+   await expect(details.getByRole('link',{name:'Mở chi tiết tỉnh / bản đồ'})).toHaveAttribute('href',`${role === 'admin' ? '/admin' : ''}/province/01`)
    await page.getByLabel('Lịch đánh giá').getByRole('button').first().click()
    await expect(page.getByText(/Không có trung bình 24 giờ tương thích/)).toBeVisible()
    await page.getByLabel('Sắp xếp').selectOption('source')
@@ -31,8 +33,9 @@ for (const width of [1920,1440,1280,1024,768,390,360]) {
  })
 }
 test('source filters, loading and source failures do not become compliance', async ({page})=>{
+ await liveFixture(page)
  await page.route('**/api/exceedances/summary?*',route=>route.fulfill({status:503,json:{detail:'Selected analytical source unavailable'}}))
- await page.goto('/user/exceedances')
+ await page.goto('/admin/exceedances')
  await expect(page.getByRole('alert')).toContainText('Selected analytical source unavailable')
  await page.getByLabel('Dữ liệu',{exact:true}).selectOption('historical')
  await expect(page.getByLabel('Nguồn',{exact:true}).getByRole('option',{name:'Mô hình CAMS'})).toHaveCount(1)
