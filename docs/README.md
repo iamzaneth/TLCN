@@ -23,6 +23,9 @@ repository root, trừ nơi ghi rõ khác. Đối chiếu với code ngày 01/11
 | Gold, AQI, publication và timeline | [Gold](lakehouse/GOLD.md) |
 | Dashboard, dữ liệu và API | [Dashboard](dashboard/README.md), [luồng xử lý](dashboard/data-processing.md) |
 | Thu thập cloud và đồng bộ về local | [Supabase](supabase/README.md), [kiến trúc provider pipeline](architecture/supabase-daily-to-gold.md) |
+| Phiên đăng nhập, cache profile và ranh giới phân quyền | [Auth session](web/AUTH_SESSION_RESTORE.md) |
+| Khu vực Expert, API và quy ước phân tích | [Expert workspace](web/EXPERT_WORKSPACE.md) |
+| Điều kiện đối chiếu QCVN, interval engine và API | [QCVN](dashboard/qcvn-exceedance-analysis.md) |
 | Nguồn, grain, fields và đơn vị | [Từ điển dữ liệu](data/data-dictionary.md) |
 
 ## Tài liệu cạnh code

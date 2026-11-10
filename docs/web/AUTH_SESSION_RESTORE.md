@@ -2,7 +2,7 @@
 
 ## Behavior
 
-Supabase already persists the authentication session. Previously, `AuthProvider` queried the caller's `profiles` row on every `INITIAL_SESSION`/`SIGNED_IN` callback, including F5 and full-page navigation. The new flow restores the existing Supabase session, then reuses a short-lived UI profile snapshot when it matches the session.
+Supabase persists the authentication session. `AuthProvider` restores that session, then reuses a short-lived UI profile snapshot when it matches the session.
 
 - Supabase owns access/refresh token storage and refresh rotation (`persistSession` and `autoRefreshToken` explicitly enabled).
 - `sessionStorage` contains only the minimal UI profile, user ID, SHA-256 access-token fingerprint, verification time and expiration. It contains no raw access/refresh token or password.
@@ -29,10 +29,10 @@ Existing Supabase browser-token storage is retained; this change does not introd
 - Existing visibility, Public routing and Expert tests cover compatible navigation and role guards.
 - Backend authorization tests confirm server-side enforcement remains independent of client state.
 
-These tests use isolated fixtures rather than production identities. The unrelated general frontend Live unit-suite limitation is documented in `EXPERT_WORKSPACE.md`; the entire frontend suite is not claimed as passing.
+These tests use isolated fixtures rather than production identities.
 
 ## Compact account control and initial loading
 
-Account actions now live in an avatar disclosure in each existing page header, with a single shared control in the Expert shell. The separate global account row has been removed. Full name/email, role, area navigation and logout are visible only inside the dropdown. Escape/outside click close it, and the mobile dropdown is constrained to the viewport.
+Account actions live in an avatar disclosure in each existing page header, with a single shared control in the Expert shell. Full name/email, role, area navigation and logout are visible only inside the dropdown. Escape/outside click close it, and the mobile dropdown is constrained to the viewport.
 
 Session restoration, lazy page loading and first dataset reads use a centered status/spinner. Subsequent filter changes retain their inline loading states. The page loader respects reduced-motion preferences. Browser layout checks cover the loading center, header position, keyboard/outside dismissal, mobile bounds and a single visible account control.

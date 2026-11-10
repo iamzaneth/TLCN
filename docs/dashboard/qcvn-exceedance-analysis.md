@@ -1,6 +1,6 @@
 # Phân tích vượt ngưỡng quy chuẩn
 
-## Implementation scope and current result
+## Scope and data contract
 
 `/user/exceedances` and `/admin/exceedances` add a separate concentration eligibility workspace. Existing Live AQI polygon/WAQI marker semantics and Historical Gold publication are unchanged. No production records are created or modified.
 
@@ -88,15 +88,6 @@ Server-side pagination bounds response size; Gold candidate filtering currently 
 ## Interface
 
 Both roles have mode/date/pollutant/source/province-code/period/policy controls, candidate sorting/pagination, source clocks and native units, location detail with province-map navigation, daily selection and explicit insufficient-data timeline. Admin adds eligibility percentage and exclusion reason bars. Filter changes clear stale displayed results and cancel pending requests. Source failures have retry states. There is no fabricated concentration/limit line, green missing calendar day, ranking or exceedance choropleth.
-
-## Validation
-
-- Backend: 160 passed, 18 skipped (environment/data-gated existing tests), one Starlette/httpx deprecation warning. New synthetic fixtures cover thresholds, strict equality/precision, conversion, unsupported sources/units, local UTC boundaries, missing/duplicates/order, leap year/full annual completeness, hourly gaps/staleness, daily streaks, overlapping 8-hour windows, modeled labels and bounded published Gold reads.
-- Frontend unit runner: 9 test files passed. ESLint and production build passed.
-- Existing Playwright regression: 22 passed, preserving Live/Historical/maps/streaming behaviors.
-- New browser suite: 8 passed. Checks User/Admin, sorting, details, calendar, failures and document overflow at 1920, 1440, 1280, 1024, 768, 390 and 360 pixels. Fixtures are explicitly non-production and ineligible.
-- Real-data Chrome operational suite: 8 passed, both roles at all seven widths, with a separate Historical timeline/model-attribution check. No API interception or production writes. Mobile table uses a bounded scroll area; document overflow checks pass.
-- Read-only real API verification: Live PM2.5 returned 63 candidates (29 WAQI, 34 API Ninjas), zero eligible, unknown exceedance count. Gold 2024-01-01–02 returned 68 modeled candidates, zero eligible, published timeline `e51d94a97c323bfc0196f908b28fb1ca396cde7e219ec718a41b6cc939a7c8c8`.
 
 ## Outstanding evidence and feature limits
 

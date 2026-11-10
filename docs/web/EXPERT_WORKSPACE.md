@@ -1,6 +1,6 @@
-# Expert workspace v1
+# Expert workspace
 
-Implemented locally in the existing React/FastAPI application. The statistical workspace is a monthly descriptive-analysis MVP, complemented by Live monitoring and reusable historical browsing at the available cadences. This is not the complete P2/P3 blueprint.
+The Expert workspace uses the existing React/FastAPI application for monthly descriptive analysis, Live monitoring and historical browsing at the available cadences.
 
 ## Routes and access
 
@@ -17,7 +17,7 @@ Implemented locally in the existing React/FastAPI application. The statistical w
 - `/expert/availability`: month availability matrix and per-series coverage/statistics.
 - `/expert/standards`: explicit QCVN readiness limitations. This is explanatory guidance, not a record-level eligibility query or exceedance result.
 
-All Expert pages require the existing authenticated `expert` or `admin` role. Backend endpoints independently use `require_expert`, which revalidates the caller's profile through existing Supabase authorization. Public/admin route changes already present in the working tree were preserved.
+All Expert pages require the existing authenticated `expert` or `admin` role. Backend endpoints independently use `require_expert`, which revalidates the caller's profile through existing Supabase authorization.
 
 ## Live → History → Analysis
 
@@ -95,14 +95,8 @@ npm run test:e2e -- e2e/expert.spec.ts
 
 Live Gold/Supabase integration must be validated in the configured deployment; browser fixtures establish UI behavior, not production data availability.
 
-Latest local verification: production build passed; 20 backend tests plus 6 subtests passed; 3 Expert browser tests passed, including exported CSV gaps/SVG method metadata and mobile layout. The general frontend unit suite reported a failure in `tests/live.test.mjs:106` (expected Live error-message substring); the failing test was reproduced in isolation. It does not exercise Expert code. The original broad run was interrupted after that failure left timers pending; the entire frontend unit suite is therefore not claimed as passing.
-
-Verification for Live/History extension: browser coverage includes real fixture streaming revisions, province/cadence restoration across reload, monthly-analysis handoff, station identity, provider UTC bounds/cursors/CSV, non-Expert denial and mobile widths. Navigation unit tests cover secret exclusion, malformed inputs, source separation and Vietnam month-boundary conversion. As before, browser data is test-only; production source availability is not established by these tests.
-
-Live/History verification result: production build passed; 16 targeted navigation/calendar/map unit tests passed; 12 browser tests passed across Expert analysis, Live/History handoff, provider paging/exports, mobile and Public route regression. The general frontend unit-suite limitation documented above remains outside this change; it was not reported as fixed.
-
 ## Task-based navigation
 
-The Expert sidebar now starts with **Tổng quan**, followed by three groups: **Dữ liệu** (Live / Streaming, Lịch sử), **Phân tích** (Chuỗi thời gian, Phân bố, Mùa vụ, Tương quan, Không gian), and **Chất lượng & phương pháp** (Độ phủ dữ liệu, Điều kiện QCVN). Meaningful icons replace ordinal numbers; overview cards use the same icon vocabulary. Station/province detail routes highlight History.
+The Expert sidebar starts with **Tổng quan**, followed by three groups: **Dữ liệu** (Live / Streaming, Lịch sử), **Phân tích** (Chuỗi thời gian, Phân bố, Mùa vụ, Tương quan, Không gian), and **Chất lượng & phương pháp** (Độ phủ dữ liệu, Điều kiện QCVN). Meaningful icons replace ordinal numbers; overview cards use the same icon vocabulary. Station/province detail routes highlight History.
 
 On desktop the sidebar stays visible when the content scrolls and its navigation area can scroll on short displays. At 900px and below, a compact bar shows the current section and opens a modal navigation drawer. The drawer supports Escape, outside dismissal, keyboard focus containment/return, background scroll locking and reset when resized to desktop. Analytical module changes retain their existing filters/results and return the content to the top. Live/History transitions continue using the established source-aware URL helpers.
