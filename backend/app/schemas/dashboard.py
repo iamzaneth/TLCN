@@ -28,7 +28,7 @@ class ProvinceSnapshot(ApiModel):
     aqi_status: str | None = None
     province_code: ProvinceCode
     province_name: str
-    aqi: int | None
+    aqi: float | None
     status: AirQualityStatus | None
     pm25: float | None
     pm10: float | None
@@ -76,7 +76,7 @@ class EmissionRecord(ApiModel):
 class DashboardTrendRecord(ApiModel):
     metric_quality_reasons: dict[str,str] | None = None
     metric_sample_counts: dict[str, int] | None = None
-    aqi: int | None = None
+    aqi: float | None = None
     province_code: ProvinceCode
     date: date | datetime
     pm25: float | None

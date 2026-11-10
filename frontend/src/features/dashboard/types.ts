@@ -69,7 +69,7 @@ export interface DashboardFiltersValue {
   timelineId?: string
   methodVersion?: string
   seriesId?: string
-  resolution: 'hourly' | '3h' | 'daily' | 'monthly'
+  resolution: 'hourly' | '3h' | 'daily' | 'monthly' | 'yearly'
   provinceCode: ProvinceCode | 'all'
   pollutant: Pollutant
   year: number | 'all'

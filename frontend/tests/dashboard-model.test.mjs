@@ -270,7 +270,18 @@ test('Gold metric contract excludes stale unsupported values and keeps unavailab
   assert.deepEqual(options.map(o=>o.value),['aqi','pm25'])
   assert.match(options[0].label,/chưa đủ dữ liệu/)
   const monthly = { ...scoped, metadata: { ...scoped.metadata, temporalAggregation: 'monthly_sample_weighted_mean' } }
-  assert.match(metricOptions(monthly)[0].label,/không định nghĩa theo tháng/)
+  assert.match(metricOptions(monthly)[0].label,/chưa đủ dữ liệu hợp lệ/)
   const {aqiLevel}=await import(sourceModule('../src/features/geography/mapColorScale.ts'))
   assert.equal(aqiLevel(null),null)
+})
+
+
+test('yearly AQI retains fractional monthly mean and filters by year', () => {
+  const annual = { ...data, dashboardTrendRecords: [
+    { ...record('01', '2025-01-01', 10), aqi: 25 },
+    { ...record('01', '2026-01-01', 20), aqi: 50.5 },
+  ] }
+  const view = buildMonitoringView(annual, { ...DEFAULT_FILTERS, resolution: 'yearly', pollutant: 'aqi', provinceCode: '01', startDate: '2026-06-01', endDate: '2026-12-31' })
+  assert.deepEqual(view.chartPoints, [{label:'2026',timestamp:'2026',value:50.5}])
+  assert.equal(view.aqi, 50.5)
 })

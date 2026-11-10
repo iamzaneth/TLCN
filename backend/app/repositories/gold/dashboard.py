@@ -21,6 +21,10 @@ class GoldDashboardRepository:
 
     def get_dashboard(self,query:DashboardQuery|None=None):
         query=query or DashboardQuery('hourly')
+        if query.resolution == 'yearly':
+            from dataclasses import replace
+            from app.repositories.gold.dashboard_aqi import yearly_dashboard
+            return yearly_dashboard(self.get_dashboard(replace(query, resolution='monthly')))
         resolution='hourly' if query.resolution in ('3h','hourly') else query.resolution
         history=GoldHistoryRepository(self.serving)
         context=history.resolve(query.timeline_id)
@@ -58,6 +62,9 @@ class GoldDashboardRepository:
             raise DataSourceUnavailable('Dashboard requires one compatible source')
         from app.repositories.gold.model_aqi import enrich_dashboard
         enrich_dashboard(history,context,resolution,lower,upper,selection,rows)
+        if resolution == 'monthly':
+            from app.repositories.gold.dashboard_aqi import enrich_monthly
+            enrich_monthly(history,context,lower,upper,selection,rows)
         environmental,environmental_metadata={},{}
         environmental_status=None
         environmental_note=None
@@ -86,6 +93,8 @@ class GoldDashboardRepository:
             point[r['pollutant']]=r['value']
             point['aqi']=r.get('aqi')
             point.setdefault('metric_sample_counts',{})[r['pollutant']]=int(r.get('valid_hours',r['value'] is not None))
+            if resolution == 'monthly':
+                point['metric_sample_counts']['aqi'] = r.get('aqi_valid_days', 0)
             # All six rows repeat the same precomputed overall; no AQI aggregation.
         for (code,at),values in environmental.items():
             point=points.setdefault((code,at),dict(province_code=code,date=at,aqi=None,pm25=None,pm10=None,o3=None,no2=None,so2=None,co=None))
@@ -138,7 +147,7 @@ class GoldDashboardRepository:
             snapshot_date=latest,metrics=concentration_metadata({'hourly':'hourly_native_samples','daily':'daily_available_sample_mean','monthly':'monthly_sample_weighted_mean'}[resolution]),
             temporal_aggregation={'hourly':'hourly_native_samples','daily':'daily_available_sample_mean','monthly':'monthly_sample_weighted_mean'}[resolution],
             timezone='UTC' if resolution=='hourly' else 'Asia/Ho_Chi_Minh',minimum_spatial_coverage=policy.get('minimum_spatial_coverage'),minimum_monthly_coverage=policy.get('minimum_monthly_coverage'),
-            note='Gold đã materialize. AQI CAMS đọc kết quả mô hình 6 chất đã tính trong Gold (model_estimated); daily/monthly concentration là thống kê mẫu thật, không nội suy. Lịch sử ghép các scope đã công bố; khoảng chưa công bố giữ missing.',
+            note='AQI tháng = trung bình các AQI ngày hợp lệ; kỳ không có AQI hợp lệ giữ trống. Gold đã materialize. AQI CAMS đọc kết quả mô hình 6 chất đã tính trong Gold (model_estimated); daily/monthly concentration là thống kê mẫu thật, không nội suy. Lịch sử ghép các scope đã công bố; khoảng chưa công bố giữ missing.',
             query_start=lower if resolution=='hourly' else lower.astimezone(VN),query_end=(upper-timedelta(microseconds=1)) if resolution=='hourly' else (upper-timedelta(microseconds=1)).astimezone(VN),observation_start=available_lower.isoformat(),observation_end=available_upper.isoformat(),
             available_years=list(range(available_lower.astimezone(VN).year,(available_upper-timedelta(microseconds=1)).astimezone(VN).year+1)),
             published_release_id=release['release_id'],published_timeline_id=context['timeline_id'],compatibility_id=release['compatibility_id'],

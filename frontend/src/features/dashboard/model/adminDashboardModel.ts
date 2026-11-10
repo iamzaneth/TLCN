@@ -14,7 +14,7 @@ function trendFromChange(change: number | null): PriorityArea['trend'] {
 
 /** Compare only province/calendar slots with valid PM2.5 in both years. */
 function matchedYoY(current: DashboardTrendRecord[], previous: DashboardTrendRecord[], resolution: DashboardFiltersValue['resolution']) {
-  const width = resolution === 'monthly' ? 7 : resolution === 'daily' ? 10 : 13
+  const width = resolution === 'yearly' ? 4 : resolution === 'monthly' ? 7 : resolution === 'daily' ? 10 : 13
   const key = (row: DashboardTrendRecord, date = row.date) => `${row.provinceCode}|${date.slice(0, width)}`
   const previousKeys = new Set(previous.filter(row => isNumber(row.pm25)).map(row => key(row)))
   const currentPairs = current.filter(row => {

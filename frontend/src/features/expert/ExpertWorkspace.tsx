@@ -22,8 +22,8 @@ const modules = [
 ] as const
 const label = (m: string) => METRIC_META[m as Pollutant]?.label ?? m
 function download(name: string, body: string, type: string) { const url = URL.createObjectURL(new Blob([body], { type })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) }
-function csvCell(v: unknown) { let s = v == null ? '' : String(v); if (/^[=+@\-]/.test(s) && typeof v !== 'number') s = "'" + s; return '"' + s.replaceAll('"', '""') + '"' }
-async function read<T>(path: string, signal: AbortSignal, body?: Config): Promise<T> { const response = await authenticatedFetch(`/api/expert/${path}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(60000)]), ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }); if (!response.ok) { const json = await response.json().catch(() => null); throw new Error(response.status === 401 ? 'Phiên đã hết hạn. Vui lòng đăng nhập lại.' : response.status === 403 ? 'Bạn không có quyền phân tích chuyên gia.' : typeof json?.detail === 'string' ? json.detail : 'Không tải được dữ liệu đã công bố. Kiểm tra nguồn và thử lại.') } return response.json() }
+function csvCell(v: unknown) { let s = v == null ? '' : String(v); if (/^[-=+@]/.test(s) && typeof v !== 'number') s = "'" + s; return '"' + s.replaceAll('"', '""') + '"' }
+async function read<T>(path: string, signal: AbortSignal, body?: Config): Promise<T> { const response = await authenticatedFetch(`/api/expert/${path}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]), ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }); if (!response.ok) { const json = await response.json().catch(() => null); throw new Error(response.status === 401 ? 'Phiên đã hết hạn. Vui lòng đăng nhập lại.' : response.status === 403 ? 'Bạn không có quyền phân tích chuyên gia.' : typeof json?.detail === 'string' ? json.detail : 'Không tải được dữ liệu đã công bố. Kiểm tra nguồn và thử lại.') } return response.json() }
 function initial(c: Catalog): Config { const end = new Date(c.end), endYear = end.getUTCFullYear(), endMonth = Number(c.end.slice(5, 7)), startYear = Math.max(Number(c.start.slice(0, 4)), endYear - 4); return { source: 'cams', locations: c.locations.slice(0, 3).map(p => p.code), metrics: ['pm25', 't2m'].filter(m => m in c.metrics).length ? ['pm25', 't2m'].filter(m => m in c.metrics) : Object.keys(c.metrics).slice(0, 2), start: `${startYear}-${startYear === Number(c.start.slice(0, 4)) ? c.start.slice(5, 7) : '01'}-01`, end: `${endYear}-${String(endMonth).padStart(2, '0')}-${new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate()}`, min_coverage: .8, min_pairs: 6, rolling_window: 3, comparison_year: endYear, timeline_id: c.timeline } }
 function restored(c: Catalog): Config { try { const raw = JSON.parse(new URLSearchParams(location.search).get('config') ?? 'null') as Config | null; if (raw && raw.source === 'cams' && Array.isArray(raw.locations) && raw.locations.length <= 8 && raw.locations.every(x => c.locations.some(p => p.code === x)) && Array.isArray(raw.metrics) && raw.metrics.length > 0 && raw.metrics.length <= 4 && raw.metrics.every(x => x in c.metrics) && /^\d{4}-\d{2}-01$/.test(raw.start) && /^\d{4}-\d{2}-\d{2}$/.test(raw.end) && Number.isFinite(raw.min_coverage) && raw.min_coverage >= 0 && raw.min_coverage <= 1 && Number.isInteger(raw.min_pairs) && raw.min_pairs >= 3 && raw.min_pairs <= 120 && Number.isInteger(raw.rolling_window) && raw.rolling_window >= 2 && raw.rolling_window <= 12) return { source: 'cams', locations: raw.locations, metrics: raw.metrics, start: raw.start, end: raw.end, min_coverage: raw.min_coverage, min_pairs: raw.min_pairs, rolling_window: raw.rolling_window, comparison_year: Number.isInteger(raw.comparison_year) ? raw.comparison_year : null, timeline_id: typeof raw.timeline_id === 'string' ? raw.timeline_id : c.timeline } } catch {/* Ignore malformed shared configurations. */ } return initial(c) }
 export default function ExpertWorkspace() {
@@ -233,6 +233,17 @@ export default function ExpertWorkspace() {
                   <td>{num(s.statistics.coverage == null ? null : s.statistics.coverage * 100)}%</td>{[s.statistics.mean, s.statistics.median, s.statistics.std, s.statistics.p25, s.statistics.p75, s.statistics.p90, s.statistics.p95, s.statistics.minimum, s.statistics.maximum].map((v, i) =>
                     <td key={i}>{num(v)}</td>)}<td>{s.eligible ? 'Đủ điều kiện' : 'Chưa đủ độ phủ/mẫu'}</td>
                 </>}</tr>)}</tbody>
+          </table>
+        </section>
+        <section className="ex-panel ex-scroll">
+          <h2>Thống kê theo năm · {label(metric)}</h2>
+          <p className="ex-note">Mean năm là trung bình các giá trị tháng hợp lệ, mỗi tháng có trọng số bằng nhau. n/kỳ vọng tính theo số tháng trong khoảng chọn; năm chưa đầy đủ chỉ phản ánh phần dữ liệu đó.</p>
+          <table>
+            <thead><tr>{['Tỉnh', 'Năm', 'Tháng hợp lệ / kỳ vọng', 'Độ phủ', 'Mean năm', 'Median tháng', 'Std mẫu', 'Min tháng', 'Max tháng', 'Điều kiện'].map(x => <th key={x}>{x}</th>)}</tr></thead>
+            <tbody>{series.flatMap(s => s.annual.map(a => <tr key={`${s.location}:${a.year}`}>
+              <th scope="row">{s.name}</th><td>{a.year}</td><td>{a.n} / {a.expected}</td><td>{num(a.coverage === null ? null : a.coverage * 100)}%</td>
+              {[a.mean, a.median, a.std, a.minimum, a.maximum].map((v, i) => <td key={i}>{num(v)}</td>)}<td>{a.eligible ? 'Đủ điều kiện' : 'Chưa đủ độ phủ/mẫu'}</td>
+            </tr>))}</tbody>
           </table>
         </section>
         <section className="ex-panel ex-scroll">

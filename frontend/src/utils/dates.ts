@@ -17,8 +17,8 @@ export function formatDateTime(value: string | null | undefined, seconds = false
   return `${label}${time ? ` ${time[1]}${seconds ? time[2] ?? ':00' : ''}` : ''}${timezone ? ' UTC+7' : ''}`
 }
 
-export function formatObservationTime(value: string, resolution: 'hourly' | '3h' | 'daily' | 'monthly') {
-  return resolution === 'monthly' ? `Tháng ${value.slice(5, 7)}/${value.slice(0, 4)}`
+export function formatObservationTime(value: string, resolution: 'hourly' | '3h' | 'daily' | 'monthly' | 'yearly') {
+  return resolution === 'yearly' ? `Năm ${value.slice(0, 4)}` : resolution === 'monthly' ? `Tháng ${value.slice(5, 7)}/${value.slice(0, 4)}`
     : resolution === 'daily' ? formatDate(value) : formatDateTime(value, false, true)
 }
 

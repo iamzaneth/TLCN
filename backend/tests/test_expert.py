@@ -60,7 +60,7 @@ def test_comparison_and_zero_base():
 
 
 def test_unknown_metric_and_unpinned_source():
-    with pytest.raises(ValueError): analyze(sample(),query(metrics=['aqi']))
+    with pytest.raises(ValueError): analyze(sample(),query(metrics=['unknown_metric']))
     with pytest.raises(ValueError): analyze(sample(),query(timeline_id='changed'))
     with pytest.raises(ValidationError): query(start='2024-01-02')
     with pytest.raises(ValidationError): query(end='2025-12-20')
@@ -93,3 +93,53 @@ def test_timezone_month_boundary():
     s=analyze(data,query())['series'][0]
     assert s['points'][12]['date']=='2025-01' and s['points'][12]['value']==42
     assert s['points'][11]['value'] is None
+
+
+def test_aqi_monthly_statistics_and_annual_equal_month_weight():
+    data = sample()
+    for row in data.dashboard_trend_records:
+        row.aqi = row.pm25
+        row.metric_sample_counts = {'aqi': 31 if row.date.month == 1 else 1}
+    result = analyze(data, query(locations=['a'], metrics=['aqi']))
+    series = result['series'][0]
+    assert series['unit'] == 'AQI'
+    assert series['points'][1]['value'] is None
+    assert series['annual'][1]['mean'] == 16.5
+    assert series['annual'][0]['n'] == 11
+    assert series['annual'][0]['expected'] == 12
+    assert series['comparison']['b']['mean'] == 16.5
+    assert result['metadata']['metrics']['aqi']['quantity'] == 'index'
+
+
+def test_aqi_zero_and_all_missing():
+    data = sample()
+    for row in data.dashboard_trend_records:
+        row.aqi = 0 if row.province_code == 'a' else None
+    result = analyze(data, query(metrics=['aqi']))
+    assert result['series'][0]['annual'][0]['mean'] == 0
+    assert result['series'][1]['statistics']['mean'] is None
+    assert result['series'][1]['annual'][0]['mean'] is None
+    assert not result['series'][1]['annual'][0]['eligible']
+
+
+def test_aqi_catalog_and_analysis_endpoints():
+    with client('expert') as c:
+        catalog = c.get('/api/expert/catalog').json()
+        assert catalog['metrics']['aqi']['unit'] == 'AQI'
+        response = c.post('/api/expert/analysis', json=query(metrics=['aqi']).model_dump(mode='json'))
+        assert response.status_code == 200
+        assert response.json()['series'][0]['statistics']['mean'] is None
+
+
+def test_aqi_rolling_correlation_and_partial_year_statistics():
+    data = sample()
+    for row in data.dashboard_trend_records:
+        row.aqi = row.pm25
+    result = analyze(data, query(locations=['a'], metrics=['aqi', 't2m'], start='2024-03-01'))
+    aqi = result['series'][0]
+    assert aqi['points'][2]['rolling'] == 4
+    assert aqi['annual'][0]['expected'] == 10
+    assert aqi['annual'][0]['n'] == 10
+    assert aqi['annual'][0]['mean'] == 7.5
+    assert result['correlations'][0]['pearson'] == pytest.approx(1)
+    assert result['correlations'][0]['spearman'] == pytest.approx(1)

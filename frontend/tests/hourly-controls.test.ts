@@ -7,9 +7,9 @@ const {vietnamInput, utcInput, formatDateTime} = await load('../src/utils/dates.
 const {presetPeriod, shiftPeriod} = await load('../src/features/dashboard/model/filterPeriods.ts')
 const filters = {resolution:'hourly', provinceCode:'all', pollutant:'pm25', year:'all', month:'all', startDate:'2025-01-01T17:00', endDate:'2025-01-01T17:00', sector:'all'}
 const metadata = {observationStart:'2025-01-01T00:00:00Z', observationEnd:'2025-01-31T23:00:00Z'}
-test('Parquet defaults to hourly and offers daily and monthly', () => {
+test('Parquet defaults to hourly and offers daily, monthly and yearly', () => {
  assert.equal(DEFAULT_RESOLUTION,'hourly')
- assert.deepEqual(RESOLUTION_OPTIONS.map((x: {value: string})=>x.value),['hourly','daily','monthly'])
+ assert.deepEqual(RESOLUTION_OPTIONS.map((x: {value: string})=>x.value),['hourly','daily','monthly','yearly'])
 })
 test('Vietnam midnight round trips through UTC on the previous day', () => {
  assert.equal(vietnamInput('2025-01-01T17:00:00Z'),'2025-01-02T00:00')

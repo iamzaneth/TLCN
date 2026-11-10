@@ -41,16 +41,19 @@ export function calendarPeriod(filters: DashboardFiltersValue, years: number[], 
 }
 
 export function trendDescription(resolution: DashboardFiltersValue['resolution']) {
+  if (resolution === 'yearly') return 'AQI năm là trung bình các AQI tháng hợp lệ; mỗi tháng có trọng số bằng nhau. Kỳ thiếu dữ liệu chỉ phản ánh các tháng có dữ liệu trong khoảng chọn.'
+  if (resolution === 'monthly') return 'Nồng độ trung bình tháng; AQI tháng là trung bình các AQI ngày hợp lệ trong khoảng chọn.'
   if (resolution === 'hourly') return 'Ước tính mô hình · giờ Việt Nam (UTC+7) · khoảng trống thể hiện dữ liệu thiếu'
   return resolution === '3h' ? 'Số liệu mỗi 3 giờ theo giờ quốc tế (UTC). Giá trị toàn quốc là trung bình các tỉnh, thành phố có dữ liệu tại cùng thời điểm.'
-    : `Giá trị trung bình theo ${resolution === 'daily' ? 'ngày' : 'tháng'} trong phạm vi đang chọn.`
+    : `Giá trị trung bình theo ${resolution === 'daily' ? 'ngày' : resolution === 'yearly' ? 'năm' : 'tháng'} trong phạm vi đang chọn.`
 }
 
 export function chartKey(date: string, resolution: DashboardFiltersValue['resolution']) {
-  return resolution === 'monthly' ? date.slice(0, 7) : resolution === 'daily' ? date.slice(0, 10) : date
+  return resolution === 'yearly' ? date.slice(0, 4) : resolution === 'monthly' ? date.slice(0, 7) : resolution === 'daily' ? date.slice(0, 10) : date
 }
 
 export function chartLabel(date: string, resolution: DashboardFiltersValue['resolution']) {
+  if (resolution === 'yearly') return date.slice(0, 4)
   if (resolution === 'monthly') return `${date.slice(5, 7)}/${date.slice(0, 4)}`
   return resolution === 'daily' ? formatDate(date) : formatDateTime(date)
 }
@@ -58,7 +61,7 @@ export function chartLabel(date: string, resolution: DashboardFiltersValue['reso
 export function inDateRange(date: string, start: string, end: string, resolution: DashboardFiltersValue['resolution']) {
   // Aggregate rows represent calendar periods, not instants on the first day.
   if ((resolution !== '3h' && resolution !== 'hourly')) {
-    const size = resolution === 'monthly' ? 7 : 10
+    const size = resolution === 'yearly' ? 4 : resolution === 'monthly' ? 7 : 10
     return (!start || date.slice(0, size) >= start.slice(0, size)) && (!end || date.slice(0, size) <= end.slice(0, size))
   }
   const time = Date.parse(date.length === 10 ? `${date}T00:00:00Z` : date)

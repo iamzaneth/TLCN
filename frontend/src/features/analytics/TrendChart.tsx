@@ -18,7 +18,7 @@ interface TrendChartProps {
   metricLabel: string
   unit: string
   fileName: string
-  resolution?: 'hourly' | '3h' | 'daily' | 'monthly'
+  resolution?: 'hourly' | '3h' | 'daily' | 'monthly' | 'yearly'
   observationContext?: ObservationContext
   onExpandPeriod?: () => void
 }

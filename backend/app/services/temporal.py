@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-Resolution = Literal["hourly", "3h", "daily", "monthly"]
+Resolution = Literal["hourly", "3h", "daily", "monthly", "yearly"]
 
 
 class InvalidDashboardQuery(Exception):
@@ -41,6 +41,6 @@ class DashboardQuery:
         if start > end:
             raise ValueError("start must be before or equal to end")
         limit = 31 if self.resolution in ("3h", "hourly") else 366
-        if self.resolution != "monthly" and end - start >= timedelta(days=limit):
+        if self.resolution not in ("monthly", "yearly") and end - start >= timedelta(days=limit):
             raise ValueError(f"{self.resolution} queries support at most {limit} days")
         return start, end

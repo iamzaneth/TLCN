@@ -24,7 +24,7 @@ export function createDashboardLoader<T extends DashboardData>(endpoint: string,
     let request = pending.get(key)
     if (!request || request.controller.signal.aborted) {
       const controller = new AbortController()
-      const timeout = ['daily', 'monthly'].includes(params.get('resolution') ?? '') ? 120_000 : 30_000
+      const timeout = ['daily', 'monthly', 'yearly'].includes(params.get('resolution') ?? '') ? 120_000 : 30_000
       const promise = (endpoint.startsWith('/api/admin/') ? authenticatedFetch : fetch)(`${endpoint}?${key}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(timeout)]) })
         .then(async (response) => {
           if (!response.ok) {

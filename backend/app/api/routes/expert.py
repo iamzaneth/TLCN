@@ -5,7 +5,7 @@ from app.api.auth import require_expert
 from app.api.dependencies import get_dashboard_service
 from app.repositories.base import DataSourceUnavailable
 from app.services.temporal import DashboardQuery, InvalidDashboardQuery
-from app.services.expert import ExpertQuery, analyze, VERSION
+from app.services.expert import ExpertQuery, analyze, VERSION, metric_catalog
 
 router = APIRouter(prefix='/expert', tags=['expert'], dependencies=[Depends(require_expert)])
 
@@ -34,8 +34,8 @@ def catalog(request: Request, response: Response, service=Depends(get_dashboard_
     return dict(source='cams',cadences=['monthly'],timeline=meta.published_timeline_id,method=VERSION,
         start=start,end=end,
         locations=[dict(code=p.province_code,name=p.province_name) for p in data.province_snapshots],
-        metrics={m:v.model_dump(by_alias=True) for m,v in meta.metrics.items() if m!='aqi' and v.unit},
-        limitations=['Expert v1 phân tích các giá trị tổng hợp tháng từ CAMS. Các nguồn/cadence khác chưa được kích hoạt.'])
+        metrics={m:v.model_dump(by_alias=True) for m,v in metric_catalog(meta).items() if v.unit},
+        limitations=['Phân tích giá trị tháng từ CAMS. AQI tháng = trung bình AQI ngày hợp lệ; AQI năm = trung bình các AQI tháng hợp lệ, mỗi tháng trọng số bằng nhau. Kỳ thiếu chỉ phản ánh các tháng có dữ liệu trong khoảng chọn.'])
 
 
 @router.post('/analysis')

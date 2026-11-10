@@ -78,9 +78,9 @@ export function validatePeriod(filters: DashboardFiltersValue, metadata?: Dashbo
   if (resolution === '3h' && [startDate, endDate].some((value) => Number(value.slice(11, 13)) % 3 !== 0 || value.slice(14, 16) !== '00')) return 'Chọn giờ quan sát theo UTC: 00:00, 03:00, 06:00, 09:00, 12:00, 15:00, 18:00 hoặc 21:00.'
   if (resolution === 'hourly' && [startDate, endDate].some((value) => value.slice(14, 16) !== '00')) return 'Chọn mốc giờ tròn theo UTC.'
   const limit = (resolution === '3h' || resolution === 'hourly') ? 31 : 366
-  if (resolution !== 'monthly' && end - start + (resolution === 'daily' ? DAY - 1 : 0) >= limit * DAY) return `Bạn có thể chọn tối đa ${limit} ngày. ${(resolution === '3h' || resolution === 'hourly') ? 'Chọn chế độ Ngày hoặc Tháng để xem khoảng thời gian dài hơn.' : 'Chọn chế độ Tháng để xem khoảng thời gian dài hơn.'}`
+  if (!['monthly', 'yearly'].includes(resolution) && end - start + (resolution === 'daily' ? DAY - 1 : 0) >= limit * DAY) return `Bạn có thể chọn tối đa ${limit} ngày. ${(resolution === '3h' || resolution === 'hourly') ? 'Chọn chế độ Ngày hoặc Tháng để xem khoảng thời gian dài hơn.' : 'Chọn chế độ Tháng để xem khoảng thời gian dài hơn.'}`
   const bounds = sourceBounds(metadata, resolution)
-  const size = resolution === 'monthly' ? 7 : resolution === 'daily' ? 10 : 16
+  const size = resolution === 'yearly' ? 4 : resolution === 'monthly' ? 7 : resolution === 'daily' ? 10 : 16
   if (bounds.start && startDate.slice(0, size) < bounds.start.slice(0, size) || bounds.end && endDate.slice(0, size) > bounds.end.slice(0, size)) return 'Khoảng chọn nằm ngoài thời gian có dữ liệu của nguồn.'
   return null
 }
@@ -88,7 +88,11 @@ export function validatePeriod(filters: DashboardFiltersValue, metadata?: Dashbo
 export function shiftPeriod(filters: DashboardFiltersValue, direction: -1 | 1, metadata?: DashboardMetadata | null): DashboardFiltersValue | null {
   if (!filters.startDate || !filters.endDate || validatePeriod(filters, metadata)) return null
   const start = new Date(instant(filters.startDate)), end = new Date(instant(filters.endDate))
-  if (filters.resolution === 'monthly') {
+  if (filters.resolution === 'yearly') {
+    const count = end.getUTCFullYear() - start.getUTCFullYear() + 1
+    start.setUTCFullYear(start.getUTCFullYear() + direction * count, 0, 1)
+    end.setUTCFullYear(end.getUTCFullYear() + direction * count, 11, 31)
+  } else if (filters.resolution === 'monthly') {
     const count = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth() + 1
     start.setUTCDate(1); end.setUTCDate(1)
     start.setUTCMonth(start.getUTCMonth() + direction * count)

@@ -8,8 +8,13 @@ PM2.5, PM10, CO, NO₂, SO₂, O₃. Giao diện giữ nhãn model-estimated và
 
 Lịch ở trang tỉnh mặc định chọn model khi source là CAMS, có tùy chọn VN_AQI
 tham chiếu riêng. Phân bố AQI CAMS trên dashboard chọn cùng method v2. Model
-facts và reference concentration marts vẫn là các hợp đồng riêng. AQI tháng
-không được tính bằng trung bình AQI ngày/giờ.
+facts và reference concentration marts vẫn là các hợp đồng riêng. Tầng dashboard tính AQI tháng bằng trung bình AQI ngày hợp lệ; AQI năm bằng
+trung bình các AQI tháng hợp lệ (mỗi tháng trọng số bằng nhau). Không làm tròn
+trước khi tổng hợp; giá trị 0 hợp lệ, thiếu giữ NULL và không thay bằng 0.
+Đây là thống kê dashboard, chưa thay đổi hợp đồng hay materialize vào Gold.
+API `/api/dashboard` và `/api/admin/dashboard` nhận `resolution=monthly|yearly`.
+Khoảng ngày giới hạn các mẫu được sử dụng; kỳ chưa đầy đủ chỉ phản ánh phần
+dữ liệu có trong khoảng chọn. Chọn một tỉnh để xem chuỗi AQI của tỉnh đó.
 
 Calendar requests pin timeline, compatibility, series và method khi có. Request
 có thể hủy; response của lựa chọn tỉnh/method trước không thay dữ liệu hiện tại.
@@ -18,3 +23,9 @@ trống. Cả hai vai trò User/Admin dùng chung calendar/detail components.
 
 Xem [luồng dữ liệu](../docs/dashboard/data-processing.md),
 [Gold](../docs/lakehouse/GOLD.md) và [chạy FE/BE](../docs/dashboard/run-dashboard.md).
+
+Expert cũng nhận AQI qua `/api/expert/catalog` và `/api/expert/analysis`.
+Chuỗi phân tích có grain tháng; Mean/Median/phân vị, trượt, mùa vụ và tương quan
+dùng AQI tháng từ dashboard. `series[].annual` trả thống kê từng năm trên các
+tháng thuộc khoảng chọn, gồm n/kỳ vọng, độ phủ và điều kiện sử dụng. Mean năm
+lấy trung bình các tháng hợp lệ, không cân trọng số theo số ngày.

@@ -9,7 +9,14 @@ from statistics import mean, median, stdev
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-VERSION = 'expert-monthly-v1'
+VERSION = 'expert-monthly-v2'
+
+def metric_catalog(meta):
+    from app.schemas.dashboard import MetricMetadata
+    return {**meta.metrics, 'aqi': MetricMetadata(unit='AQI', quantity='index',
+        display_name='AQI trung bình', display_resolution='monthly',
+        conversion_method='mean(valid daily AQI); annual mean(valid monthly AQI)')}
+
 
 class ExpertQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -74,10 +81,10 @@ def analyze(data, query):
         raise ValueError('A published CAMS timeline is required')
     if query.timeline_id and query.timeline_id != meta.published_timeline_id:
         raise ValueError('Published timeline changed; reload the catalog')
-    catalog = meta.metrics
+    catalog = metric_catalog(meta)
     names = {p.province_code: p.province_name for p in data.province_snapshots}
-    if any(m not in catalog or m == 'aqi' or not catalog[m].unit for m in query.metrics):
-        raise ValueError('Select metrics with published units; monthly AQI is unsupported')
+    if any(m not in catalog or not catalog[m].unit for m in query.metrics):
+        raise ValueError('Select supported metrics with published units')
     if any(code not in names for code in query.locations):
         raise ValueError('Unknown location')
     from app.services.analytics import METRICS
@@ -128,7 +135,13 @@ def analyze(data, query):
                 ok = bool(a and b) and sa['coverage']>=query.min_coverage and sb['coverage']>=query.min_coverage
                 delta = sb['mean']-sa['mean'] if ok else None
                 comparison = dict(a=sa,b=sb,eligible=ok,delta=delta,percent=delta/abs(sa['mean'])*100 if ok and sa['mean'] else None)
-            series.append(dict(location=code,name=names[code],metric=metric,unit=catalog[metric].unit,points=points,statistics=stats,eligible=eligible,seasonal=seasonal,histogram=bins,comparison=comparison))
+            annual = [dict(year=year, **describe(
+                [p['value'] for p in points if int(p['date'][:4]) == year and p['value'] is not None],
+                sum(int(p['date'][:4]) == year for p in points)))
+                for year in range(query.start.year, query.end.year + 1)]
+            for summary in annual:
+                summary['eligible'] = bool(summary['n']) and summary['coverage'] >= query.min_coverage
+            series.append(dict(annual=annual,location=code,name=names[code],metric=metric,unit=catalog[metric].unit,points=points,statistics=stats,eligible=eligible,seasonal=seasonal,histogram=bins,comparison=comparison))
     correlations=[]
     for code in query.locations:
         local = [s for s in series if s['location']==code]
@@ -140,4 +153,4 @@ def analyze(data, query):
                 r=pearson(x,y) if enough else None
                 rho=pearson(ranks(x),ranks(y)) if enough else None
                 correlations.append(dict(location=code,x=a['metric'],y=b['metric'],n=len(pairs),pearson=r,spearman=rho,pairs=pairs,reason=None if r is not None else 'Không đủ cặp/độ phủ hoặc chuỗi không biến thiên.'))
-    return dict(series=series,correlations=correlations,query=query.model_dump(mode='json'),metadata=dict(createdAt=datetime.now(timezone.utc).isoformat(),source=meta.source,timeline=meta.published_timeline_id,generation=meta.generation,timezone=meta.timezone,cadence='monthly',method=VERSION,metrics={m:catalog[m].model_dump(by_alias=True) for m in query.metrics},aggregation='Mean of valid monthly aggregates; quantiles: linear (type 7); sample standard deviation; rolling requires a complete consecutive window.',coverageDefinition='Valid province-month values / requested calendar months; not native sample completeness.'),limitations=['Dữ liệu mô hình tổng hợp theo tỉnh, không phải quan trắc trạm.','Thống kê trên giá trị tháng; không suy ra phân bố hoặc độ phủ theo giờ.','Tương quan không chứng minh quan hệ nhân quả.'])
+    return dict(series=series,correlations=correlations,query=query.model_dump(mode='json'),metadata=dict(createdAt=datetime.now(timezone.utc).isoformat(),source=meta.source,timeline=meta.published_timeline_id,generation=meta.generation,timezone=meta.timezone,cadence='monthly',method=VERSION,metrics={m:catalog[m].model_dump(by_alias=True) for m in query.metrics},aggregation='Monthly AQI = mean of valid daily AQI; annual AQI = equally weighted mean of valid monthly AQI; annual statistics use requested calendar months only. Mean of valid monthly aggregates; quantiles: linear (type 7); sample standard deviation; rolling requires a complete consecutive window.',coverageDefinition='Valid province-month values / requested calendar months; not native sample completeness.'),limitations=['Dữ liệu mô hình tổng hợp theo tỉnh, không phải quan trắc trạm.','Thống kê trên giá trị tháng; không suy ra phân bố hoặc độ phủ theo giờ.','Tương quan không chứng minh quan hệ nhân quả.'])

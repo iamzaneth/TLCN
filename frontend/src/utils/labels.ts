@@ -9,7 +9,7 @@ export const sourceLabel = (value?: string | null) => ({
   waqi: 'WAQI', api_ninjas: 'API Ninjas', 'api-ninjas': 'API Ninjas', climate_trace: 'Climate TRACE',
 } as Record<string, string>)[value ?? ''] ?? 'Chưa xác định nguồn'
 export const aggregationLabel = (value?: string | null) => ({
-  hourly_native_samples: 'Mẫu dữ liệu theo giờ', daily_available_sample_mean: 'Trung bình mẫu thực trong ngày (giờ Việt Nam)', monthly_sample_weighted_mean: 'Trung bình mẫu thực trong tháng (giờ Việt Nam)', monthly_mean: 'Trung bình tháng', daily_mean: 'Trung bình ngày', hourly: 'Dữ liệu mỗi giờ', hourly_mean: 'Trung bình giờ', '3_hourly': 'Dữ liệu mỗi 3 giờ',
+  hourly_native_samples: 'Mẫu dữ liệu theo giờ', daily_available_sample_mean: 'Trung bình mẫu thực trong ngày (giờ Việt Nam)', monthly_sample_weighted_mean: 'Trung bình mẫu thực trong tháng (giờ Việt Nam)', yearly_monthly_mean: 'Trung bình năm từ các tháng hợp lệ', monthly_mean: 'Trung bình tháng', daily_mean: 'Trung bình ngày', hourly: 'Dữ liệu mỗi giờ', hourly_mean: 'Trung bình giờ', '3_hourly': 'Dữ liệu mỗi 3 giờ',
 } as Record<string, string>)[value ?? ''] ?? 'Chưa có thông tin tổng hợp'
 
 // Unknown metadata must never fall back to raw backend codes in the interface.

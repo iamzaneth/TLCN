@@ -103,7 +103,7 @@ export function basicPollutants(data: DashboardData | null): Pollutant[] {
 export function metricOptions(data: DashboardData | null, basic = false) {
   const keys: Pollutant[] = basic ? ['aqi', ...BASIC_POLLUTANTS] : ['aqi', ...BASIC_POLLUTANTS, ...(Object.keys(METRIC_META) as Pollutant[]).filter(key => key !== 'aqi' && !BASIC_POLLUTANTS.includes(key))]
   return keys.filter(key => hasMetric(data,key) && data?.metadata?.metrics[key]?.qualityStatus !== 'unavailable')
-    .map(value => ({value,label:value === 'aqi' && (data?.metadata?.publishedTimelineId || data?.metadata?.publishedReleaseId) && !data.dashboardTrendRecords.some(row=>isNumber(row.aqi)) && !data.provinceSnapshots.some(row=>isNumber(row.aqi)) ? (data.metadata?.temporalAggregation?.startsWith('monthly_') ? 'AQI · không định nghĩa theo tháng' : 'AQI · chưa đủ dữ liệu hợp lệ') : METRIC_META[value].label,group:metricCategory(value)}))
+    .map(value => ({value,label:value === 'aqi' && (data?.metadata?.publishedTimelineId || data?.metadata?.publishedReleaseId) && !data.dashboardTrendRecords.some(row=>isNumber(row.aqi)) && !data.provinceSnapshots.some(row=>isNumber(row.aqi)) ? 'AQI · chưa đủ dữ liệu hợp lệ' : METRIC_META[value].label,group:metricCategory(value)}))
 }
 
 /** Geography keeps all provinces; a province selection scopes the adjoining panels. */
@@ -150,7 +150,7 @@ export function buildMonitoringView(data: DashboardData | null, filters: Dashboa
     }
   }
   const instant = chartPoints.length === 1 ? chartPoints[0].timestamp : ''
-  const bound = filters.resolution === 'monthly' ? `${instant}-01` : instant.slice(0, (filters.resolution === '3h' || filters.resolution === 'hourly') ? 16 : 10)
+  const bound = filters.resolution === 'yearly' ? `${instant}-01-01` : filters.resolution === 'monthly' ? `${instant}-01` : instant.slice(0, (filters.resolution === '3h' || filters.resolution === 'hourly') ? 16 : 10)
   return {
     snapshots, records, metric, ranking,
     scopeLabel: filters.provinceCode === 'all' ? 'Toàn quốc' : data?.provinceSnapshots.find((province) => province.provinceCode === filters.provinceCode)?.provinceName ?? filters.provinceCode,

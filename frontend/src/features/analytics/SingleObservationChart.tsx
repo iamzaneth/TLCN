@@ -10,7 +10,7 @@ interface Props {
   point: ChartPoint
   metricLabel: string
   unit: string
-  resolution: 'hourly' | '3h' | 'daily' | 'monthly'
+  resolution: 'hourly' | '3h' | 'daily' | 'monthly' | 'yearly'
   context?: ObservationContext
   onExpand?: () => void
 }
@@ -22,7 +22,7 @@ const number = (value: number) => value.toLocaleString('vi-VN', Math.abs(value) 
 export function SingleObservationChart({ chartId, width, point, metricLabel, unit, resolution, context, onExpand }: Props) {
   const sideBySide = width >= 620
   const heroWidth = sideBySide ? width * .38 : width - 32
-  const label = (resolution === '3h' || resolution === 'hourly') ? 'Giá trị tại thời điểm đã chọn' : resolution === 'daily' ? 'Trung bình ngày' : 'Trung bình tháng'
+  const label = (resolution === '3h' || resolution === 'hourly') ? 'Giá trị tại thời điểm đã chọn' : resolution === 'daily' ? 'Trung bình ngày' : resolution === 'yearly' ? 'Trung bình năm' : 'Trung bình tháng'
   const date = formatObservationTime(point.timestamp ?? point.label, resolution)
   const value = number(point.value)
   const fontSize = Math.min(44, Math.max(20, heroWidth / (value.length * .65)))

@@ -2,7 +2,7 @@ import type { Config } from './types'
 import type { DashboardFiltersValue, DashboardMetadata, Pollutant } from '../dashboard/types'
 
 const metrics = new Set(['aqi', 'pm25', 'pm10', 'pm1', 'no2', 'so2', 'co', 'o3', 'aod550', 'o3Column', 'no2Column', 'so2Column', 'coColumn', 't2m', 'd2m', 'sp', 'mslp', 'u10', 'v10'])
-const resolutions = new Set(['hourly', '3h', 'daily', 'monthly'])
+const resolutions = new Set(['hourly', '3h', 'daily', 'monthly', 'yearly'])
 const code = (value: string | null) => value && /^[a-zA-Z0-9_-]+$/.test(value) ? value : undefined
 
 export function historySelection(search: string): Partial<DashboardFiltersValue> {
@@ -44,7 +44,7 @@ function month(value: string, resolution: string) {
 
 export function analysisFromHistory(filters: DashboardFiltersValue, metadata?: DashboardMetadata | null) {
   if (filters.seriesId || filters.methodVersion) return null
-  if (metadata?.source !== 'cams' || filters.pollutant === 'aqi' || !metadata.metrics[filters.pollutant]?.unit || !metadata.publishedTimelineId) return null
+  if (metadata?.source !== 'cams' || (filters.pollutant !== 'aqi' && !metadata.metrics[filters.pollutant]?.unit) || !metadata.publishedTimelineId) return null
   const start = month(filters.startDate, filters.resolution), end = month(filters.endDate, filters.resolution)
   if (!/^\d{4}-\d{2}$/.test(start) || !/^\d{4}-\d{2}$/.test(end) || start > end) return null
   const [y, m] = end.split('-').map(Number)
