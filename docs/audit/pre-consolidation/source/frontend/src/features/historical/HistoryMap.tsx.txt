@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react'
+import { CircleMarker, GeoJSON, MapContainer, Tooltip } from 'react-leaflet'
+import type { FeatureCollection } from 'geojson'
+import type { AqiRow } from './model'
+
+export function HistoryMap({ rows, publication }: { rows: AqiRow[]; publication: string }) {
+  const [geometry, setGeometry] = useState<FeatureCollection | null>(null)
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    const controller = new AbortController()
+    setGeometry(null); setError(false)
+    fetch(`/api/history/geography?publication_id=${encodeURIComponent(publication)}`, { signal: controller.signal })
+      .then(r => { if (!r.ok) throw new Error(); return r.json() as Promise<FeatureCollection> })
+      .then(data => { if (!controller.signal.aborted) setGeometry(data) })
+      .catch(() => { if (!controller.signal.aborted) setError(true) })
+    return () => controller.abort()
+  }, [publication])
+  const latest = new Map<string, AqiRow>()
+  for (const row of rows) {
+    const key = row.location_id
+    const old = latest.get(key)
+    if (!old || row.period_start > old.period_start) latest.set(key, row)
+  }
+  const province = new Map([...latest.values()].filter(r => r.location_grain === 'province').map(r => [r.province_id, r]))
+  const maximum = Math.max(0, ...[...latest.values()].map(r => r.value ?? 0))
+  const minimum = Math.min(0, ...[...latest.values()].map(r => r.value ?? 0))
+  const span = maximum - minimum || 1
+  if (error) return <p role="status">Không tải được ranh giới của publication này.</p>
+  return <section aria-label="Bản đồ dữ liệu lịch sử" className="space-y-2">
+    <p className="text-sm text-muted">Giá trị mới nhất trong trang dữ liệu hiện tại. Màu biểu thị cường độ tương đối, không phải phân loại AQI hay quy chuẩn.</p>
+    <MapContainer center={[16.2, 108.3]} zoom={5} style={{ height: 420, width: '100%' }}>
+      {geometry && <GeoJSON key={`${publication}-${rows[0]?.series_id}-${rows[0]?.period_start}-${rows.length}`} data={geometry} style={feature => {
+        const row = province.get(feature?.properties?.province_id)
+        return { color: '#64748b', weight: 0.7, fillColor: row?.value === null || row?.value === undefined ? '#e2e8f0' : '#0e7490', fillOpacity: row?.value === null || row?.value === undefined ? 0.2 : 0.2 + 0.7 * (row.value - minimum) / span }
+      }} />}
+      {[...latest.values()].filter(r => r.location_grain === 'station' && r.mapping_status === 'verified' && r.latitude !== null && r.longitude !== null).map(r => <CircleMarker key={r.series_id} center={[r.latitude!, r.longitude!]} radius={6} pathOptions={{ color: '#0e7490', fillOpacity: 0.8 }}><Tooltip>{r.name}: {r.value ?? 'Không có dữ liệu'} {r.unit} · {r.period_start}</Tooltip></CircleMarker>)}
+    </MapContainer>
+  </section>
+}

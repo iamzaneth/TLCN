@@ -1,0 +1,5 @@
+export async function historyRead<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`/api/history/${path}`, { signal })
+  if (!response.ok) throw new Error('Chưa có dữ liệu lịch sử Lakehouse hợp lệ cho phạm vi đã chọn.')
+  return response.json() as Promise<T>
+}

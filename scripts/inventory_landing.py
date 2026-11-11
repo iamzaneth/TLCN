@@ -13,15 +13,16 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / 'spark/jobs/silver'))
-from cams_physics import CONTRACTS, GASES
+sys.path.insert(0, str(ROOT / 'spark/jobs/lakehouse'))
+from physics import CONTRACTS, GASES
 
 ADAPTERS = {
-    'CAMS/EAC4': ('cams_bronze_to_silver.py', 'cams', 'hourly instantaneous model grid', 'EAC4-hourly-v1'),
-    'waqi/historical': ('waqi_bronze_to_silver.py', 'native_sources', 'provider daily index/station', 'provider_native'),
-    'climate_trace/climate_trace_vietnam': ('climate_trace_bronze_to_silver.py', 'native_sources', 'annual/monthly emissions', 'provider_native'),
-    'reference/vietnam_administrative_divisions': ('admin_bronze_to_silver.py', 'dimensions', 'versioned administrative hierarchy', 'source_native'),
-    'reference/vietnamese-provinces-database': ('admin_bronze_to_silver.py', 'dimensions', 'versioned boundary components', 'source_native'),
+    'providers/full-day-20261105': ('provider.ingest', 'analytics.aggregate', 'verified frozen WAQI/Ninjas native requests; exact manifest clocks and point identities', 'provider_request_point'),
+    'CAMS/EAC4': ('cams.ingest', 'cams.compute', 'hourly instantaneous model grid', 'EAC4-hourly-v1'),
+    'waqi/historical': ('sources.waqi', 'analytics.native', 'provider daily index/station', 'provider_native'),
+    'climate_trace/climate_trace_vietnam': ('sources.emissions', 'dimensional.materialize', 'annual/monthly emissions', 'provider_native'),
+    'reference/vietnam_administrative_divisions': ('sources.geography', 'dimensional.materialize', 'versioned administrative hierarchy', 'source_native'),
+    'reference/vietnamese-provinces-database': ('sources.geography', 'dimensional.materialize', 'versioned boundary components', 'source_native'),
 }
 
 def discover(root):
@@ -60,10 +61,15 @@ def inspect(path):
             for row in reader:
                 if not row: continue
                 count += 1
-                for key in (['date'] if 'date' in clean else ['year']):
+                for key in (['date'] if 'date' in clean else ['data_month'] if 'data_month' in clean else ['year']):
                     if key in clean and len(row)>clean.index(key):
                         value=row[clean.index(key)].strip()
-                        if value: dates.append(value)
+                        if value:
+                            if key=='date':
+                                from datetime import date
+                                parts=value.replace('/','-').split('-')
+                                value=date(*map(int,parts)).isoformat()
+                            dates.append(value)
                 if 'gas' in clean and len(row)>clean.index('gas'):gases.add(row[clean.index('gas')].strip())
                 bad += len(row) != len(header)
         return dict(date_range_native=[min(dates),max(dates)] if dates else None, gases=sorted(gases), columns=header, rows=count, inconsistent_width_rows=bad,
@@ -105,7 +111,7 @@ def run(root, output):
         adapter=ADAPTERS.get(name)
         datasets.append(dict(dataset_id=name, source_name=name.split('/')[0], source_version=adapter[3] if adapter else 'unreviewed',
             file_count=len(files), total_bytes=sum(f['bytes'] for f in files), formats=dict(Counter(f['format'] for f in files)),
-            bronze_adapter='landing_to_bronze.py', silver_adapter=adapter[0] if adapter else None,
+            bronze_adapter='sources.bronze', silver_adapter=adapter[0] if adapter else None,
             gold_adapter=adapter[1] if adapter else None, native_semantics=adapter[2] if adapter else 'unknown',
             status='available' if paths else 'blocked_missing_source',
             readiness='requires_adapter_review' if paths and not adapter else 'registered' if paths else 'empty',

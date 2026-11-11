@@ -83,7 +83,7 @@ class ValidatedCache:
             boundary = sha256(settings.live_boundary_path.read_bytes()).hexdigest()
         except OSError:
             boundary = 'unavailable'
-        self.identity = fingerprint([2, 'canonical-code-first-v2', boundary, settings.live_database_url, settings.live_schema, settings.live_storage_bucket])
+        self.identity = fingerprint([2, 'canonical-code-first', boundary, settings.live_database_url, settings.live_schema, settings.live_storage_bucket])
         self.path = settings.live_cache_path
         self._restore()
         for entry in self.entries.values():

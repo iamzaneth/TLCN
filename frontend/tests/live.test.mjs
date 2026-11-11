@@ -103,7 +103,8 @@ test('initial API errors and Realtime errors remain separate; successful recover
   let fail=true,status
   const store=new LiveStore({load:()=>fail?Promise.reject(new LiveRequestError('database_not_configured',503)):Promise.resolve(result()),connect:(_,fn)=>{status=fn;fn('reconnecting');return()=>{}},visible:()=>true,visibility:()=>()=>{}},60000)
   const release=store.subscribe(()=>{});await pause(10)
-  assert.ok(store.getSnapshot().error.includes('Chưa tải được bản chụp nào'))
+  assert.ok(store.getSnapshot().error.includes('Nguồn dữ liệu chưa sẵn sàng.'))
+  assert.ok(store.getSnapshot().error.includes('Chưa tải được dữ liệu.'))
   fail=false;store.refresh();await pause(10)
   assert.equal(store.getSnapshot().error,null);assert.equal(store.getSnapshot().connection,'reconnecting')
   assert.equal(store.getSnapshot().locations[0].id,base.id)

@@ -10,3 +10,9 @@ mc mb --ignore-existing local/lakehouse
 for layer in bronze silver gold; do
   printf 'Lakehouse logical layer: %s\n' "$layer" | mc pipe "local/lakehouse/$layer/.keep"
 done
+
+# Authenticated read/write probe uses a unique key and never touches raw objects.
+probe="local/lakehouse/bootstrap-probes/$$-$(date +%s)"
+trap 'mc rm --force "$probe" >/dev/null' EXIT
+printf 'aq-bootstrap-probe' | mc pipe "$probe" >/dev/null
+[ "$(mc cat "$probe")" = 'aq-bootstrap-probe' ]

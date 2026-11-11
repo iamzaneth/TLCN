@@ -3,7 +3,6 @@ from typing import Annotated, Literal
 from fastapi import Depends, APIRouter, Query, Request
 from app.api.routes.gold import checked
 from app.repositories.gold.emissions import EmissionsRepository
-from app.repositories.gold.serving import GoldServingRepository
 
 from app.api.auth import require_admin
 from app.repositories.live import LiveUnavailable
@@ -16,7 +15,8 @@ Sector = Annotated[str | None, Query(pattern=r'^[a-z0-9-]{1,100}$')]
 
 def repository(request):
     base = request.app.state.gold_repository
-    return EmissionsRepository(GoldServingRepository(base.client, request.app.state.gold_schema, 'native_sources'))
+    from app.repositories.history import HistoryRepository
+    return EmissionsRepository(HistoryRepository(base.client))
 
 
 @router.get('/catalog')

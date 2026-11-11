@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react'
+import { HistoryMap } from './HistoryMap'
+import { HistoryQuality } from './HistoryQuality'
+import { coverageLabel, sourceOptions, valueLabel, dailyCalendar, coverageDescription } from './model'
+import type { AqiResponse, Grain } from './model'
+
+export default function AqiHistory({ initialLocation = 'province', initialSource = 'cams', initialProvince = '' }: { initialLocation?: 'province' | 'station'; initialSource?: string; initialProvince?: string }) {
+  const [location, setLocation] = useState<'province' | 'station'>(initialLocation)
+  const [source, setSource] = useState(initialSource)
+  const [province, setProvince] = useState(initialProvince)
+  const [metric, setMetric] = useState('aqi')
+  const [granularity, setGranularity] = useState<Grain>('daily')
+  const [start, setStart] = useState('2003-01-02')
+  const [end, setEnd] = useState('2003-03-01')
+  const [series, setSeries] = useState('')
+  const [result, setResult] = useState<AqiResponse | null>(null)
+  const [selected, setSelected] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [page, setPage] = useState<string | null>(null)
+  useEffect(() => { setPage(null) }, [location, source, granularity, start, end, series, metric, province])
+  useEffect(() => {
+    const controller = new AbortController()
+    if (!start || !end || start >= end) { setResult(null); setError('Chọn khoảng ngày có ngày kết thúc sau ngày bắt đầu.'); setLoading(false); return () => controller.abort() }
+    const params = new URLSearchParams({ location_grain: location, source_system: source, granularity, start, end, metric, limit: '1000' })
+    if (granularity === 'monthly') {
+      params.set('start', `${start.slice(0, 7)}-01`)
+      if (!end.endsWith('-01')) { const d = new Date(`${end}T00:00:00Z`); params.set('end', new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10)) }
+    } else if (granularity === 'yearly') {
+      params.set('start', `${start.slice(0, 4)}-01-01`)
+      params.set('end', end.endsWith('-01-01') ? end : `${Number(end.slice(0, 4)) + 1}-01-01`)
+    }
+    if (province) params.set('province_id', province)
+    if (series) params.set('series_id', series)
+    if (page) params.set('cursor', page)
+    setLoading(true); setError(null); setResult(null)
+    fetch(`/api/history/series?${params}`, { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error(response.status === 404 ? 'Dịch vụ lịch sử chưa được cấu hình.' : response.status === 503 ? 'Chưa có publication lịch sử hoàn chỉnh.' : 'Không tải được lịch sử. Kiểm tra phạm vi ngày và series.')
+      return response.json() as Promise<AqiResponse>
+    }).then(data => {
+      if (!controller.signal.aborted) { setResult(data); setSelected(data.rows[0]?.series_id ?? '') }
+    }).catch(e => { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Không tải được dữ liệu.') })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+    return () => controller.abort()
+  }, [location, source, granularity, start, end, series, page, metric, province])
+  const rows = result?.rows.filter(r => r.series_id === selected) ?? []
+  const calendar = granularity === 'daily' ? dailyCalendar(rows, start, end) : rows
+  const minimum = Math.min(0, ...rows.map(r => r.value ?? 0))
+  const maximum = Math.max(0, ...rows.map(r => r.value ?? 0))
+  const span = maximum - minimum || 1
+  const y = (value: number) => 170 - (value - minimum) / span * 155
+  const firstTime = Math.min(...calendar.map(r => Date.parse(r.period_start)))
+  const lastTime = Math.max(...calendar.map(r => Date.parse(r.period_start)))
+  const plotWidth = Math.max(600, calendar.length * 12)
+  const seriesOptions = [...new Set(result?.rows.map(r => r.series_id) ?? [])]
+  return <main className="mx-auto max-w-7xl space-y-6 p-6">
+    <a href="/" className="text-accent underline">← Dashboard</a>
+    <header><h1 className="text-2xl font-semibold">Lịch sử AQI</h1><p className="text-muted">Tỉnh và trạm được báo cáo riêng. Trung bình tháng/năm là chỉ số phân tích từ AQI ngày, không phải VN_AQI chính thức theo tháng/năm.</p></header>
+    <form className="flex flex-wrap items-end gap-4 [&_label]:min-w-0 [&_label]:max-w-full [&_select]:max-w-full [&_input]:max-w-full" onSubmit={e => e.preventDefault()}>
+      <label>Phạm vi<select className="block rounded border p-2" value={location} onChange={e => { const v = e.target.value as typeof location; setLocation(v); setSource(sourceOptions(v)[0].value); setSeries('') }}><option value="province">AQI tỉnh</option><option value="station">AQI trạm</option></select></label>
+      <label>Nguồn<select className="block rounded border p-2" value={source} onChange={e => setSource(e.target.value)}>{sourceOptions(location).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
+      <label>Chỉ tiêu<select className="block rounded border p-2" value={metric} onChange={e => setMetric(e.target.value)}>{['aqi','pm25','pm10','o3','no2','so2','co','t2m','sp','u10','v10','iaqi_pm25'].map(v => <option key={v} value={v}>{v}</option>)}</select></label>
+      <label>Chu kỳ<select className="block rounded border p-2" value={granularity} onChange={e => setGranularity(e.target.value as Grain)}>{(['hourly', 'daily', 'monthly', 'yearly'] as const).map((v, i) => <option key={v} value={v}>{['Giờ', 'Ngày', 'Tháng', 'Năm'][i]}</option>)}</select></label>
+      <label>Từ ngày<input className="block rounded border p-2" type="date" value={start} onChange={e => setStart(e.target.value)} /></label>
+      <label>Đến trước ngày<input className="block rounded border p-2" type="date" value={end} onChange={e => setEnd(e.target.value)} /></label>
+      <label>Mã tỉnh (tuỳ chọn)<input className="block rounded border p-2" value={province} onChange={e => setProvince(e.target.value)} /></label>
+      <label>Series (tuỳ chọn)<input className="block rounded border p-2" value={series} onChange={e => setSeries(e.target.value)} /></label>
+    </form>
+    <p className="text-sm text-muted">Ngày và chu kỳ theo giờ Việt Nam. Tháng/năm được truy vấn theo toàn bộ kỳ lịch giao với khoảng chọn. WAQI Historical chỉ có AQI ngày gốc; series Historical và Live không được ghép tự động.</p>
+    {loading && <p role="status">Đang tải lịch sử…</p>}
+    {error && <p role="alert" className="rounded border p-4">{error}</p>}
+    {result && <>
+      <details className="text-xs text-muted"><summary>Nguồn và phiên bản dữ liệu</summary><p className="break-all">Publication: {result.publication_id}</p></details>
+      <div className="grid grid-cols-3 gap-3 max-sm:grid-cols-1"><div className="rounded border p-3">Bản ghi: {result.rows.length}</div><div className="rounded border p-3">Có giá trị: {result.rows.filter(r => r.value !== null).length}</div><div className="rounded border p-3">Thiếu dữ liệu: {result.rows.filter(r => r.value === null).length}</div></div>
+      <HistoryQuality publication={result.publication_id} />
+      {!!result.rows.length && <HistoryMap rows={result.rows} publication={result.publication_id} />}
+      {!result.rows.length && <p role="status">Không có dữ liệu hợp lệ trong phạm vi này.</p>}
+      {!!seriesOptions.length && <label>Series hiển thị<select className="ml-3 max-w-full rounded border p-2 max-sm:ml-0 max-sm:block max-sm:w-full" value={selected} onChange={e => setSelected(e.target.value)}>{seriesOptions.map(s => { const row = result.rows.find(r => r.series_id === s)!; return <option key={s} value={s}>{row.name} · {row.dataset_id} · {s.slice(0, 8)}</option> })}</select></label>}
+      {rows[0] && <p>{valueLabel(rows[0])} · {rows[0].method_version}</p>}
+      {rows.length > 0 && <section aria-label="Xu hướng AQI" className="overflow-x-auto rounded border p-4"><svg role="img" aria-label="Xu hướng của một series AQI; khoảng trống là dữ liệu thiếu" viewBox={`0 0 ${plotWidth} 180`} className="h-48 min-w-full">{calendar.map((r, i) => r.value !== null && <rect key={i} x={(Date.parse(r.period_start) - firstTime) / (lastTime - firstTime || 1) * (plotWidth - 14)} y={Math.min(y(r.value), y(0))} width={Math.max(5, 540 / calendar.length)} height={Math.max(1, Math.abs(y(r.value) - y(0)))} fill="currentColor" className="text-accent"><title>{r.period_start}: {r.value} {r.unit} · {coverageLabel(r.coverage_ratio)}</title></rect>)}</svg></section>}
+      {granularity === 'daily' && <section aria-label="Lịch AQI ngày" className="flex flex-wrap gap-1">{calendar.map((r, i) => <div key={i} title={`${r.period_start}: ${r.value ?? 'Không có dữ liệu'} · ${coverageLabel(r.coverage_ratio)}`} className="grid h-9 w-9 place-items-center rounded border text-xs" style={{ backgroundColor: r.value === null ? undefined : `rgba(14,116,144,${0.15 + 0.65 * (r.value - minimum) / span})` }}>{r.value === null ? '—' : r.value.toFixed(0)}</div>)}</section>}
+      <div className="overflow-auto"><table className="w-full text-left text-sm"><thead><tr>{['Kỳ', metric, 'Coverage', 'Chất lượng', 'Nguồn / Dataset', 'Phương pháp'].map(h => <th key={h} className="p-2">{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i} className="border-t"><td className="p-2">{r.period_start}</td><td className="p-2">{r.value === null ? 'Không có dữ liệu' : r.value.toFixed(2)}</td><td className="p-2" title={coverageDescription(r.coverage_kind)}>{coverageLabel(r.coverage_ratio)}</td><td className="p-2">{r.quality_status}</td><td className="p-2">{r.source_system} / {r.dataset_id}</td><td className="p-2">{r.method_version}</td></tr>)}</tbody></table></div>
+      {result.next_cursor && <button className="rounded border px-4 py-2" onClick={() => setPage(result.next_cursor)}>Trang tiếp</button>}
+    </>}
+  </main>
+}

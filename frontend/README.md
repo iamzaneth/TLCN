@@ -1,82 +1,8 @@
-# Frontend dashboard
+# Dashboard
 
-React, TypeScript, Vite, Tailwind CSS và Leaflet.
+React, TypeScript, Vite, Leaflet. Hướng dẫn cài/chạy FE–BE: [Chạy từ đầu](../docs/RUN_FROM_SCRATCH.md).
 
-**[Hướng dẫn chạy đầy đủ FE–BE](../docs/dashboard/run-dashboard.md)** là tài liệu
-chính để cài môi trường, chạy server, đổi cổng, kiểm tra proxy và xem bản build.
-
-## Route và dữ liệu
-
-| Route | API |
-| --- | --- |
-| `/` | `/api/live/*`; lịch sử qua Gold trong trang chi tiết |
-| `/admin` | `GET /api/admin/dashboard`, `GET /api/admin/priorities` |
-| `/admin/operations` | `/api/live/*`, `/api/admin/live/summary` |
-| `/admin/emissions` | `/api/admin/emissions/*` |
-| `/{user,admin}/province/:code` | Gold dashboard, daily calendar và environmental snapshot |
-
-Vite dev/preview chuyển tiếp `/api` đến `API_PROXY_TARGET`, mặc định
-`http://127.0.0.1:8000`. Xem [`.env.example`](.env.example).
-Bản build nằm trong `dist/app/`; khi triển khai, máy chủ cần chuyển tiếp `/api/*`
-đến FastAPI và giữ nguyên tiền tố.
-
-Frontend mặc định xem hourly. API dùng UTC; mốc giờ hiển thị theo UTC+7. Bộ lọc
-tỉnh, chỉ số và kỳ dữ liệu được dùng chung cho bản đồ, thẻ, biểu đồ và bảng.
-Truy vấn thời gian có giới hạn, dùng cache ngắn và hủy/bỏ qua request cũ.
-Bảng Priority Areas có năm đánh giá riêng, độc lập khoảng thời gian Historical; truy vấn được thực hiện ở backend. Chọn giờ căn về mốc giờ tròn và các ô bắt đầu/kết thúc không ghi đè nhau. Frontend không đọc GRIB, không tính mật độ và không tự nội suy dữ liệu thiếu.
-
-Khi người dùng quay lại tab, dashboard của cùng phiên còn hiệu lực được giữ nguyên trong lúc profile được kiểm tra lại; thay đổi quyền hoặc trạng thái tài khoản vẫn được áp dụng. Kiểm thử trình duyệt auth-visibility cần môi trường chạy được Vite và Chrome.
-
-Sáu concentration pollutants được phục vụ từ Gold; tất cả đơn vị đọc từ response metadata (bao gồm CO). PM1 và 13 biến môi trường khác được xem ở trang tỉnh, tách khỏi AQI. Admin tách khí tổng cột/AOD và khí tượng thành nhóm riêng.
-Thông tin nguồn và phương pháp mở từ biểu tượng thông tin trên dashboard.
-
-## Cấu trúc code
-
-| Thư mục / tệp | Vai trò |
-| --- | --- |
-| `src/App.tsx` | Chọn route User/Admin; tải trang theo nhu cầu |
-| `src/pages/user/UserDashboard.tsx` | Bản đồ, nồng độ, xu hướng và bảng User |
-| `src/pages/admin/` | KPI, bản đồ, xếp hạng và các tab phân tích |
-| `src/features/dashboard/api/`, `hooks/` | Gọi API, cache, loading, retry và request cũ |
-| `src/features/dashboard/model/` | Đồng bộ bộ lọc, thời gian, đơn vị và thống kê |
-| `src/features/dashboard/components/` | Bộ lọc, KPI, bảng và thông tin nguồn |
-| `src/features/geography/` | Bản đồ Leaflet và tương tác chọn vùng |
-| `src/features/analytics/` | Biểu đồ SVG và xuất biểu đồ |
-| `src/components/ui/` | Điều khiển, trạng thái và xuất dữ liệu dùng chung |
-| `src/index.css` | Tailwind, theme và kiểu Leaflet |
-| `public/data/` | GeoJSON ranh giới và bản đồ nền được phục vụ tĩnh |
-
-## Quy ước giao diện
-
-- Dùng theme token và Tailwind utility đã có; giữ tên class động ở dạng đầy đủ.
-- Giữ các trạng thái loading, lỗi, rỗng và thiếu dữ liệu riêng biệt. Không thay NULL bằng 0.
-- Bản đồ giữ các layer khi đổi bộ lọc. ResizeObserver cập nhật kích thước Leaflet.
-- Màu nồng độ có đơn vị vật lý; không gán mức sức khỏe AQI cho nồng độ thô.
-- CSV xuất giá trị đúng đơn vị và timestamp UTC, không phải chuỗi đã định dạng để hiển thị.
-- Điều khiển chọn vùng/chỉ số hỗ trợ tìm kiếm và bàn phím.
-
-## Tệp bản đồ
-
-Frontend dùng `public/data/vietnam-provinces.geojson` và
-`public/data/world-countries.geojson` ngay từ cùng origin, không cần Python/GIS
-khi chỉ chạy frontend. Bộ dữ liệu có 34 tỉnh/thành; Hoàng Sa thuộc Đà Nẵng (48),
-Trường Sa thuộc Khánh Hòa (56). Bản đồ giữ 36 hình học để hiển thị riêng phần
-đất liền và quần đảo, nhưng dùng mã tỉnh chủ quản để chọn và tra số liệu.
-Không đổi mã tỉnh hoặc đơn giản hóa ranh giới khi chỉ sửa layout.
-
-Bản đồ nền dựa trên [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/),
-không tải image tiles khi pan/zoom. Nếu thay tài sản bản đồ, phải kiểm tra lại
-đường biên chung giữa ranh giới Việt Nam và nền xung quanh.
-
-## Lệnh phát triển
-
-Chạy từ repository root:
-
-```bash
-npm --prefix frontend test
-npm --prefix frontend run lint
-npm --prefix frontend run build
-```
-
-Xem [hướng dẫn dữ liệu và kiểm thử](../scripts/README.md)
-để cài dependencies kiểm thử và chọn đúng bộ kiểm tra Gold/trình duyệt.
+Từ repo root: `npm --prefix frontend ci`, rồi `npm --prefix frontend run dev`.
+Proxy `/api` tới backend qua `API_PROXY_TARGET` (mặc định `http://127.0.0.1:8000`).
+Production build: `npm --prefix frontend run build`; output `frontend/dist/app`.
+Frontend đọc metadata/đơn vị từ API, không tính lại AQI hoặc thay dữ liệu thiếu bằng 0.

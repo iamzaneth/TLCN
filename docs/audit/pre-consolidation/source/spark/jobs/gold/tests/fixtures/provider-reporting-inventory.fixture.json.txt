@@ -1,0 +1,11 @@
+{
+  "inventory_version": "fixture-inventory-v1",
+  "source_system": "waqi",
+  "series": [
+    {
+      "source_location_id": "replace-with-verified-silver-station-id",
+      "active_from": "2024-02-29",
+      "active_until": "2024-03-01"
+    }
+  ]
+}

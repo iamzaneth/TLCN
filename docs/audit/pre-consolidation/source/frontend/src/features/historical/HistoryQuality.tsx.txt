@@ -1,0 +1,22 @@
+import { useEffect, useState } from 'react'
+import { historyRead } from './client'
+type Quality = { dataset_id: string; quality_status: string; days: number; reported_days: number; location_grain: string }
+type Category = { dataset_id: string; source_system: string; method_version: string; category: string | null; days: number }
+export function HistoryQuality({ publication }: { publication: string }) {
+  const [open, setOpen] = useState(false)
+  const [data, setData] = useState<{ quality: Quality[]; categories: Category[] } | null>(null)
+  const [error, setError] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const controller = new AbortController(); setData(null); setError(false)
+    const query = `?publication_id=${encodeURIComponent(publication)}`
+    Promise.all([historyRead<{ rows: Quality[] }>(`quality${query}`, controller.signal), historyRead<{ rows: Category[] }>(`categories${query}`, controller.signal)])
+      .then(([quality, categories]) => { if (!controller.signal.aborted) setData({ quality: quality.rows, categories: categories.rows }) })
+      .catch(() => { if (!controller.signal.aborted) setError(true) })
+    return () => controller.abort()
+  }, [open, publication])
+  return <details className="rounded border p-4" onToggle={event => setOpen(event.currentTarget.open)}><summary>Chất lượng và phân bố AQI ngày</summary>
+    <p className="my-2 text-sm text-muted">Toàn publication, giữ riêng nguồn và phương pháp. Category chỉ lấy từ phương pháp AQI ngày đã lưu; không suy ra cho tháng/năm hay coi là vượt QCVN.</p>
+    {error ? <p role="alert">Chưa tải được thống kê chất lượng.</p> : data ? <div className="grid gap-4 md:grid-cols-2"><ul>{data.quality.map((r, i) => <li key={i}>{r.dataset_id} · {r.location_grain} · {r.quality_status}: {r.reported_days}/{r.days} ngày có giá trị</li>)}</ul><ul>{data.categories.map((r, i) => <li key={i}>{r.dataset_id} · {r.method_version} · {r.category ?? 'Chưa phân loại'}: {r.days} ngày</li>)}</ul></div> : open && <p role="status">Đang tải thống kê…</p>}
+  </details>
+}

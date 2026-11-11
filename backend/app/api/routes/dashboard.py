@@ -14,7 +14,7 @@ router = APIRouter(tags=["dashboard"])
 
 @router.get('/admin/priorities', response_model=PrioritiesResponse, dependencies=[Depends(require_admin)])
 def admin_priorities(request: Request, year: Annotated[int | None, Query(ge=1900, le=2200)] = None):
-    from app.repositories.gold.priorities import priorities
+    from app.repositories.priorities import priorities
     from app.api.routes.gold import checked
     return checked(priorities, request.app.state.gold_repository, year)
 

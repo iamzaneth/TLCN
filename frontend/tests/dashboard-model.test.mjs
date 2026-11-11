@@ -222,7 +222,7 @@ test('daily concentration weighting uses actual sample counts', () => {
 
 test('fixed concentration colors cover six physical pollutants without reusing AQI categories', async () => {
   const { getMapColorScale, concentrationColor } = await import(sourceModule('../src/features/geography/mapColorScale.ts'))
-  const policy = JSON.parse(readFileSync(new URL('../../lakehouse/gold/contracts/concentration-colors-v1.json', import.meta.url), 'utf8'))
+  const policy = JSON.parse(readFileSync(new URL('../../lakehouse/contracts/concentration-colors.json', import.meta.url), 'utf8'))
   assert.equal(policy.unit, 'ug/m3')
   for (const pollutant of ['pm25','pm10','co','no2','so2','o3']) {
     const scale=getMapColorScale(pollutant,{method:'absolute_concentration',breakpoints:policy.breakpoints[pollutant]})

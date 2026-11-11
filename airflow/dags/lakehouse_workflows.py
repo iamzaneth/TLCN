@@ -1,0 +1,141 @@
+"""Shared two-DAG planning; no DAG registration or cloud writes."""
+from datetime import date,timedelta
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+from lakehouse_airflow import spark_command
+from lakehouse_config import resolve_supabase_daily_window
+
+APP='/opt/spark/work-dir/jobs/lakehouse/run.py'
+FROZEN_MOUNTS={
+    Path('/opt/spark/work-dir/landing'):Path('/opt/airflow/lakehouse-mounts/landing'),
+    Path('/opt/spark/work-dir/supabase-sync'):Path('/opt/airflow/lakehouse-mounts/supabase-sync'),
+}
+
+def frozen_mount(path):
+    requested=Path(path)
+    if requested.is_absolute() and '..' not in requested.parts:
+        for base,mount in FROZEN_MOUNTS.items():
+            if base in requested.parents:return base,mount
+    raise ValueError('Frozen staging must be below a read-only Landing or Supabase staging mount')
+
+def build_id(context):return hashlib.sha256((context['dag_run'].dag_id+'|'+context['dag_run'].run_id).encode()).hexdigest()
+def command(args):return spark_command(application=APP,application_args=args,driver_memory='2g')
+
+def activation_command(conf,token):
+    publish=conf.get('publish_gold',True)
+    if type(publish) is not bool:raise ValueError('publish_gold must be boolean')
+    failure=conf.get('fail_before_publication',False)
+    if type(failure) is not bool:raise ValueError('fail_before_publication must be boolean')
+    return command(['--activate-build',token]+([] if publish else ['--validate-only'])+(['--fail-before-pointer'] if failure else []))
+
+def acquire_build_lease(**context):
+    """Serialize complete builds across both DAGs, not just individual MERGEs."""
+    from airflow.models import Variable,Pool,DagRun
+    from airflow.utils.session import create_session
+    owner=dict(dag_id=context['dag_run'].dag_id,run_id=context['dag_run'].run_id)
+    with create_session() as session:
+        session.query(Pool).filter(Pool.pool=='iceberg_writer').with_for_update().one()
+        lock=session.query(Variable).filter(Variable.key=='aq_active_build').one_or_none()
+        if lock:
+            previous=json.loads(lock.get_val())
+            if previous!=owner:
+                # Terminal/missing DagRun state is not proof that its Docker
+                # worker stopped. Ownership must be investigated explicitly.
+                return False
+        Variable.set('aq_active_build',owner,serialize_json=True,session=session)
+    return True
+
+def release_build_lease(**context):
+    from airflow.models import Variable,Pool
+    from airflow.utils.session import create_session
+    owner=dict(dag_id=context['dag_run'].dag_id,run_id=context['dag_run'].run_id)
+    with create_session() as session:
+        session.query(Pool).filter(Pool.pool=='iceberg_writer').with_for_update().one()
+        lock=session.query(Variable).filter(Variable.key=='aq_active_build').one_or_none()
+        if lock and json.loads(lock.get_val())==owner:session.delete(lock)
+
+def landing_plan(conf,token):
+    conf=conf or {}
+    if set(conf)-{'sources','mode','start_date','end_date','chunk_days','gold','publish_gold'}:raise ValueError('Unsupported Landing configuration option')
+    nested=conf.get('gold',{})
+    if not isinstance(nested,dict) or set(nested)-{'start_date','end_date','chunk_days'}:raise ValueError('Unsupported bounded Gold configuration option')
+    for dates in (conf,nested):
+        if ('start_date' in dates)!=('end_date' in dates):raise ValueError('Both bounded source dates are required')
+    sources=conf.get('sources',['geography','waqi','emissions','cams'])
+    if conf.get('mode')=='verify-publication':
+        return dict(build_id=token,static=command(['--publication-rehearsal']),windows=[],activate=command(['--verify-current']))
+    if not isinstance(sources,list) or not sources or any(s not in ('geography','waqi','emissions','cams') for s in sources):raise ValueError('Invalid Landing source selection')
+    mode=conf.get('mode','incremental')
+    if mode not in ('full','incremental'):raise ValueError('mode must be full/incremental')
+    static=[s for s in sources if s!='cams']
+    initial=command(['--sources',','.join(static or ['geography']),'--mode',mode,'--build-id',token])
+    windows=[]
+    if 'cams' in sources:
+        nested_gold=conf.get('gold',{})
+        start=date.fromisoformat(conf.get('start_date',nested_gold.get('start_date','2003-01-01')))
+        end=date.fromisoformat(conf.get('end_date',nested_gold.get('end_date','2026-01-02')))
+        chunk=conf.get('chunk_days',nested_gold.get('chunk_days',14))
+        if start>=end or type(chunk) is not int or not 1<=chunk<=31:raise ValueError('Invalid bounded CAMS scope')
+        while start<end:
+            stop=min(end,start+timedelta(days=chunk))
+            windows.append(command(['--sources','cams','--start',str(start),'--end',str(stop),'--mode',mode,'--build-id',token]));start=stop
+        if len(windows)>1024:raise ValueError('Split backfill into at most 1024 chunks')
+    expected=[s+':full_snapshot' for s in (static or ['geography'])]
+    expected += ['cams:'+c[c.index('--start')+1]+'/'+c[c.index('--end')+1] for c in windows]
+    for c in [initial]+windows:c.extend(['--required-scopes',json.dumps(sorted(expected))])
+    return dict(build_id=token,static=initial,windows=windows,activate=activation_command(conf,token))
+
+def resolve_landing(**context):return landing_plan(context['dag_run'].conf,build_id(context))
+
+def select_plan_list(task_id,key,**context):return context['ti'].xcom_pull(task_ids=task_id)[key]
+
+def resolve_daily(**context):
+    conf=context['dag_run'].conf or {}
+    if set(conf)-{'business_date','reconcile_days','sources','mode','staged_root','publish_gold','fail_before_publication'}:raise ValueError('Unsupported daily configuration option')
+    window=resolve_supabase_daily_window(context['data_interval_end'],conf)
+    business=date.fromisoformat(window['business_date'])
+    lookback=conf.get('reconcile_days',7 if business.weekday()==0 else 1)
+    if type(lookback) is not int or not 1<=lookback<=7:raise ValueError('reconcile_days must be 1..7')
+    sources=conf.get('sources',['waqi','api_ninjas'])
+    if not isinstance(sources,list) or not sources or any(s not in ('waqi','api_ninjas') for s in sources):raise ValueError('Invalid provider source selection')
+    end=date.fromisoformat(window['end_date']);token=build_id(context)
+    mode=conf.get('mode','incremental')
+    if mode not in ('full','incremental'):raise ValueError('mode must be full/incremental')
+    first=date.fromisoformat(os.getenv('AIRFLOW_SUPABASE_START_DATE','2026-11-05'))
+    work=[]
+    for delta in range(lookback,0,-1):
+        start=end-timedelta(days=delta)
+        if not conf.get('business_date') and start<first:continue
+        for source in sources:work.append(dict(source=source,start=str(start),end=str(start+timedelta(days=1)),token=token,mode=mode))
+    expected=['geography:full_snapshot']+['providers:'+w['start']+'/'+w['end']+':'+w['source'] for w in work]
+    for w in work:w['expected']=expected
+    if conf.get('staged_root'):
+        configured=conf['staged_root']
+        for w in work:
+            root=Path(configured[w['source']] if isinstance(configured,dict) else configured)
+            frozen_mount(root)
+            w['staged_root']=str(root)
+    return dict(build_id=token,window=window,work=work,bootstrap=command(['--sources','geography','--build-id',token,'--required-scopes',json.dumps(sorted(expected))]),activate=activation_command(conf,token))
+
+def acquire_provider(source,start,end,token,expected,mode='incremental',staged_root=None):
+    sys.path.insert(0,'/opt/airflow/lakehouse-mounts/jobs/lakehouse')
+    suffix='daily/'+token+'/'+start+'/'+source
+    root=Path('/opt/airflow/provider-staging')/token/start/source
+    if staged_root:
+        requested=Path(staged_root);base,mount=frozen_mount(requested);mount=mount.resolve()
+        local=(mount/requested.relative_to(base)).resolve()
+        if mount not in local.parents:raise ValueError('Frozen staging escapes read-only mount')
+        inventory=json.loads((local/'provider-manifests/inventory.json').read_text())
+        unavailable=(inventory.get('source')==source and inventory.get('availability')=='no_finalized_runs')
+        if inventory['scope_start']!=start or inventory['scope_end']!=end or not (any(r['source']==source for r in inventory['runs']) or unavailable):raise ValueError('Frozen inventory scope/source mismatch')
+        # Spark independently verifies every manifest/raw checksum. This mode
+        # replays frozen real inputs; it does not assert current cloud inventory.
+        provider_root=str(requested)
+    else:
+        from acquire import stage
+        stage(date.fromisoformat(start),date.fromisoformat(end),root/'provider-manifests',source,cache_root='/opt/airflow/lakehouse-mounts/supabase-sync')
+        provider_root='/opt/spark/work-dir/supabase-sync/'+suffix
+    return command(['--sources','providers','--provider-source',source,'--provider-root',provider_root,'--start',start,'--end',end,'--mode',mode,'--build-id',token,'--required-scopes',json.dumps(sorted(expected))])

@@ -14,3 +14,7 @@ class DashboardRepository(Protocol):
 
 class DataSourceUnavailable(Exception):
     """A configured source could not be read; never substitute generated values."""
+
+    def __init__(self, message: str, code: str = 'history_service_unavailable'):
+        super().__init__(message)
+        self.code = code

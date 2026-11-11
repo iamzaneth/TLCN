@@ -1,0 +1,178 @@
+[
+  {
+    "original": "docs/data-architecture/03-gold-schema.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/03-gold-schema.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_LAKEHOUSE_V2_IMPLEMENTATION_STATUS.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_LAKEHOUSE_V2_IMPLEMENTATION_STATUS.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_V2_DAG_PARITY_REPORT.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_V2_DAG_PARITY_REPORT.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_V2_DIMENSIONAL_GOLD_DESIGN.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_V2_DIMENSIONAL_GOLD_DESIGN.md"
+  },
+  {
+    "original": "docs/data-architecture/02-silver-schema.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/02-silver-schema.md"
+  },
+  {
+    "original": "docs/data-architecture/README.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/README.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_LAKEHOUSE_V2_REBUILD_STATUS.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_LAKEHOUSE_V2_REBUILD_STATUS.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_LAKEHOUSE_V2_VALIDATION_REPORT.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_LAKEHOUSE_V2_VALIDATION_REPORT.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_V2_GOLD_SCHEMA_INVENTORY.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_V2_GOLD_SCHEMA_INVENTORY.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_LAKEHOUSE_V2_TARGET_SCHEMA.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_LAKEHOUSE_V2_TARGET_SCHEMA.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_LAKEHOUSE_V2_DAG_DESIGN.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_LAKEHOUSE_V2_DAG_DESIGN.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_V2_IMPLEMENTATION_STATUS.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_V2_IMPLEMENTATION_STATUS.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_LAKEHOUSE_V2_DATA_CONTRACTS.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_LAKEHOUSE_V2_DATA_CONTRACTS.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_V2_TWO_DAG_ARCHITECTURE.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_V2_TWO_DAG_ARCHITECTURE.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_LAKEHOUSE_V2_CLEAN_REBUILD_PLAN.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_LAKEHOUSE_V2_CLEAN_REBUILD_PLAN.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_V2_FUNCTIONAL_PARITY_AUDIT.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_V2_FUNCTIONAL_PARITY_AUDIT.md"
+  },
+  {
+    "original": "docs/data-architecture/01-datasets.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/01-datasets.md"
+  },
+  {
+    "original": "docs/data-architecture/05-live-history-data-contract.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/05-live-history-data-contract.md"
+  },
+  {
+    "original": "docs/data-architecture/04-live-to-history-flow.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/04-live-to-history-flow.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_V2_END_TO_END_VALIDATION.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_V2_END_TO_END_VALIDATION.md"
+  },
+  {
+    "original": "docs/data-architecture/AQ_V2_DASHBOARD_PARITY_REPORT.md",
+    "archive": "docs/audit/pre-consolidation/data-architecture/AQ_V2_DASHBOARD_PARITY_REPORT.md"
+  },
+  {
+    "original": "docs/plans/AQ_LAKEHOUSE_V2_IMPLEMENTATION_PLAN_EN.md",
+    "archive": "docs/audit/pre-consolidation/plans/AQ_LAKEHOUSE_V2_IMPLEMENTATION_PLAN_EN.md"
+  },
+  {
+    "original": "docs/plans/AQ_LAKEHOUSE_OPTIMIZATION_PLAN_V2.md",
+    "archive": "docs/audit/pre-consolidation/plans/AQ_LAKEHOUSE_OPTIMIZATION_PLAN_V2.md"
+  },
+  {
+    "original": "docs/plans/AQ_LAKEHOUSE_V2_BEFORE_AFTER.md",
+    "archive": "docs/audit/pre-consolidation/plans/AQ_LAKEHOUSE_V2_BEFORE_AFTER.md"
+  },
+  {
+    "original": "docs/lakehouse/landing-to-bronze.md",
+    "archive": "docs/audit/pre-consolidation/lakehouse/landing-to-bronze.md"
+  },
+  {
+    "original": "docs/lakehouse/GOLD.md",
+    "archive": "docs/audit/pre-consolidation/lakehouse/GOLD.md"
+  },
+  {
+    "original": "docs/lakehouse/SILVER.md",
+    "archive": "docs/audit/pre-consolidation/lakehouse/SILVER.md"
+  },
+  {
+    "original": "docs/diagrams/README.md",
+    "archive": "docs/audit/pre-consolidation/diagrams/README.md"
+  },
+  {
+    "original": "docs/diagrams/gold/README.md",
+    "archive": "docs/audit/pre-consolidation/diagrams/gold/README.md"
+  },
+  {
+    "original": "docs/diagrams/gold/air_quality_aqi.dbml",
+    "archive": "docs/audit/pre-consolidation/diagrams/gold/air_quality_aqi.dbml"
+  },
+  {
+    "original": "docs/diagrams/gold/emissions.dbml",
+    "archive": "docs/audit/pre-consolidation/diagrams/gold/emissions.dbml"
+  },
+  {
+    "original": "docs/diagrams/gold/overview.dbml",
+    "archive": "docs/audit/pre-consolidation/diagrams/gold/overview.dbml"
+  },
+  {
+    "original": "docs/diagrams/gold/cams_environmental.dbml",
+    "archive": "docs/audit/pre-consolidation/diagrams/gold/cams_environmental.dbml"
+  },
+  {
+    "original": "docs/diagrams/silver/cams.dbml",
+    "archive": "docs/audit/pre-consolidation/diagrams/silver/cams.dbml"
+  },
+  {
+    "original": "docs/diagrams/silver/waqi_api_ninjas.dbml",
+    "archive": "docs/audit/pre-consolidation/diagrams/silver/waqi_api_ninjas.dbml"
+  },
+  {
+    "original": "docs/diagrams/silver/climate_trace.dbml",
+    "archive": "docs/audit/pre-consolidation/diagrams/silver/climate_trace.dbml"
+  },
+  {
+    "original": "docs/architecture/3.7-thiet-ke-luu-tru-du-lieu.md",
+    "archive": "docs/audit/pre-consolidation/architecture/3.7-thiet-ke-luu-tru-du-lieu.md"
+  },
+  {
+    "original": "docs/architecture/3.9-thiet-ke-dwh-gold.md",
+    "archive": "docs/audit/pre-consolidation/architecture/3.9-thiet-ke-dwh-gold.md"
+  },
+  {
+    "original": "docs/architecture/3.2-phan-tich-du-lieu-dau-vao.md",
+    "archive": "docs/audit/pre-consolidation/architecture/3.2-phan-tich-du-lieu-dau-vao.md"
+  },
+  {
+    "original": "docs/architecture/3.9-thiet-ke-du-lieu-phuc-vu-phan-tich.md",
+    "archive": "docs/audit/pre-consolidation/architecture/3.9-thiet-ke-du-lieu-phuc-vu-phan-tich.md"
+  },
+  {
+    "original": "docs/architecture/supabase-daily-to-gold.md",
+    "archive": "docs/audit/pre-consolidation/architecture/supabase-daily-to-gold.md"
+  },
+  {
+    "original": "docs/data/data-dictionary.md",
+    "archive": "docs/audit/pre-consolidation/data/data-dictionary.md"
+  },
+  {
+    "original": "docs/airflow/daily-supabase-pipeline.md",
+    "archive": "docs/audit/pre-consolidation/airflow/daily-supabase-pipeline.md"
+  },
+  {
+    "original": "docs/operations/RUN.md",
+    "archive": "docs/audit/pre-consolidation/operations/RUN.md"
+  }
+]

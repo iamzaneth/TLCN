@@ -1,0 +1,1352 @@
+{
+  "archive_entries": 200,
+  "archive_problems": [],
+  "deleted_import_references": [],
+  "retired_files": 39,
+  "retired_test_functions": 200,
+  "preserved_by_name": 56,
+  "test_coverage_gate": "INCOMPLETE",
+  "files": [
+    {
+      "path": "airflow/tests/test_gold_full_scope.py",
+      "archive": "docs/audit/pre-consolidation/source/airflow/tests/test_gold_full_scope.py.txt",
+      "tests": [
+        {
+          "name": "test_empty_trigger_defaults_to_all_real_silver_and_reset",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_explicit_safe_smoke_override_preserves_defaults",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_partial_date_override_is_rejected",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_empty_or_naive_source_bounds_block_reset",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_vietnam_day_includes_final_instantaneous_endpoint_day",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_out_of_range_rebuild_is_rejected_before_reset",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "airflow/tests/test_gold_only_config.py",
+      "archive": "docs/audit/pre-consolidation/source/airflow/tests/test_gold_only_config.py.txt",
+      "tests": [
+        {
+          "name": "test_nonoverlapping_end_exclusive_chunks",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_refuses_source_namespace_and_unsafe_names",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_unsupported_overwrite_is_not_silently_ignored",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_invalid_scope_and_chunk_budget",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_explicit_gold_target_keeps_production_choice_available",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "airflow/tests/test_lakehouse_config.py",
+      "archive": "docs/audit/pre-consolidation/source/airflow/tests/test_lakehouse_config.py.txt",
+      "tests": [
+        {
+          "name": "test_full_landing_run_builds_five_isolated_batches",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_full_landing_gold_requires_cams_scope",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_full_landing_gold_splits_the_entire_scope_for_airflow_mapping",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_full_landing_gold_rejects_too_many_mapped_tasks",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_full_landing_gold_rejects_invalid_chunk_days",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_historical_waqi_defaults_to_silver_only",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_admin_cannot_be_forced_into_gold",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_cams_gold_requires_scope",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_one_missing_hour_is_allowed_by_default_policy",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_invalid_missing_hour_limit_is_rejected",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_empty_ui_trigger_runs_all_sources_through_hourly_gold",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_retry_reuses_identity_but_new_run_gets_new_batches",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_overrides_keep_defaults_and_can_disable_gold",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_admin_priorities.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_admin_priorities.py.txt",
+      "tests": [
+        {
+          "name": "test_complete_native_samples_are_ranked_and_ties_use_competition_rank",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_hourly_and_mixed_contracts_and_missing_scope",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_future_year_is_never_ranked",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_priorities_returns_published_provinces_and_independent_year",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_dashboard_aqi_averages.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_dashboard_aqi_averages.py.txt",
+      "tests": [
+        {
+          "name": "test_mean_preserves_zero_missing_and_fraction",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_monthly_uses_unique_valid_daily_aqi",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_yearly_equal_month_weights_and_year_isolation",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_dashboard_history_performance.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_dashboard_history_performance.py.txt",
+      "tests": [
+        {
+          "name": "test_all_six_pollutants_share_one_scan_and_narrow_projection",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_monthly_preserves_weighted_daily_statistics_and_complete_month_pages",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_row_cursors_do_not_duplicate_segment_pages",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_expert.py",
+      "archive": "Git HEAD",
+      "tests": [
+        {
+          "name": "test_aqi_monthly_statistics_and_annual_equal_month_weight",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_gas_etl.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_gas_etl.py.txt",
+      "tests": [
+        {
+          "name": "test_real_gas_density_before_province_aggregation",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_missing_q_file_produces_nulls_and_explicit_reason",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_gold.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_gold.py.txt",
+      "tests": [
+        {
+          "name": "test_manifest_resolved_once_and_snapshot_pinned",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_missing_hourly_parquet_never_falls_back_to_gold",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_compatibility_dashboard_rejects_mixed_time_semantics",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_out_of_scope_rejected",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_gold_dashboard_calendar.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_gold_dashboard_calendar.py.txt",
+      "tests": [
+        {
+          "name": "test_daily_aqi_is_not_recalculated_zero_is_valid",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_ambiguous_daily_series_rejected",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_gold_outage_503_no_fallback",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_environmental_requires_manifest_snapshot",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_environmental_dashboard_preserves_signed_values_units_scope_and_snapshot_pins",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_environmental_monthly_uses_real_sample_sums_not_a_mean_of_daily_means",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_environmental_dashboard_rejects_ambiguous_or_unverified_values",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_missing_environmental_snapshot_or_non_cams_source_never_borrows_data",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_environmental_dashboard_merges_into_both_dto_shapes_without_changing_aqi",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_environmental_catalog_keeps_groups_available_across_query_gaps_without_borrowing_values",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_environmental_catalog_does_not_claim_unpublished_tables_or_invalid_units",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_gold_history.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_gold_history.py.txt",
+      "tests": [
+        {
+          "name": "test_three_chunks_snapshot_pin_and_missing",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_monthly_uses_daily_sufficient_statistics",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_incompatible_method_geometry_rejected",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_overlapping_manifest_rejected_before_query",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_source_selection_default_bounds_exclude_other_sources",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_invalid_daily_bounds_rejected_even_outside_published_scope",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_method_selection_is_explicit_and_withdrawal_keeps_source_identity",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_gold_model_aqi.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_gold_model_aqi.py.txt",
+      "tests": [
+        {
+          "name": "test_exact_publication_identity_and_missing_values",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_missing_fact_or_monthly_keeps_aqi_missing",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_duplicate_model_fact_is_rejected",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_distribution_counts_materialized_model_categories_once",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_missing_method_not_replaced_by_reference",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_model_read_uses_pinned_fact_and_dimensions",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_retired_model_method_rejected_before_query",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_retired_calendar_method_rejected_before_query",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_gold_projection.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_gold_projection.py.txt",
+      "tests": [
+        {
+          "name": "test_daily_keyset_pins_snapshot",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_no_stale_projection",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_failure_is_not_hidden",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_existing_cursor_keeps_canonical_pagination_after_projection_arrives",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_gold_scaling.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_gold_scaling.py.txt",
+      "tests": [
+        {
+          "name": "test_hourly_1200_segments_are_bounded_and_pagination_pins_timeline",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_monthly_batches_do_not_split_months",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_small_legacy_cursor_remains_readable",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_v2_reader_rejects_missing_reference",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_aggregate_scans_bounded_and_no_daily_rows_downloaded",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_quality_batches_preserve_unknown_collection_and_missing_types",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_live.py",
+      "archive": "Git HEAD",
+      "tests": [
+        {
+          "name": "test_provider_gold_channel_is_explicit_and_uses_timeline",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "backend/tests/test_parquet_hourly.py",
+      "archive": "docs/audit/pre-consolidation/source/backend/tests/test_parquet_hourly.py.txt",
+      "tests": [
+        {
+          "name": "test_hourly_intermediate_slots_cache_and_null_aqi",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_daily_coverage_and_weight",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_duplicates_and_utc",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_hourly_api_and_admin",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_real_grib_conversion_and_immutable_publication",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_hourly_analytics_bounds",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_unit_and_cadence_validation",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_default_resolution_offset_bounds_and_legacy_decimation",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_admin_annual_projection_weights_valid_source_samples",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_admin_projection_does_not_rank_partial_year",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_aggregated_cache_copies_isolate_quality_and_counts",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_quality_reason_dictionary_is_not_a_numeric_analytics_metric",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "scripts/test_gold_history.py",
+      "archive": "docs/audit/pre-consolidation/source/scripts/test_gold_history.py.txt",
+      "tests": []
+    },
+    {
+      "path": "scripts/test_gold_metric_withdrawal.py",
+      "archive": "docs/audit/pre-consolidation/source/scripts/test_gold_metric_withdrawal.py.txt",
+      "tests": []
+    },
+    {
+      "path": "scripts/test_gold_operations.py",
+      "archive": "docs/audit/pre-consolidation/source/scripts/test_gold_operations.py.txt",
+      "tests": []
+    },
+    {
+      "path": "scripts/test_gold_pipeline.py",
+      "archive": "docs/audit/pre-consolidation/source/scripts/test_gold_pipeline.py.txt",
+      "tests": []
+    },
+    {
+      "path": "scripts/test_gold_timeline_recovery.py",
+      "archive": "docs/audit/pre-consolidation/source/scripts/test_gold_timeline_recovery.py.txt",
+      "tests": []
+    },
+    {
+      "path": "scripts/tests/test_medallion.py",
+      "archive": "docs/audit/pre-consolidation/source/scripts/tests/test_medallion.py.txt",
+      "tests": [
+        {
+          "name": "test_unknown_and_empty_sources_have_no_invented_normalization",
+          "matching_active_names": [
+            "scripts/tests/test_inventory.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_corrupt_json_and_csv_are_rejected",
+          "matching_active_names": [
+            "scripts/tests/test_inventory.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_symlinks_are_not_ingested",
+          "matching_active_names": [
+            "scripts/tests/test_inventory.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_hourly_contract_preserves_legacy",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_independent_failures_and_empty_sources",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_registry_never_guesses_emission_units_or_relabels_waqi",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_failed_native_source_blocks_shared_native_publication",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/bronze/tests/test_supabase_manifest.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/bronze/tests/test_supabase_manifest.py.txt",
+      "tests": [
+        {
+          "name": "test_verified_inventory_and_stable_fingerprint",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_supabase_manifest.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_changed_raw_or_manifest_is_rejected",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_supabase_manifest.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_cross_run_path_is_rejected",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_supabase_manifest.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_storage_get_retries_transient_transport_error",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_supabase_manifest.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_storage_get_does_not_retry_permanent_http_error",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_supabase_manifest.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_staged_get_reads_only_validated_relative_path",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_supabase_manifest.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_aqi.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_aqi.py.txt",
+      "tests": [
+        {
+          "name": "test_reference_checksum",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_all_breakpoints_and_terminal_cutoff",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_half_up_and_invalid",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_pdf_nowcast_example_page8",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_pdf_hourly_example_page8",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_pdf_daily_example_page9",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_nowcast_half_branch_missing_ages",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_gaps_are_time_windows",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_3h_and_snapshots_never_reference",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_pm_required_ties_and_colors",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_daily_complete_local_boundary_and_ozone_midnight",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_pdf_o3_8h_max_page7",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_version_and_invalidation",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_cams_reset.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_cams_reset.py.txt",
+      "tests": [
+        {
+          "name": "test_cams_reset_does_not_target_native_release",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_retry_discovers_registry_after_dimensions_were_deleted",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_refuses_mixed_source_release_or_timeline",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_refuses_native_outputs_owned_by_cams",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_contracts.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_contracts.py.txt",
+      "tests": [
+        {
+          "name": "test_late_hour_invalidates_next_local_day_and_month",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_24_hour_spine_including_leap_day",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_spatial_contract.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_intersection_denominator_and_partial_domain",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_spatial_contract.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_historical_projection.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_historical_projection.py.txt",
+      "tests": [
+        {
+          "name": "test_correction_withdrawal_rollback_and_replay",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_model_aqi.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_model_aqi.py.txt",
+      "tests": [
+        {
+          "name": "test_constant_linear_and_nonlinear",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_model_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_strict_endpoints_and_lineage",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_model_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_reference_unchanged_future_gate_and_pm_nowcast",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_model_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_daily_25_endpoints_boundaries_and_deletion",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_model_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_wrong_vertical_support_and_missing_pm_idempotency",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_model_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_disjoint_corrections_do_not_rebuild_intervening_years",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_model_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_unavailable_interval_cannot_report_early_aqi",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_model_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_correction_affects_adjacent_intervals",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_model_aqi.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_model_materialization.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_model_materialization.py.txt",
+      "tests": [
+        {
+          "name": "test_real_builder_lineage_daily_hourly_and_replay",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_deleted_endpoint_invalidates_both_intervals_and_daily",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_full_nowcast_halo_is_used_but_never_published_as_intervals",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_provider_aqi.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_provider_aqi.py.txt",
+      "tests": [
+        {
+          "name": "test_waqi_keeps_actual_observation_clock_and_station_profile",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_ninjas_never_fabricates_actual_observation_clock",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_fractional_provider_subindex_is_preserved_without_rounding",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_release_scope.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_release_scope.py.txt",
+      "tests": [
+        {
+          "name": "test_36_endpoints_yield_only_24_published_source_hours",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_aware_offsets_are_converted_without_relabeling",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_pilot_timeline_cannot_activate_in_production_namespace",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_retention.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_retention.py.txt",
+      "tests": [
+        {
+          "name": "test_input_rollback_registry_head_and_tags_are_never_candidates",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_incomplete_inventory_and_unknown_release_fail_closed",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_recent_stage_is_held_for_review_not_deleted",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_serving_registry_snapshot_is_protected",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_schema_compatibility.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_schema_compatibility.py.txt",
+      "tests": [
+        {
+          "name": "test_append_migration_order_is_safe_for_named_writes",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_type_change_and_missing_columns_still_fail",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_extra_columns_are_not_silently_ignored",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_six_pollutant_model.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_six_pollutant_model.py.txt",
+      "tests": [
+        {
+          "name": "test_six_hourly_components_and_seven_daily_bases",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_six_pollutant_model.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_each_gas_can_dominate",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_six_pollutant_model.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_retired_method_is_rejected_without_mutating_estimates",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_six_pollutant_model.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_incomplete_ozone_window_cannot_enter_daily_maximum",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_six_pollutant_model.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_missing_gas_endpoint_is_not_filled",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_six_pollutant_model.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_wrong_gas_vertical_support_remains_ineligible",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_six_pollutant_model.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_missing_pm_still_blocks_overall_even_with_valid_gases",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_six_pollutant_model.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_new_row_builder_materializes_full_profile",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_source_contracts.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_source_contracts.py.txt",
+      "tests": [
+        {
+          "name": "test_unknown_actual_clock_never_uses_collection_or_schedule",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_3h_hourly_instantaneous_and_provider_never_become_means",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_complete_future_hourly_and_midnight_o3",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_ninjas_unknown_observation_and_verified_units",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_waqi_iaqi_is_not_concentration",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/gold/tests/test_timeline.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/gold/tests/test_timeline.py.txt",
+      "tests": [
+        {
+          "name": "test_three_chunks_cross_year_correction_and_missing",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_incompatible_lane_never_overwrites",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_overlap_splits_preserves_deletion_scope",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_dictionary_encoding_preserves_scopes_snapshots_and_v1",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_missing_catalog_reference_rejected",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/silver/tests/test_cams_cube.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/silver/tests/test_cams_cube.py.txt",
+      "tests": [
+        {
+          "name": "test_hourly_analysis_keeps_real_instants",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_grib_contract.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_aligns_surface_and_hybrid_sections_by_ordered_coordinates",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_grib_contract.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_rejects_different_coordinate_order",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_grib_contract.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_rejects_different_times",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_grib_contract.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_rejects_unverified_grid",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_grib_contract.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_gas_concentration_and_humidity_remain_distinct",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_grib_contract.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_migration_adds_only_missing_arrays_and_can_be_repeated",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_migrated_column_order_preserves_each_variable_and_lineage",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_schema_sql_and_driver_use_same_twenty_arrays",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_twenty_streams_write_aligned_chunks_with_all_arrays",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_conversion_preserves_source_arrays_and_repeats_identically",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_bad_unit_never_reaches_standard_cube",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_invalid_density_input_never_writes_concentration",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_rejects_file_checksum_size_and_bronze_path_mismatch",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_valid_time_preserves_utc_instant_and_checks_reference_and_step",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_grib_contract.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_rejects_old_fourteen_file_batch",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_rejects_model_field_at_wrong_level",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_rejects_unexpected_parameter",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/silver/tests/test_cams_physics.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/silver/tests/test_cams_physics.py.txt",
+      "tests": [
+        {
+          "name": "test_linear_conversions",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_independent_half_and_full_pressure",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_virtual_temperature_and_density",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_each_gas_uses_local_density_kelvin_and_no_column_conversion",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_zero_pm_is_a_valid_concentration",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_grib_coefficients_take_precedence_when_another_model_field_has_no_pv",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_prefers_grib_and_rejects_wrong_or_malformed_coefficients",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_accepts_quantized_2013_to_2016_grib_a_coefficients",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_invalid_meteorology_and_missing_values",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        },
+        {
+          "name": "test_missing_fields_shapes_coefficients_and_units_fail_closed",
+          "matching_active_names": [
+            "spark/jobs/lakehouse/tests/test_cams_physics.py"
+          ],
+          "status": "NAME_MATCH_REVIEW_ASSERTIONS"
+        }
+      ]
+    },
+    {
+      "path": "spark/jobs/silver/tests/test_supabase_transform.py",
+      "archive": "docs/audit/pre-consolidation/source/spark/jobs/silver/tests/test_supabase_transform.py.txt",
+      "tests": [
+        {
+          "name": "test_manifest_links_raw_and_skips_non_json_failed_response",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_aqi_rejects_fraction_negative_nan_and_overflow",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_conflicting_retry_is_rejected",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_ninjas_keeps_aqi_separate_and_unconfirmed_unit_null",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_waqi_uses_observation_time_and_keeps_missing_optional_value",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        },
+        {
+          "name": "test_waqi_latest_collection_wins_for_repeated_observation_clock",
+          "matching_active_names": [],
+          "status": "REQUIRES_SEMANTIC_REVIEW"
+        }
+      ]
+    }
+  ]
+}

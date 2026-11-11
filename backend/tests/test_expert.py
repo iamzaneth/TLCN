@@ -95,7 +95,7 @@ def test_timezone_month_boundary():
     assert s['points'][11]['value'] is None
 
 
-def test_aqi_monthly_statistics_and_annual_equal_month_weight():
+def test_aqi_monthly_statistics_and_annual_daily_weight():
     data = sample()
     for row in data.dashboard_trend_records:
         row.aqi = row.pm25
@@ -104,10 +104,12 @@ def test_aqi_monthly_statistics_and_annual_equal_month_weight():
     series = result['series'][0]
     assert series['unit'] == 'AQI'
     assert series['points'][1]['value'] is None
-    assert series['annual'][1]['mean'] == 16.5
+    assert series['annual'][1]['mean'] == pytest.approx((31*11+sum(range(12,23)))/42)
+    assert series['annual'][1]['valid_days'] == 42
+    assert series['annual'][1]['sum_daily_aqi'] == 528
     assert series['annual'][0]['n'] == 11
     assert series['annual'][0]['expected'] == 12
-    assert series['comparison']['b']['mean'] == 16.5
+    assert series['comparison']['b']['mean'] == pytest.approx(528/42)
     assert result['metadata']['metrics']['aqi']['quantity'] == 'index'
 
 

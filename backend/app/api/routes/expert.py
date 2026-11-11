@@ -35,7 +35,7 @@ def catalog(request: Request, response: Response, service=Depends(get_dashboard_
         start=start,end=end,
         locations=[dict(code=p.province_code,name=p.province_name) for p in data.province_snapshots],
         metrics={m:v.model_dump(by_alias=True) for m,v in metric_catalog(meta).items() if v.unit},
-        limitations=['Phân tích giá trị tháng từ CAMS. AQI tháng = trung bình AQI ngày hợp lệ; AQI năm = trung bình các AQI tháng hợp lệ, mỗi tháng trọng số bằng nhau. Kỳ thiếu chỉ phản ánh các tháng có dữ liệu trong khoảng chọn.'])
+        limitations=['Phân tích giá trị tháng từ CAMS. AQI tháng = trung bình AQI ngày hợp lệ; AQI năm = trung bình các AQI ngày hợp lệ, mỗi ngày trọng số bằng nhau. Kỳ thiếu chỉ phản ánh các tháng có dữ liệu trong khoảng chọn.'])
 
 
 @router.post('/analysis')

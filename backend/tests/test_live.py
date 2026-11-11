@@ -107,6 +107,8 @@ def test_polygon_holes_shared_boundaries_and_declared_names(tmp_path):
 @pytest.mark.anyio
 async def test_api_contract_filtering_outage_and_gold_separation(live_service):
     app = create_app(Settings())
+    from app.api.auth import require_admin
+    app.dependency_overrides[require_admin] = lambda: {"role": "admin", "is_active": True}
     app.state.live_service = live_service
     app.state.gold_repository.client = Mock()
     app.state.gold_repository.client.query.side_effect = AssertionError('Live must not query Gold')
@@ -141,16 +143,15 @@ def test_connection_configuration_secrets_hidden():
         LiveRepository(Settings()).connect()
 
 
-@pytest.mark.anyio
-async def test_provider_gold_channel_is_explicit_and_uses_timeline(monkeypatch):
-    from app.api.routes.gold import provider_history_repository
-    from starlette.requests import Request
+def test_provider_history_uses_one_clean_publication_repository():
+    from app.repositories.history import HistoryRepository
     app = create_app(Settings())
-    request = Request({'type':'http','app':app})
-    provider = provider_history_repository(request)
-    assert provider.serving.channel == 'provider_air_quality'
-    assert app.state.gold_repository.channel == 'air_quality'
-    assert provider.client is app.state.gold_repository.client
+    assert isinstance(app.state.gold_repository, HistoryRepository)
+    assert not hasattr(app.state.gold_repository, 'channel')
+    paths=app.openapi()['paths']
+    assert '/api/history/series' in paths
+    assert '/api/gold/provider/history' in paths
+    assert '/api/gold/native/waqi/stations' in paths
 
 
 def test_manifest_links_original_query_coordinates_and_does_not_accept_mismatched_records():

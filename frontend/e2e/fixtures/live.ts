@@ -39,6 +39,9 @@ export async function liveFixture(page: Page) {
       if(route.request().headers()['if-none-match']===etag) {metrics.notModified++;return route.fulfill({status:304,headers:{ETag:etag}})}
       return route.fulfill({headers:{ETag:etag},json:{locations:records,total:records.length,limit:1000,offset:0,generated_at_utc:new Date().toISOString()}})
     }
+    if(path.startsWith('/api/live/locations/') && path.endsWith('/insights')) {
+      return route.fulfill({json:{category:null,summary:null,health_guidance:null,dominant_pollutant:null,caveat:null,scale:'provider',observed_at_utc:null,collected_at_utc:null}})
+    }
     if(path.startsWith('/api/live/locations/')) {
       metrics.detail++
       const record=records.find(l=>l.id===decodeURIComponent(path.split('/').pop()!))!
@@ -46,7 +49,8 @@ export async function liveFixture(page: Page) {
       return route.fulfill({json:detail})
     }
     if(path==='/api/admin/live/summary') return route.fulfill({json:{generated_at_utc:new Date().toISOString(),providers:['waqi','api_ninjas'].map(source=>({source,configured:source==='waqi'?1:2,available:source==='waqi'?1:2,fresh:source==='waqi'?1:2,stale:0,unavailable:0,partially_valid:0,invalid:0,geographic_issues:source==='waqi'?0:1,latest_successful_collection_utc:new Date().toISOString(),latest_run_status:'succeeded',expected_records:source==='waqi'?1:2,successful_records:source==='waqi'?1:2,failed_records:0})),diagnostics:[mismatch]}})
-    metrics.gold++
+    if(path.startsWith('/api/public/emissions/')) return route.fulfill({json:{years:[],sectors:[]}})
+    if(path.startsWith('/api/gold/')||path==='/api/dashboard'||path==='/api/admin/dashboard') metrics.gold++
     if(path==='/api/dashboard'||path==='/api/admin/dashboard') return route.fulfill({json:{provinceSnapshots:[{provinceCode:'01',provinceName:'Hà Nội',aqi:42,status:null,pm25:10,pm10:20},{provinceCode:'48',provinceName:'Đà Nẵng',aqi:68,status:null,pm25:12,pm10:25}],dashboardTrendRecords:[],emissionRecords:[],emissionSectors:[],priorityAreas:[],annualProvinceSummaries:[],metadata:{source:'cams',publishedTimelineId:'gold-pinned',compatibilityId:'cams-test',generation:'pinned',timezone:'Asia/Ho_Chi_Minh',availableYears:[],metrics:{},cadenceHours:1}}})
     return route.fulfill({status:503,json:{detail:'No published fixture for this optional Gold scope'}})
   })

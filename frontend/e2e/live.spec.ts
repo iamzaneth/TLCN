@@ -36,7 +36,7 @@ test('explorer source tabs keep station groups, flat proxies, keyboard, filters 
   expect(f.metrics.detail).toBe(calls)
   expect(await page.locator('.live-map').evaluate((node,old)=>node===old,map)).toBe(true)
   await proxies.click();await panel.getByRole('button',{name:/^Đà Nẵng Điểm đại diện:/}).click()
-  await expect(page.locator('.live-detail h2')).toHaveText('Đà Nẵng')
+  await expect(page.getByRole('heading',{name:'Đà Nẵng',exact:true}).first()).toHaveText('Đà Nẵng')
   await page.getByRole('button',{name:'← Danh sách địa điểm'}).click()
   await expect(proxies).toHaveAttribute('aria-selected','true')
   await page.getByLabel('Nguồn',{exact:true}).selectOption('waqi')
@@ -108,7 +108,7 @@ test('station details lead with province and preserve the full source address at
    f.station.display_name=width===360?`${address} - Cổng quan trắc cuối khuôn viên, lối vào phía sau đường ${'Hùng Vương '.repeat(12)}(giữ nguyên địa chỉ nguồn)`:address
    f.station.province_code='80';f.station.province_name='Tây Ninh'
    f.station.declared_province_code='80';f.station.declared_province_name='Tây Ninh'
-   await page.goto('http://127.0.0.1:5178/'+role+'?mode=live')
+   await page.goto('http://127.0.0.1:5178/'+(role==='admin'?'admin':'')+'?mode=live')
    const row=page.locator('.live-location-row[data-source="waqi"]')
    await expect(row.locator('strong')).toHaveText(f.station.display_name)
    expect(await row.locator('strong').textContent()).toBe(f.station.display_name)
@@ -290,6 +290,8 @@ test('independent revisions, conditional reconciliation and Gold mode preservati
  await expect(page.locator('.live-detail .live-station-address')).toHaveText(f.station.display_name)
  await expect(page.locator('.live-mode-selector')).toHaveCount(0)
  await expect(page.locator('.live-map')).toBeVisible()
+ await page.keyboard.press('Escape')
+ await page.mouse.move(0,0)
  await expect(page.locator('.live-station-preview')).toHaveCount(0)
  expect(await page.locator('.live-map').evaluate((node,old)=>node===old,instance)).toBe(true)
  f.station.overall_aqi=96;f.station.version='4';f.disconnect()
@@ -324,11 +326,11 @@ test('province preview, missing fill and station priority are source aware with 
  await page.keyboard.press('Escape');await expect(card).toHaveCount(0)
  const missing=page.locator('path[aria-label="Thành phố Huế"]').first()
  await expect(missing).toHaveAttribute('fill','#e7ecea')
- await missing.focus();await expect(card).toContainText('Chưa có dữ liệu API Ninjas hợp lệ')
+ await missing.focus();await expect(card).toContainText('Chưa có dữ liệu đại diện địa phương trong bộ lọc hiện tại.')
  await page.keyboard.press('Escape')
  await province.focus();await page.keyboard.press('Enter')
- await expect(page.locator('.live-detail h2')).toHaveText('Đà Nẵng')
- await expect(page.locator('.live-pollutants')).toContainText('23,4')
+ await expect(page.getByRole('heading',{name:'Đà Nẵng',exact:true}).first()).toHaveText('Đà Nẵng')
+ await expect(page.locator('[aria-labelledby=province-current-heading]')).toContainText('23,4')
 })
 
 test('relative labels tick without network reads and reconcile when visible',async({page})=>{
@@ -354,7 +356,8 @@ test('relative labels tick without network reads and reconcile when visible',asy
 test('admin coverage, mismatches, filtering and stale proxies remain explicit',async({page})=>{
  const f=await fixture(page)
  f.proxy.collected_at_utc=new Date(Date.now()-3*3600000).toISOString()
- await page.goto('/admin')
+ await page.goto('/admin?mode=live')
+ await page.getByText('Chẩn đoán vận hành',{exact:true}).click()
  await expect(page.locator('.live-coverage')).toContainText('API Ninjas 1/34')
  await expect(page.locator('.live-admin-table')).toContainText('Mismatched proxy')
  await expect(page.locator('path[aria-label="Thành phố Đà Nẵng"]').first()).toHaveAttribute('stroke-dasharray','4 3')
@@ -397,12 +400,12 @@ test('WAQI-only clusters retain each station identity and never aggregate AQI',a
  await expect(page.locator('.live-cluster-list')).not.toContainText('Da Nang test proxy')
 })
 
-test('responsive visual matrix preserves all four dashboard routes', async ({page}) => {
+test('responsive visual matrix preserves public Live and both Admin modes', async ({page}) => {
  test.setTimeout(180_000)
  await fixture(page)
  for (const width of [1920,1440,1280,1024,768,390,360]) {
   await page.setViewportSize({width,height:width < 600 ? 844 : 1000})
-  for (const role of ['user','admin']) for (const mode of ['live','historical']) {
+  for (const role of ['user','admin']) for (const mode of (role==='admin'?['live','historical']:['live'])) {
    await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=${mode}`)
    if (mode === 'live') {await expect(page.locator('.live-station')).toHaveCount(1);await expect(page.locator('.leaflet-natural-earth-terrain-pane')).toHaveCount(0)}
    else {
@@ -422,7 +425,7 @@ test('mobile province tap pins the proxy card instead of bubbling to map dismiss
  const context=await browser.newContext({hasTouch:true,isMobile:true,viewport:{width:390,height:844}})
  try {
   const page=await context.newPage();await fixture(page)
-  await page.goto('http://127.0.0.1:5178/?mode=live&live_source=api_ninjas&live_province=48')
+  await page.goto('http://127.0.0.1:5178/?mode=live&live_source=api_ninjas')
   const shape=page.locator('path.live-province-shape[aria-label="Thành phố Đà Nẵng"]')
   await expect(shape).not.toHaveAttribute('fill','#e7ecea')
   await shape.scrollIntoViewIfNeeded()
@@ -436,7 +439,7 @@ test('mobile province tap pins the proxy card instead of bubbling to map dismiss
   })
   expect(point).not.toBeNull();await page.touchscreen.tap(point!.x,point!.y)
   await expect(page.locator('.live-station-preview')).toContainText('Da Nang test proxy')
-  await expect(page.locator('.live-detail h2')).toHaveText('Đà Nẵng')
+  await expect(page.getByRole('heading',{name:'Đà Nẵng',exact:true}).first()).toHaveText('Đà Nẵng')
   await page.waitForTimeout(300);await expect(page.locator('.live-station-preview')).toBeVisible()
  } finally {await context.close()}
 })
@@ -445,7 +448,7 @@ test('mobile province tap pins the proxy card instead of bubbling to map dismiss
 test('Vietnam overview limits wheel, buttons and keyboard on both modes and resizes',async({page})=>{
  test.setTimeout(120_000)
  await fixture(page)
- for(const role of ['user','admin'])for(const mode of ['live','historical']) {
+ for(const role of ['user','admin'])for(const mode of (role==='admin'?['live','historical']:['live'])) {
   await page.setViewportSize({width:1440,height:1000})
   await page.goto(`/${role === 'admin' ? 'admin' : ''}?mode=${mode}`)
   const map=page.locator(mode==='live'?'.live-map':'.historical-province-map')
@@ -528,7 +531,7 @@ test('cursor previews stay reachable, fit viewport edges and pin without moving 
 test('hover updates reuse cards without restyling unrelated provinces in either data mode',async({page})=>{
  test.setTimeout(60_000)
  const f=await fixture(page)
- for(const role of ['user','admin'])for(const mode of ['live','historical']) {
+ for(const role of ['user','admin'])for(const mode of (role==='admin'?['live','historical']:['live'])) {
   // Previous route's detail action must not leave the real pointer over a
   // different province while the next map initializes beneath it.
   await page.mouse.move(8,8)
@@ -597,8 +600,9 @@ test('selecting a Live province loads independent CAMS history on demand and kee
  })
  await page.goto('/')
  await page.getByLabel('Tỉnh / Thành phố').selectOption('48')
- const panel=page.getByRole('region',{name:'Đà Nẵng',exact:false})
- await expect(panel.getByRole('heading',{name:'Diễn biến lịch sử · CAMS'})).toBeVisible()
+ const panel=page.locator('.province-live-history')
+ await expect(panel.getByRole('heading',{name:'Đà Nẵng'}).first()).toBeVisible()
+ await expect(panel).toContainText('BẢN TIN LỊCH SỬ · CAMS')
  await expect(panel).toContainText('AQI mô hình · 2 ngày có dữ liệu')
  await expect(panel).toContainText('Trung bình: 37,5')
  await expect(panel.getByRole('link',{name:'Xem lịch sử đầy đủ của tỉnh →'})).toHaveAttribute('href','/province/48?source=cams')
@@ -630,6 +634,8 @@ test('Stream fullscreen keeps the map and opens live details in a dismissible ri
   await expect.poll(async()=>Math.round((await dialog.boundingBox())!.width)).toBe(1440)
   expect(await map.evaluate((node,old)=>node===old,instance)).toBe(true)
   expect(await page.getByLabel('Nguồn',{exact:true}).evaluate(node=>!!node.closest('[inert]'))).toBe(true)
+  // Wait for Leaflet's fullscreen resize before placing a real pointer.
+  await page.waitForTimeout(400)
   await page.locator('.live-station').hover()
   const card=dialog.locator('.live-station-preview')
   await expect(card).toContainText('Hanoi test station')

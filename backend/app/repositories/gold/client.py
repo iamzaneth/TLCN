@@ -33,7 +33,8 @@ class TrinoClient:
                 self.last_stats=page.get('stats',self.last_stats)
                 self.last_query_id=page.get('id',self.last_query_id)
                 if page.get('error'):
-                    raise DataSourceUnavailable('Trino query failed: '+page['error'].get('errorName','unknown'))
+                    error=page['error'].get('errorName','unknown')
+                    raise DataSourceUnavailable('Trino query failed: '+error, 'history_schema_not_initialized' if error in ('TABLE_NOT_FOUND','SCHEMA_NOT_FOUND') else 'history_service_unavailable')
                 if page.get('columns'):
                     columns=[c['name'] for c in page['columns']]
                 if page.get('data'):

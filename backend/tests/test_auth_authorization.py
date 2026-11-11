@@ -51,7 +51,7 @@ class AuthTests(unittest.TestCase):
     def test_admin_routes_are_protected(self):
         from app.api.routes import dashboard, emissions, live, exceedances, gold
         paths = ['/api/admin/dashboard', '/api/admin/emissions/catalog', '/api/admin/live/summary',
-                 '/api/admin/exceedances/quality', '/api/gold/admin/summary', '/api/gold/native/emissions']
+                 '/api/admin/exceedances/quality', '/api/admin/emissions/overview', '/api/admin/emissions/sources']
         routes = {'/api' + r.path: r for router in (dashboard.router, emissions.router, live.router, exceedances.router, gold.router) for r in router.routes}
         for path in paths:
             with self.subTest(path=path):

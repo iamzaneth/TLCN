@@ -1,0 +1,42 @@
+{
+  "status": "candidate-local-development-only",
+  "version": "aq-candidate-v1",
+  "daily": {
+    "minimum_valid_hours": 18,
+    "expected_hours": 24,
+    "ongoing_days": "reject",
+    "accepted_qc": [
+      "ok"
+    ]
+  },
+  "period": {
+    "minimum_coverage": 0.0,
+    "minimum_valid_days": 1,
+    "denominator": "calendar",
+    "categories": "none"
+  },
+  "correction": {
+    "version": "explicit-supersession-v1",
+    "ambiguous_conflict": "quarantine_identity",
+    "withdrawal": "tombstone",
+    "implicit_latest_collection_wins": false
+  },
+  "cams": {
+    "method": "cams-model-aqi-trapezoidal-v2",
+    "minimum_spatial_coverage": 0.95
+  },
+  "units": {
+    "ninjas_concentrations": "native_unverified",
+    "waqi_iaqi": "AQI_not_concentration",
+    "unknown_emissions": null
+  },
+  "availability": {
+    "version": "source-readiness-candidate-v1",
+    "sources": {
+      "waqi": "required_finalized_runs",
+      "api_ninjas": "preserve_history_and_report_missing"
+    },
+    "scope": "source_specific",
+    "status": "candidate-local-development-only"
+  }
+}

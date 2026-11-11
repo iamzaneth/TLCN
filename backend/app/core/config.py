@@ -6,18 +6,14 @@ from dotenv import dotenv_values
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
-DEFAULT_PARQUET_PATH = Path(__file__).resolve().parents[2] / "data/samples/cams/eac4_provinces"
 
 
 @dataclass(frozen=True)
 class Settings:
     dashboard_data_source: str = "gold"
-    dashboard_parquet_path: Path = DEFAULT_PARQUET_PATH
 
     gold_trino_uri: str = "http://127.0.0.1:8083"
     gold_trino_user: str = "gold_api"
-    gold_schema: str = "gold"
-    gold_channel: str = "air_quality"
 
     auth_supabase_url: str = ""
     auth_supabase_publishable_key: str = field(default="", repr=False)
@@ -82,10 +78,7 @@ class Settings:
             live_boundary_path=Path(env.get("LIVE_BOUNDARY_PATH", str(cls.live_boundary_path))),
             gold_trino_uri=env.get("GOLD_TRINO_URI", "http://127.0.0.1:8083"),
             gold_trino_user=env.get("GOLD_TRINO_USER", "gold_api"),
-            gold_schema=env.get("GOLD_SCHEMA", "gold"),
-            gold_channel=env.get("GOLD_CHANNEL", "air_quality"),
             auth_supabase_url=env.get("SUPABASE_URL", ""),
             auth_supabase_publishable_key=env.get("SUPABASE_PUBLISHABLE_KEY", ""),
             dashboard_data_source=env.get("DASHBOARD_DATA_SOURCE", "gold"),
-            dashboard_parquet_path=Path(env.get("DASHBOARD_PARQUET_PATH", str(DEFAULT_PARQUET_PATH))),
         )

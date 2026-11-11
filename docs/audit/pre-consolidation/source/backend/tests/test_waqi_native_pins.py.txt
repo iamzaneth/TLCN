@@ -1,0 +1,28 @@
+"""Native WAQI history must never substitute mutable station table heads."""
+import json
+from unittest.mock import Mock
+import pytest
+from app.repositories.base import DataSourceUnavailable
+from app.repositories.gold.waqi_native import WaqiNativeHistoryRepository
+
+
+def repository(snapshots):
+    client = Mock()
+    client.query.return_value = [{'input_snapshots_json': json.dumps(snapshots)}]
+    repo = WaqiNativeHistoryRepository(client)
+    repo.serving.resolve = Mock(return_value={'release_id': 'r', 'snapshots': {'fact_waqi_station_daily_native': 12}})
+    return repo
+
+
+def test_native_station_and_source_are_both_snapshot_pinned():
+    repo = repository({'nessie.silver.waqi_station': 10, 'nessie.silver.waqi_station_source': 11})
+    _, fact, stations, sources = repo._tables()
+    assert 'FOR VERSION AS OF 12' in fact
+    assert 'FOR VERSION AS OF 10' in stations
+    assert 'FOR VERSION AS OF 11' in sources
+
+
+def test_old_release_without_source_pin_fails_explicitly():
+    repo = repository({'nessie.silver.waqi_station': 10})
+    with pytest.raises(DataSourceUnavailable, match='absent'):
+        repo._tables()

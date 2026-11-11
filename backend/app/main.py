@@ -65,11 +65,9 @@ def create_app(
     application.state.auth_settings = settings
     application.state.dashboard_service = DashboardService(repository)
     from app.repositories.gold.client import TrinoClient
-    from app.repositories.gold.serving import GoldServingRepository
-    application.state.gold_schema = settings.gold_schema
-    application.state.gold_repository = GoldServingRepository(
-        TrinoClient(settings.gold_trino_uri, settings.gold_trino_user),
-        settings.gold_schema, settings.gold_channel,
+    from app.repositories.history import HistoryRepository
+    application.state.gold_repository = HistoryRepository(
+        TrinoClient(settings.gold_trino_uri, settings.gold_trino_user)
     )
     application.add_middleware(GZipMiddleware, minimum_size=1000)
     application.include_router(api_router)
@@ -83,10 +81,11 @@ def create_app(
     async def source_unavailable(
         request: Request, exc: DataSourceUnavailable,
     ) -> JSONResponse:
-        logging.getLogger(__name__).warning("Dashboard data source unavailable", exc_info=exc)
+        logging.getLogger(__name__).warning("Dashboard data source unavailable: %s", exc.code)
         return JSONResponse(
             status_code=503,
-            content={"detail": "Gold chưa sẵn sàng: không có publication hợp lệ hoặc không kết nối được Trino. Vui lòng thử lại."},
+            headers={"Cache-Control": "no-store"},
+            content={"detail": "Gold chưa sẵn sàng: không có publication hợp lệ hoặc không kết nối được Trino. Vui lòng thử lại.", "code": exc.code},
         )
 
     return application

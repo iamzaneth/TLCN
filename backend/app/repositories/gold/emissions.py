@@ -3,22 +3,37 @@ from collections import defaultdict
 from math import cos, isfinite, radians, asin, sin, sqrt
 
 from app.repositories.base import DataSourceUnavailable
-from app.repositories.gold.serving import literal
+from app.repositories.sql import literal
 
 
 class EmissionsRepository:
-    def __init__(self, serving):
-        self.serving = serving
-        self.client = serving.client
+    def __init__(self, history):
+        self.history = history
+        self.client = history.client
 
-    def _release(self, release_id):
-        return self.serving.resolve(release_id)
+    def _release(self, publication_id):
+        context = self.history.resolve(publication_id)
+        return dict(context, release_id=context['publication_id'])
+
+    def _table(self, product, context):
+        # Business projections over one clean canonical emissions product. No
+        # alternate tables, release registry or source data copies are involved.
+        source = product == 'sources'
+        predicate = "aggregation_level='source'" if source else "aggregation_level<>'source'"
+        return "(SELECT *,gas pollutant,quantity quantity_native,'VNM' country_code,year(period_start) year_label," + \
+            "CASE WHEN date_diff('month',period_start,period_end)=1 THEN 'month' ELSE 'year' END period_type," + \
+            "CASE WHEN source_type='point-source' THEN 'point_unmapped' ELSE 'unallocated' END geographic_mapping_status " + \
+            "FROM " + self.history.pinned(context,'emission') + " WHERE " + predicate + ")"
+
+    @staticmethod
+    def _filter(context):
+        return 'true'
 
     def catalog(self):
         release = self._release(None)
-        aggregate = self.serving.table('fact_emission_aggregate_native', release)
-        sources = self.serving.table('fact_emission_source_native', release)
-        where = self.serving.release_filter(release)
+        aggregate = self._table('aggregate', release)
+        sources = self._table('sources', release)
+        where = self._filter(release)
         periods = self.client.query(
             'SELECT pollutant,period_type,year(period_start) year,count(*) periods,'
             "count_if(period_status='partial') partial_periods FROM " + aggregate +
@@ -48,8 +63,8 @@ class EmissionsRepository:
 
     def overview(self, pollutant, period_type, year, sector=None, release_id=None):
         release = self._release(release_id)
-        table = self.serving.table('fact_emission_aggregate_native', release)
-        where = (self.serving.release_filter(release) + " AND country_code='VNM' AND pollutant=" +
+        table = self._table('aggregate', release)
+        where = (self._filter(release) + " AND country_code='VNM' AND pollutant=" +
                  literal(pollutant) + ' AND period_type=' + literal(period_type))
         rows = self.client.query(
             'SELECT dataset_id,period_start,period_end,period_status,aggregation_level,sector,'
@@ -104,8 +119,8 @@ class EmissionsRepository:
 
     def sources(self, pollutant, year, source_type, sector=None, search='', page=0, page_size=25, release_id=None):
         release = self._release(release_id)
-        table = self.serving.table('fact_emission_source_native', release)
-        filters = [self.serving.release_filter(release), 'pollutant=' + literal(pollutant),
+        table = self._table('sources', release)
+        filters = [self._filter(release), 'pollutant=' + literal(pollutant),
                    'year_label=' + str(int(year)), 'source_type=' + literal(source_type)]
         if sector:
             filters.append('sector=' + literal(sector))
@@ -172,8 +187,8 @@ class EmissionsRepository:
     def _public_point_rows(self, release, year, pollutant, sector=None, bounds=None, limit=5000):
         # Coordinates first enter the Climate TRACE extracts in the 2026 source
         # scope. Older emission values must not inherit those positions.
-        table = self.serving.table('fact_emission_source_native', release)
-        filters = [self.serving.release_filter(release), "source_type='point-source'",
+        table = self._table('sources', release)
+        filters = [self._filter(release), "source_type='point-source'",
                    'year_label=' + str(int(year)), 'pollutant=' + literal(pollutant)]
         if sector:
             filters.append('sector=' + literal(sector))

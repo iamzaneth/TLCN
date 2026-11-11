@@ -1,6 +1,8 @@
 """Export map boundaries with the same region identities used by EAC4 ETL."""
 import json
-from app.etl.eac4 import DEFAULT_BOUNDARIES, ROOT
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[3]
+DEFAULT_BOUNDARIES=ROOT/"data/landing/reference/vietnamese-provinces-database/json/geojson"
 from app.etl.regions import region_features
 from app.etl.spatial import equal_area
 from shapely.geometry import shape

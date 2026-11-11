@@ -1,0 +1,32 @@
+import { chromium } from '../frontend/node_modules/@playwright/test/index.mjs'
+import { writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+const root = fileURLToPath(new URL('../', import.meta.url))
+const browser = await chromium.launch({headless:true,executablePath:process.env.CHROME_BINARY || '/usr/bin/google-chrome'})
+const page=await browser.newPage({viewport:{width:1440,height:1100}})
+const errors=[], requests=[]
+page.on('pageerror',e=>errors.push(e.message))
+page.on('request',r=>{if(r.url().includes('/api/'))requests.push(r.url())})
+await page.goto(`${process.env.CLEAN_AQ_UI_URL || 'http://127.0.0.1:5198'}/history`)
+await page.getByText('Bản ghi:',{exact:false}).waitFor({timeout:30000})
+await page.locator('.leaflet-container').waitFor()
+await page.locator('.leaflet-overlay-pane path').first().waitFor({timeout:30000})
+await page.getByText('Chất lượng và phân bố AQI ngày',{exact:true}).click()
+await page.locator('details li').first().waitFor({timeout:15000})
+await page.screenshot({path:`${root}reports/gold/aq_lakehouse/clean-history-desktop.png`,fullPage:false})
+await page.getByLabel('Chu kỳ').selectOption('yearly')
+await page.waitForTimeout(600)
+await page.getByText('Trung bình phân tích từ AQI ngày',{exact:false}).first().waitFor({timeout:10000})
+await page.locator('form select').nth(0).selectOption('station')
+await page.getByLabel('Chu kỳ').selectOption('daily')
+await page.getByLabel('Từ ngày').fill('2026-11-01')
+await page.getByLabel('Đến trước ngày').fill('2026-11-03')
+await page.getByText('Trung bình AQI provider theo giờ',{exact:false}).first().waitFor({timeout:10000})
+await page.screenshot({path:`${root}reports/gold/aq_lakehouse/clean-station-desktop.png`,fullPage:false})
+await page.setViewportSize({width:390,height:844})
+await page.waitForTimeout(200)
+await page.screenshot({path:`${root}reports/gold/aq_lakehouse/clean-history-mobile.png`,fullPage:false})
+const report={errors,requests,legacyGoldRequests:requests.filter(u=>u.includes('/api/gold/')),horizontalOverflow:await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth)}
+await writeFile(`${root}reports/gold/aq_lakehouse/clean-ui-validation.json`,JSON.stringify(report,null,2))
+await browser.close()
+if(errors.length||report.legacyGoldRequests.length||report.horizontalOverflow)process.exitCode=1

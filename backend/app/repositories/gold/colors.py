@@ -5,7 +5,7 @@ from app.schemas.dashboard import MetricMetadata,ConcentrationScale
 
 
 def concentration_metadata(statistic):
-    path=Path(__file__).resolve().parents[4]/'lakehouse/gold/contracts/concentration-colors-v1.json'
+    path=Path(__file__).resolve().parents[4]/'lakehouse/contracts/concentration-colors.json'
     policy=json.loads(path.read_text())
     if statistic not in policy['statistic_policies']:raise ValueError('Unsupported concentration statistic')
     return {p:MetricMetadata(unit='µg/m³',quantity='concentration',map_scale=ConcentrationScale(

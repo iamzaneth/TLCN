@@ -1,0 +1,10 @@
+{
+  "CAMS/EAC4": {"adapter": "cams", "schedule": "explicit_backfill", "active": true},
+  "waqi/historical": {"adapter": "waqi", "schedule": "content_change", "active": true},
+  "waqi/live": {"adapter": "provider", "schedule": "finalized_runs", "active": true},
+  "api_ninjas/province_air_quality": {"adapter": "provider", "schedule": "finalized_runs", "active": true},
+  "climate_trace/climate_trace_vietnam": {"adapter": "emissions", "schedule": "content_change", "active": true},
+  "reference/vietnamese-provinces-database": {"adapter": "geography", "schedule": "content_change", "active": true},
+  "reference/vietnam_administrative_divisions": {"adapter": "audit_reference", "schedule": "audit_only", "active": false, "reason": "retained source; identity differences audited before destructive consolidation"},
+  "ERA5/single_levels": {"adapter": null, "schedule": "disabled", "active": false, "reason": "no GRIB inputs in inventory"}
+}

@@ -6,7 +6,6 @@ from app.core.config import Settings
 from app.main import create_app
 from app.repositories.base import DataSourceUnavailable
 from app.repositories.gold.emissions import EmissionsRepository
-from app.repositories.gold.serving import GoldServingRepository
 from app.services.live.geography import ProvinceValidator
 from shapely.geometry import Polygon
 
@@ -28,9 +27,10 @@ class Client:
 
 def repository(rows):
     client = Client(rows)
-    serving = GoldServingRepository(client, channel='native_sources')
-    serving.resolve = lambda release_id=None: dict(release_id='r', snapshots={
-        'fact_emission_aggregate_native': 123, 'fact_emission_source_native': 456})
+    from types import SimpleNamespace
+    serving = SimpleNamespace(client=client,
+        resolve=lambda publication_id=None: dict(publication_id='r',snapshots={}),
+        pinned=lambda context,name:'iceberg.aq_silver.emission FOR VERSION AS OF 123')
     return EmissionsRepository(serving), client
 
 
@@ -107,6 +107,8 @@ class AdminEmissionTests(unittest.TestCase):
 
     def test_api_bounds_and_public_route_separation(self):
         app = create_app(Settings())
+        from app.api.auth import require_admin
+        app.dependency_overrides[require_admin] = lambda: {"role": "admin", "is_active": True}
         with TestClient(app) as client:
             for query in ['pollutant=pm25', 'year=1', 'period_type=day', 'release_id=unsafe']:
                 self.assertEqual(client.get('/api/admin/emissions/overview?' + query).status_code, 422)

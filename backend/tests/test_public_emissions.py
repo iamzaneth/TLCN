@@ -18,10 +18,10 @@ class Serving:
         self.client = Client(rows)
 
     def resolve(self, release_id=None):
-        return {'release_id': 'release-1', 'snapshots': {'fact_emission_source_native': 7}}
+        return {'publication_id': 'release-1', 'snapshots': {'nessie.aq_silver.emission': 7}}
 
-    def table(self, name, release):
-        return f'iceberg.gold.{name} FOR VERSION AS OF 7'
+    def pinned(self, context, name):
+        return 'iceberg.aq_silver.emission FOR VERSION AS OF 7'
 
     def release_filter(self, release, alias=''):
         return (alias + '.' if alias else '') + "release_id='release-1'"

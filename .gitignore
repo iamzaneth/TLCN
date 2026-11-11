@@ -115,3 +115,11 @@ frontend/test-results/
 frontend/playwright-report/
 
 !backend/.env.live.example
+
+# Consolidation manifests are reviewable evidence; bulk logs/screenshots stay local.
+!/reports/consolidation/*.json
+!/reports/consolidation/recovery/*.json
+!/reports/consolidation/recovery/*.exit
+
+# Resolved clean-room Compose configurations contain credentials.
+.local/cleanroom*/

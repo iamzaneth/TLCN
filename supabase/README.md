@@ -11,5 +11,5 @@ cloud. This directory extends them; it does not replace collector storage.
 * `tests/operational_fixture.sql`: synthetic local test schema, **never deploy**
   over the existing cloud schema.
 
-[Architecture, APIs, setup and tests](../docs/dashboard/live-monitoring.md) ·
-[Verification commands and artifact retention](../docs/dashboard/live-verification.md).
+[Architecture, APIs, setup and tests](../docs/RUN_FROM_SCRATCH.md) ·
+[Verification commands and artifact retention](../docs/RUN_FROM_SCRATCH.md).
