@@ -120,9 +120,9 @@ def waqi(spark,root,batch):
                     if metric=='date':continue
                     value=number(raw.get(metric))
                     if value is not None and value<0:raise ValueError('Negative provider IAQI')
-                    obs.append(observation(s['series_id'],'aqi' if metric=='aqi' else 'iaqi_'+metric,at,day,'daily',value,'AQI',file_id,line,batch))
+                    obs.append(observation(s['series_id'],'aqi' if metric=='aqi' else 'iaqi_'+metric,at,day,'daily',value,'AQI',file_id,'csv:date='+day.isoformat(),batch))
                 if not has_overall:
-                    obs.append(observation(s['series_id'],'aqi',at,day,'daily',None,'AQI',file_id,line,batch,missing_reason='overall_aqi_field_absent'))
+                    obs.append(observation(s['series_id'],'aqi',at,day,'daily',None,'AQI',file_id,'csv:date='+day.isoformat(),batch,missing_reason='overall_aqi_field_absent'))
             if not days:raise ValueError('Empty WAQI CSV '+str(path))
             s.update(active_from=min(days),active_until=max(days)+timedelta(days=1));series.append(s)
             # CSV is a complete source snapshot for this independent station series.
@@ -135,6 +135,36 @@ def waqi(spark,root,batch):
     return {'stations':len(locations),'scalar_observations':total,'files_with_native_overall_aqi':overall_files}
 
 
+def emission_period(row):
+    """Resolve the source's annual or monthly period without losing data_month."""
+    year=int(row['year'])
+    month=int(row['month']) if row.get('month') else None
+    reported=(row.get('data_month') or '').strip()
+    if reported:
+        import re
+        if not re.fullmatch(r'\d{4}-\d{2}',reported):raise ValueError('Invalid emission data_month')
+        reported_year,reported_month=map(int,reported.split('-'))
+        if reported_year!=year or month is not None and month!=reported_month:
+            raise ValueError('Conflicting emission period fields')
+        month=reported_month
+    if row.get('source_id') and month is not None:
+        raise ValueError('Annual point-source emissions cannot declare a monthly period')
+    lo=date(year,month or 1,1)
+    if month is not None and not 1<=month<=12:raise ValueError('Invalid emission month')
+    hi=(lo.replace(day=28)+timedelta(days=4)).replace(day=1) if month else date(year+1,1,1)
+    return lo,hi
+
+
+def emission_record_locator(row,lo,hi):
+    """Use the same logical CSV record identity as the restored Silver parser."""
+    if row.get('source_id'):
+        return 'csv:source_id='+str(row['source_id'])+';year='+str(lo.year)+';gas='+row['gas']
+    period=lo.strftime('%Y-%m') if hi!=date(lo.year+1,1,1) or lo.month!=1 else str(lo.year)
+    return ('csv:country='+row['country']+';period='+period+';gas='+row['gas']+
+        ';level='+row['aggregation']+';sector='+(row.get('sector') or '<TOTAL>')+
+        ';subsector='+(row.get('subsector') or '<NONE>'))
+
+
 def emissions(spark,root,batch):
     dataset='climate_trace/climate_trace_vietnam';output=[];keys={};duplicates=0
     for path in sorted((Path(root)/dataset).rglob('*.csv')):
@@ -142,21 +172,22 @@ def emissions(spark,root,batch):
         with path.open(encoding='utf-8-sig',newline='') as f:
             for line,row in enumerate(csv.DictReader(f),2):
                 if row['country']!='VNM':raise ValueError('Unexpected emission country')
-                year=int(row['year']);month=int(row['month']) if row.get('month') else None
-                lo=date(year,month or 1,1);hi=(lo.replace(day=28)+timedelta(days=4)).replace(day=1) if month else date(year+1,1,1)
+                year=int(row['year']);lo,hi=emission_period(row)
                 source=row.get('source_id') or None;level='source' if source else row['aggregation']
-                key=identity(dataset,level,source,row.get('sector'),row.get('subsector'),row['gas'],lo,hi)
-                signature=(row.get('emissionsQuantity',row.get('annual_emissions_quantity')),row.get('latitude'),row.get('longitude'),row.get('source_type'))
+                sector=row.get('sector') or None;subsector=row.get('subsector') or None
+                key=identity(dataset,level,source,sector,subsector,row['gas'],lo,hi)
+                value=number(row.get('emissionsQuantity',row.get('annual_emissions_quantity')))
+                signature=(value,number(row.get('latitude')),number(row.get('longitude')),row.get('source_type') or None)
                 if key in keys:
                     if keys[key]!=signature:raise ValueError('Conflicting emissions logical key')
                     duplicates+=1;continue
-                keys[key]=signature;value=number(row.get('emissionsQuantity',row.get('annual_emissions_quantity')))
+                keys[key]=signature
                 # Signed net quantities include verified source 'removals' rows;
                 # preserve their sign while keeping unknown units explicitly NULL.
                 output.append(dict(record_id=key,dataset_id=dataset,aggregation_level=level,source_id=source,source_type=row.get('source_type'),
                     sector=row.get('sector') or None,subsector=row.get('subsector') or None,gas=row['gas'],period_start=lo,period_end=hi,
                     period_status='partial_year' if source and year==2026 else 'source_reported',quantity=value,unit=None,unit_status='unverified',
-                    latitude=number(row.get('latitude')),longitude=number(row.get('longitude')),source_file_id=file_id,source_record=str(line),batch_id=batch))
+                    latitude=number(row.get('latitude')),longitude=number(row.get('longitude')),source_file_id=file_id,source_record=emission_record_locator(row,lo,hi),batch_id=batch))
     from core import frame,KEYS
     from incremental import reconcile
     from pyspark.sql import functions as F
