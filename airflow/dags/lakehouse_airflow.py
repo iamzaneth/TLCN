@@ -127,11 +127,11 @@ def spark_command(
     command = [
         "/opt/spark/bin/spark-submit",
         "--master",
-        "local[1]",
+        "local[4]",
         "--driver-memory",
         driver_memory,
         "--conf",
-        "spark.sql.shuffle.partitions=4",
+        "spark.sql.shuffle.partitions=2",
     ]
     if py_files:
         command.extend(["--py-files", py_files])
