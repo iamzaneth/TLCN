@@ -6,6 +6,10 @@ hành chính trong `reference`. Silver cũ ghi vào `nessie.silver`; các bộ c
 đổi tạo đầu vào cho phép tính Gold hiện tại. Gold chỉ được kích hoạt sau khi
 các scope và snapshot đã được kiểm tra.
 
+Cấu hình Spark mặc định của cả Landing và daily DAG là `local[4]`,
+`spark.sql.shuffle.partitions=2`, driver heap 2 GiB và AQE bật. Các Spark task
+vẫn được điều phối qua writer lease/pool, mỗi lần một writer.
+
 **Trigger DAG** với cấu hình trống dùng `DEFAULT_FULL_RUN_CONF` trong file DAG:
 Gold từ ngày Việt Nam 2003-01-01 đến trước 2026-01-02, chia 14 ngày mỗi chunk.
 Để giới hạn phạm vi Gold, có thể dùng cấu hình JSON:
@@ -40,7 +44,7 @@ nếu một lượt dừng, lượt sau chỉ thu hồi khóa cũ sau khi Airflo
 trước đã kết thúc, không còn task hoạt động và Docker không còn writer Spark.
 Nếu không xác nhận được, khóa được giữ lại.
 
-Các kiểm thử Spark/Iceberg phạm vi nhỏ dùng dữ liệu giả lập và hai message CAMS
-thật mỗi trường đã đạt. Chưa kiểm thử thành công DAG đầy đủ, toàn bộ lịch sử,
-hoặc toàn bộ luồng provider trực tuyến với Silver cũ; không coi đây là bằng
-chứng hệ thống đã sẵn sàng chạy production.
+Các ca nghiệm thu DAG Landing/daily, provider Silver, replay/recovery và
+Gold/API trong môi trường cách ly đã đạt; xem
+[báo cáo nghiệm thu](../audit/LEGACY_SILVER_RESUMPTION.md).
+Chưa chạy toàn bộ lịch sử hoặc xác nhận production readiness.

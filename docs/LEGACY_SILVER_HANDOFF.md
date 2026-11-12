@@ -1,5 +1,10 @@
 # Bàn giao: khôi phục Silver cũ, giữ Gold hiện tại
 
+> Đã tiếp nhận tại HEAD `36a3eac` ngày 12/11/2026. Xem
+> [báo cáo tiếp tục thực hiện](audit/LEGACY_SILVER_RESUMPTION.md) cho thay đổi,
+> kiểm thử và các phần còn thiếu mới nhất. Nội dung bên dưới giữ nguyên như
+> biên bản lúc bàn giao; trạng thái chưa commit/runtime không còn là hiện trạng.
+
 Cập nhật 14:59 ngày 12/11/2026, giờ Việt Nam. Workspace:
 `/run/media/trinhnguyen/New Volume/TLCN/TLCN`; nhánh `update-dag`, HEAD
 `b279ecf` (`commit để test silver cũ gold hiện tại`). Mọi thay đổi mô tả bên

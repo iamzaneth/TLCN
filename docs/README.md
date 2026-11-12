@@ -7,6 +7,7 @@
 - [Publication](architecture/PUBLICATION.md).
 - [Phục hồi](operations/RECOVERY_AND_ROLLBACK.md).
 - [Backfill](operations/BACKFILL.md).
+- [Nghiệm thu Legacy Silver và benchmark](operations/LEGACY_ACCEPTANCE.md).
 
 Hợp đồng khoa học: [AQI](data-contracts/AQI.md),
 [khí quyển](data-contracts/ATMOSPHERE.md),
