@@ -73,6 +73,12 @@ with tempfile.TemporaryDirectory(prefix='legacy-geography-e2e-') as tmp:
         static_silver(spark,'reference_admin',contract,'c'*64,open_records)
         counts=static_silver(spark,'geography',contract,'c'*64,records,source_metadata)
         assert counts['provinces']==34 and counts['components']==36
+        original=contract['legacy_geography_snapshots']
+        # An unrelated source advances the shared ingestion_run table. Replaying
+        # this same source/build must reuse its own earlier snapshot manifest.
+        static_silver(spark,'reference_admin',contract,'d'*64,open_records)
+        replay=static_silver(spark,'geography',contract,'c'*64,records,source_metadata)
+        assert replay['provinces']==34 and contract['legacy_geography_snapshots']==original
         print('LEGACY_GEOGRAPHY_END_TO_END_PASSED',flush=True)
     finally:
         spark.stop()

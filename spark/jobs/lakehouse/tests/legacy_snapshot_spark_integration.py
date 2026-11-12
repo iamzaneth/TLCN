@@ -1,7 +1,7 @@
 """Verify actual Iceberg snapshot pinning in a temporary local warehouse."""
 import tempfile
 from pyspark.sql import SparkSession
-from legacy_snapshots import WAQI_TABLES, capture, read
+from legacy_snapshots import WAQI_TABLES, capture, read, bind_build, verify_build_snapshots
 
 with tempfile.TemporaryDirectory(prefix='legacy-snapshot-test-') as warehouse:
     spark = (SparkSession.builder.master('local[1]').appName('legacy-snapshot-check')
@@ -22,6 +22,16 @@ with tempfile.TemporaryDirectory(prefix='legacy-snapshot-test-') as warehouse:
         spark.sql('INSERT INTO ' + target + ' VALUES (2)')
         assert spark.table(target).count() == 2
         assert [r.id for r in read(spark, manifest, target).collect()] == [1]
+        contract={'build_id':'snapshot-test'}
+        bind_build(contract,manifest)
+        # Expire only this temporary warehouse's old snapshot, then prove the
+        # activation gate rejects an otherwise well-formed retained manifest.
+        iceberg=spark._jvm.org.apache.iceberg.spark.Spark3Util.loadIcebergTable(spark._jsparkSession,target)
+        iceberg.expireSnapshots().expireSnapshotId(manifest['snapshots'][target]).commit()
+        try:verify_build_snapshots(spark,contract)
+        except Exception as exc:
+            assert 'snapshot' in str(exc).lower(),str(exc)
+        else:raise AssertionError('Expired legacy snapshot accepted')
         print('LEGACY_SNAPSHOT_SPARK_INTEGRATION_PASSED', flush=True)
     finally:
         spark.stop()

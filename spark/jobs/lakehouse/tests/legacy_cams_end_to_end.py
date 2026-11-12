@@ -51,6 +51,19 @@ with tempfile.TemporaryDirectory(prefix='legacy-cams-e2e-') as tmp:
                 spark.sql(statement)
         stage=materialize_pinned(spark,manifest,result['dataset_id'],start,start+timedelta(hours=1),verified)
         assert stage['cube_rows']==40 and spark.table('nessie.aq_silver.cams_cube').count()==40
+        # Simulate an older loaded archive without message-level metadata. Do
+        # not fabricate metadata from the cube: a new verified ingestion batch
+        # must reconstruct it from the retained GRIB bytes.
+        spark.sql('DELETE FROM nessie.silver.cams_message_metadata')
+        missing=capture(spark,CAMS_TABLES)
+        try:prepare_pinned(spark,missing,result['dataset_id'],start,start+timedelta(hours=1),verified)
+        except ValueError as exc:assert 'metadata' in str(exc)
+        else:raise AssertionError('Legacy metadata gap accepted')
+        repaired=legacy_ingest.ingest(spark,'CAMS/EAC4','e'*64,files)
+        migrated=capture(spark,CAMS_TABLES)
+        _,replayed=prepare_pinned(spark,migrated,repaired['dataset_id'],start,start+timedelta(hours=1),verified)
+        assert len(replayed)==40
+        assert all(row['batch_id']=='e'*64 for row in replayed)
         print('LEGACY_CAMS_END_TO_END_PASSED',flush=True)
     finally:
         spark.stop()

@@ -27,7 +27,7 @@ def select(tables):
     core.table=lambda n:tables[n]
     # Functions imported before a namespace switch must see the selected table
     # mapping too. Modules load only after isolation has been established.
-    for module in ('sources','analytics','dimensional','provider','cams','retention','run'):
+    for module in ('sources','analytics','dimensional','provider','cams','retention','run','legacy_workflow'):
         obj=sys.modules.get(module)
         if obj is not None and hasattr(obj,'table'):obj.table=core.table
 
