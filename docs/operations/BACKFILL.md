@@ -1,50 +1,46 @@
-# Backfill CAMS
+# Chạy Landing qua Silver cũ và Gold hiện tại
 
-Hướng dẫn toàn bộ Landing: [Chạy từ đầu](../RUN_FROM_SCRATCH.md).
-DAG `landing_batch_to_gold` dùng một task Bronze CAMS để lưu các GRIB gốc, một task Silver CAMS để xử lý phạm vi đã chọn, sau đó mặc định tạo 601 chunk Gold tối đa 14 ngày/chunk từ 2003-01-01 đến trước 2026-01-02. Từng phép tính Gold giới hạn 1–31 ngày. Luồng mới cần kiểm thử tích hợp và đo hiệu năng trước khi chạy toàn bộ lịch sử.
-Khoảng ngày theo Việt Nam, đầu inclusive/cuối exclusive; interpolation halo
-không phải quan sát được publish thêm.
+DAG `landing_batch_to_gold` có hai nhóm `landing_to_bronze` và
+`bronze_to_silver`, mỗi nhóm gồm CAMS, Climate TRACE, WAQI và hai bộ dữ liệu
+hành chính trong `reference`. Silver cũ ghi vào `nessie.silver`; các bộ chuyển
+đổi tạo đầu vào cho phép tính Gold hiện tại. Gold chỉ được kích hoạt sau khi
+các scope và snapshot đã được kiểm tra.
 
-Các nguồn Landing được lập kế hoạch qua Bronze trước, sau đó qua Silver; Gold và dim/fact chỉ chạy khi mọi scope Silver đã hoàn tất. Mỗi nguồn dùng một task trong mỗi giai đoạn.
-
-Trong Airflow, mở DAG `landing_batch_to_gold`, chọn **Trigger DAG**, sau đó
-chọn `month`, `year` hoặc `date_range` tại mục khoảng thời gian CAMS:
-
-- `month`: nhập năm và tháng; để trống hai ô ngày. Ví dụ tháng 2/2025.
-- `year`: nhập năm; để trống tháng và hai ô ngày. Ví dụ năm 2025.
-- `date_range`: nhập cả ngày bắt đầu và ngày kết thúc; để trống năm/tháng.
-  Ngày kết thúc không được tính vào khoảng chạy. Để trống cả hai ô sẽ dùng
-  phạm vi mặc định toàn bộ lịch sử, không phải tháng hiện tại.
-
-Khi trigger bằng JSON/API, ví dụ tháng 2/2025:
+**Trigger DAG** với cấu hình trống dùng `DEFAULT_FULL_RUN_CONF` trong file DAG:
+Gold từ ngày Việt Nam 2003-01-01 đến trước 2026-01-02, chia 14 ngày mỗi chunk.
+Để giới hạn phạm vi Gold, có thể dùng cấu hình JSON:
 
 ```json
-{"sources":["cams"],"period_type":"month","year":2025,"month":2}
+{
+  "gold": {
+    "start_date": "2025-01-01",
+    "end_date": "2025-01-02",
+    "chunk_days": 14
+  }
+}
 ```
 
-Hoặc cả năm 2025:
+Ngày bắt đầu được tính vào phạm vi; ngày kết thúc không được tính. Chunk Gold
+phải từ 1 đến 31 ngày. `publish_gold: false` dừng sau Silver, không chạy Gold
+hoặc chuyển con trỏ publication. DAG này luôn xử lý cả năm nguồn Landing;
+provider trực tuyến có DAG riêng.
 
-```json
-{"sources":["cams"],"period_type":"year","year":2025}
-```
+**Khoảng ngày chỉ giới hạn Gold.** Giống DAG cũ, Silver CAMS đọc và xử lý toàn
+bộ 20 file GRIB gốc, kể cả khi chỉ chọn một ngày Gold. Vì vậy chọn một ngày
+không làm Silver nhanh tương ứng. Silver cũ dùng cube rộng và đã có thử nghiệm
+gần giới hạn heap 2 GiB; chưa có bằng chứng chạy thành công toàn bộ lịch sử.
+Nên kiểm tra dung lượng và theo dõi RAM khi người vận hành chạy thử. Không suy
+ra thời gian 23 năm từ kết quả kiểm thử ngắn.
 
-Khoảng ngày rõ ràng vẫn được hỗ trợ:
+Mỗi lần chạy tạo Bronze bất biến kèm sidecar và giữ snapshot Silver theo build.
+Các file mirror thử hoặc chưa hoàn tất không tự xóa; retry sử dụng lại bản hợp
+lệ hoặc tạo prefix attempt mới. Không xóa Bronze, snapshot, acceptance namespace
+hoặc dữ liệu hiện có để chạy lại. Các task cùng dùng writer lease và pool;
+nếu một lượt dừng, lượt sau chỉ thu hồi khóa cũ sau khi Airflow xác nhận lượt
+trước đã kết thúc, không còn task hoạt động và Docker không còn writer Spark.
+Nếu không xác nhận được, khóa được giữ lại.
 
-```json
-{"sources":["cams"],"start_date":"2004-02-01","end_date":"2004-03-01","chunk_days":7}
-```
-
-Phạm vi này giới hạn CAMS Silver và các chunk Gold; CAMS Bronze vẫn lưu và
-kiểm tra các file GRIB gốc đầy đủ. Các nguồn static được xử lý theo snapshot,
-không được lọc theo tháng/năm CAMS. Nếu không chỉ định `sources`, các nguồn
-static mặc định cũng chạy.
-
-Geography phải tồn tại trước CAMS. Các chunk dùng chung build identity và writer
-lease; chỉ publish khi mọi required scope hoàn tất. Retry task lỗi trong cùng
-DagRun, không xóa snapshot/stage để chạy tiếp. Source, policy và executable
-phải ổn định trong cả build. Daily DAG dùng chung lease và có thể phải chờ.
-
-Chỉ benchmark thực tế các khoảng nhỏ và tháng nhuận đã được hoàn tất. Chưa có
-bằng chứng chạy trọn 23 năm. Dự trù 100–250 GiB trống là khoảng lập kế hoạch,
-không phải đảm bảo giới hạn; theo dõi RAM, disk và thời gian khi mở rộng.
-Bản đo giữ trong `reports/acceptance/historical-scaling.json`.
+Các kiểm thử Spark/Iceberg phạm vi nhỏ dùng dữ liệu giả lập và hai message CAMS
+thật mỗi trường đã đạt. Chưa kiểm thử thành công DAG đầy đủ, toàn bộ lịch sử,
+hoặc toàn bộ luồng provider trực tuyến với Silver cũ; không coi đây là bằng
+chứng hệ thống đã sẵn sàng chạy production.

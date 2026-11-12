@@ -135,6 +135,7 @@ def _spark_operator_kwargs(*, pool: str, retries: int) -> dict:
         "retry_delay": timedelta(minutes=10),
         "execution_timeout": timedelta(hours=8),
         "do_xcom_push": False,
+        "labels": {"aq.lakehouse.writer": "true"},
     }
 
 

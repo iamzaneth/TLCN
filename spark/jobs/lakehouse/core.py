@@ -46,6 +46,8 @@ def checksum(path):
 
 def definition_files():
     paths=list(HERE.glob('*.py'))+[HERE/'schema.sql']+list((HERE/'aqi').glob('*.py'))
+    # Legacy transforms are executable build inputs when used by the bridge.
+    paths += list((HERE.parent/'silver').glob('*.py')) + [HERE.parent/'silver'/'legacy_silver.sql']
     return sorted(set(paths))
 
 
@@ -87,6 +89,12 @@ def validate_build_contract(contract,build_id):
     expected=contract.get('expected_scopes');completed=contract.get('completed_scopes')
     if not isinstance(expected,list) or not expected or not isinstance(completed,list):raise ValueError('Required build inventory missing')
     if set(expected)!=set(completed):raise ValueError('DAG build is incomplete or contains unplanned scopes')
+    from legacy_snapshots import validate_manifest, WAQI_TABLES, EMISSION_TABLES, CAMS_TABLES, GEOGRAPHY_TABLES
+    for name, tables in (('waqi', WAQI_TABLES), ('emissions', EMISSION_TABLES), ('cams', CAMS_TABLES), ('geography', GEOGRAPHY_TABLES)):
+        if contract.get('silver_contract')=='legacy-v1' and any(s.startswith(name+'-silver:') for s in expected) and 'legacy_'+name+'_snapshots' not in contract:
+            raise ValueError('Legacy Silver snapshot missing for '+name)
+        if 'legacy_'+name+'_snapshots' in contract:
+            validate_manifest(contract['legacy_'+name+'_snapshots'], tables)
     return True
 def table(name):
     if name in SILVER:return 'nessie.aq_silver.'+name

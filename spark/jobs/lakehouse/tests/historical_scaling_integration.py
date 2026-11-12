@@ -68,7 +68,7 @@ def main():
             spark._lakehouse_input_files=[];sources.geography(spark,args.landing,'real-geography-reference')
             core.upsert(spark,'input_file',list({r['file_id']:r for r in spark._lakehouse_input_files}.values()));spark._lakehouse_input_files=None
             state=dict(reference_namespace=ns,reference_tables=tables,policy_sha256=core.identity(policies),source_root=str(args.landing),
-                executable_hashes={str(f.relative_to(core.HERE)):core.checksum(f) for f in core.definition_files()},completed_chunks=[])
+                executable_hashes={str(f.relative_to(core.HERE.parent)):core.checksum(f) for f in core.definition_files()},completed_chunks=[])
             state['seven_day']=process(spark,args.landing,START,START+timedelta(days=7),policies,'seven-day-real-reference')
             save(args.state,state);print('AQ_SCALING_CHECKPOINT '+core.encoded({'phase':'seven_day','metrics':state['seven_day']}),flush=True)
             state['month']=process(spark,args.landing,START,END,policies,'calendar-month-real-reference')
@@ -77,7 +77,7 @@ def main():
         else:
             state=json.loads(args.state.read_text())
             if not state.get('reference_complete'):raise ValueError('Reference phase incomplete')
-            now={str(f.relative_to(core.HERE)):core.checksum(f) for f in core.definition_files()}
+            now={str(f.relative_to(core.HERE.parent)):core.checksum(f) for f in core.definition_files()}
             changes={n:dict(previous=h,current=now.get(n)) for n,h in state['executable_hashes'].items() if now.get(n)!=h}
             # Provider correction code is never imported/executed by this
             # geography/CAMS fixture. Record its separate concurrent review;

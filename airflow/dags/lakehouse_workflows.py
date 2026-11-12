@@ -31,9 +31,27 @@ def activation_command(conf,token):
     if type(failure) is not bool:raise ValueError('fail_before_publication must be boolean')
     return command(['--activate-build',token]+([] if publish else ['--validate-only'])+(['--fail-before-pointer'] if failure else []))
 
+
+def running_spark_writers():
+    """Fail closed unless Docker confirms all task Spark writers have stopped."""
+    from urllib.request import urlopen
+    with urlopen('http://docker-proxy:2375/v1.45/containers/json',timeout=5) as response:
+        containers=json.load(response)
+    if not isinstance(containers,list):raise ValueError('Invalid Docker container inventory')
+    image=os.getenv('LAKEHOUSE_SPARK_IMAGE','air-quality-spark:3.5.4-iceberg-1.7.1')
+    for container in containers:
+        labels=container.get('Labels') or {}
+        if labels.get('aq.lakehouse.writer')=='true':return True
+        # Older task containers have no label. Compose master/worker services
+        # are long-lived infrastructure, not DockerOperator Spark writers.
+        if container.get('Image')==image and labels.get('com.docker.compose.service') not in ('spark-master','spark-worker'):
+            return True
+    return False
+
+
 def acquire_build_lease(**context):
     """Serialize complete builds across both DAGs, not just individual MERGEs."""
-    from airflow.models import Variable,Pool,DagRun
+    from airflow.models import Variable,Pool,DagRun,TaskInstance
     from airflow.utils.session import create_session
     owner=dict(dag_id=context['dag_run'].dag_id,run_id=context['dag_run'].run_id)
     with create_session() as session:
@@ -42,9 +60,12 @@ def acquire_build_lease(**context):
         if lock:
             previous=json.loads(lock.get_val())
             if previous!=owner:
-                # Terminal/missing DagRun state is not proof that its Docker
-                # worker stopped. Ownership must be investigated explicitly.
-                return False
+                previous_run=session.query(DagRun).filter(DagRun.dag_id==previous.get('dag_id'),DagRun.run_id==previous.get('run_id')).one_or_none()
+                if previous_run is None or previous_run.state not in ('success','failed'):return False
+                active=session.query(TaskInstance).filter(TaskInstance.dag_id==previous.get('dag_id'),TaskInstance.run_id==previous.get('run_id'),
+                    TaskInstance.state.in_(['running','queued','scheduled','up_for_retry','restarting','deferred'])).count()
+                if active or running_spark_writers():return False
+                session.delete(lock);session.flush()
         Variable.set('aq_active_build',owner,serialize_json=True,session=session)
     return True
 
@@ -55,7 +76,9 @@ def release_build_lease(**context):
     with create_session() as session:
         session.query(Pool).filter(Pool.pool=='iceberg_writer').with_for_update().one()
         lock=session.query(Variable).filter(Variable.key=='aq_active_build').one_or_none()
-        if lock and json.loads(lock.get_val())==owner:session.delete(lock)
+        if lock and json.loads(lock.get_val())==owner:
+            if running_spark_writers():raise RuntimeError('Spark writer is still running; build lease retained')
+            session.delete(lock)
 
 def cams_window(conf,nested):
     """Resolve a month, year, or explicit [start, end) local-date window."""
@@ -83,9 +106,14 @@ def cams_window(conf,nested):
 
 def landing_plan(conf,token):
     conf=conf or {}
-    if set(conf)-{'sources','mode','start_date','end_date','chunk_days','gold','publish_gold','period_type','year','month'}:raise ValueError('Unsupported Landing configuration option')
+    if set(conf)-{'sources','mode','start_date','end_date','chunk_days','gold','publish_gold','period_type','year','month','legacy_silver'}:raise ValueError('Unsupported Landing configuration option')
+    legacy=conf.get('legacy_silver',False)
+    if type(legacy) is not bool:raise ValueError('legacy_silver must be boolean')
     nested=conf.get('gold',{})
-    if not isinstance(nested,dict) or set(nested)-{'start_date','end_date','chunk_days'}:raise ValueError('Unsupported bounded Gold configuration option')
+    allowed_gold={'start_date','end_date','chunk_days'} | ({'dataset_id','allow_validation'} if legacy else set())
+    if not isinstance(nested,dict) or set(nested)-allowed_gold:raise ValueError('Unsupported bounded Gold configuration option')
+    if legacy and nested.get('dataset_id','5ca22d69be491cfe59e338e641c6b2238fbfb9555358ae440e0ce1e05c4c5f5f')!='5ca22d69be491cfe59e338e641c6b2238fbfb9555358ae440e0ce1e05c4c5f5f':raise ValueError('Unsupported legacy CAMS dataset identity')
+    if legacy and nested.get('allow_validation',False) is not False:raise ValueError('CAMS validation dataset is not supported by this DAG')
     sources=conf.get('sources',['geography','waqi','emissions','cams'])
     if conf.get('mode')=='verify-publication':
         return dict(build_id=token,static=command(['--publication-rehearsal']),static_bronze=[],static_silver=[],bronze_windows=[],silver_windows=[],all_bronze=[],all_silver=[],windows=[],activate=command(['--verify-current']))
@@ -94,8 +122,9 @@ def landing_plan(conf,token):
     if mode not in ('full','incremental'):raise ValueError('mode must be full/incremental')
     static=[s for s in sources if s!='cams']
     static=static or ['geography']
-    static_bronze=[command(['--sources',kind,'--mode',mode,'--build-id',token,'--static-phase','bronze']) for kind in static]
-    static_silver=[command(['--sources',kind,'--mode',mode,'--build-id',token,'--static-phase','silver']) for kind in static]
+    staged_static=(['reference_admin'] if legacy and 'geography' in static else [])+static
+    static_bronze=[command(['--sources',kind,'--mode',mode,'--build-id',token,'--static-phase','bronze']) for kind in staged_static]
+    static_silver=[command(['--sources',kind,'--mode',mode,'--build-id',token,'--static-phase','silver']) for kind in staged_static]
     initial=command(['--sources',','.join(static),'--mode',mode,'--build-id',token,'--static-phase','gold'])
     windows=[];bronze_windows=[];silver_windows=[]
     if 'cams' in sources:
@@ -110,16 +139,31 @@ def landing_plan(conf,token):
             windows.append(command(['--sources','cams','--start',str(start),'--end',str(stop),'--mode',mode,'--build-id',token]));start=stop
         if len(windows)>1024:raise ValueError('Split backfill into at most 1024 chunks')
     windows=[c+['--cams-phase','gold'] for c in windows]
+    if legacy:
+        for c in [initial]+static_bronze+static_silver+bronze_windows+silver_windows+windows:c.append('--legacy-silver')
     expected=[s+':full_snapshot' for s in static]
-    expected += [s+'-bronze:full_snapshot' for s in static]
-    expected += [s+'-silver:full_snapshot' for s in static]
+    expected += [s+'-bronze:full_snapshot' for s in staged_static]
+    expected += [s+'-silver:full_snapshot' for s in staged_static]
     expected += ['cams-bronze:'+c[c.index('--start')+1]+'/'+c[c.index('--end')+1] for c in bronze_windows]
     expected += ['cams-silver:'+c[c.index('--start')+1]+'/'+c[c.index('--end')+1] for c in silver_windows]
     expected += ['cams:'+c[c.index('--start')+1]+'/'+c[c.index('--end')+1] for c in windows]
     for c in [initial]+static_bronze+static_silver+bronze_windows+silver_windows+windows:c.extend(['--required-scopes',json.dumps(sorted(expected))])
-    return dict(build_id=token,static=initial,static_bronze=static_bronze,static_silver=static_silver,bronze_windows=bronze_windows,silver_windows=silver_windows,all_bronze=static_bronze+bronze_windows,all_silver=static_silver+silver_windows,windows=windows,activate=activation_command(conf,token))
+    bronze_by_source=dict(zip(staged_static,static_bronze));silver_by_source=dict(zip(staged_static,static_silver))
+    if bronze_windows:bronze_by_source['cams']=bronze_windows[0];silver_by_source['cams']=silver_windows[0]
+    return dict(build_id=token,publish_gold=conf.get('publish_gold',True),static=initial,static_bronze=static_bronze,static_silver=static_silver,bronze_windows=bronze_windows,silver_windows=silver_windows,all_bronze=static_bronze+bronze_windows,all_silver=static_silver+silver_windows,bronze_by_source=bronze_by_source,silver_by_source=silver_by_source,windows=windows,activate=activation_command(conf,token))
 
-def resolve_landing(**context):return landing_plan(context['dag_run'].conf,build_id(context))
+def resolve_landing(defaults=None, **context):
+    supplied=dict(context['dag_run'].conf or {})
+    conf=dict(defaults or {})
+    if 'gold' in supplied and not isinstance(supplied['gold'],dict):raise ValueError('gold must be an object')
+    gold=dict(conf.get('gold',{}));gold.update(supplied.get('gold',{}))
+    conf.update(supplied)
+    if gold:conf['gold']=gold
+    if 'legacy_silver' in conf and conf['legacy_silver'] is not True:raise ValueError('This DAG requires legacy Silver')
+    if 'sources' in conf and (not isinstance(conf['sources'],list) or len(conf['sources'])!=4 or set(conf['sources'])!={'geography','waqi','emissions','cams'}):raise ValueError('This DAG runs all Landing sources')
+    if conf.get('mode')=='verify-publication':raise ValueError('Use the publication verification workflow for verification')
+    conf['legacy_silver']=True
+    return landing_plan(conf,build_id(context))
 
 def select_plan_list(task_id,key,**context):return context['ti'].xcom_pull(task_ids=task_id)[key]
 

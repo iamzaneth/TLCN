@@ -145,3 +145,41 @@ def test_all_sources_have_bronze_and_silver_scopes_before_gold():
     for command in plan['all_bronze']+plan['all_silver']+plan['windows']:
         assert set(json.loads(args(command)['--required-scopes']))==expected
     assert plan['static'][plan['static'].index('--static-phase')+1]=='gold'
+
+
+def test_legacy_silver_plan_applies_same_contract_to_every_build_phase():
+    plan = landing_plan(dict(legacy_silver=True, start_date='2025-01-01', end_date='2025-01-02'), TOKEN)
+    for command in [plan['static']] + plan['all_bronze'] + plan['all_silver'] + plan['windows']:
+        assert '--legacy-silver' in command
+    assert '--legacy-silver' not in plan['activate']
+    with pytest.raises(ValueError, match='legacy_silver'):
+        landing_plan(dict(legacy_silver='yes'), TOKEN)
+
+
+def test_legacy_five_sources_and_old_gold_configuration():
+    gold = dict(dataset_id='5ca22d69be491cfe59e338e641c6b2238fbfb9555358ae440e0ce1e05c4c5f5f',
+                start_date='2025-01-01', end_date='2025-01-02', chunk_days=14, allow_validation=False)
+    plan = landing_plan(dict(legacy_silver=True, gold=gold, publish_gold=False), TOKEN)
+    assert set(plan['bronze_by_source']) == {'reference_admin','geography','waqi','emissions','cams'}
+    assert set(plan['silver_by_source']) == set(plan['bronze_by_source'])
+    assert plan['publish_gold'] is False
+    gold['dataset_id'] = '0'*64
+    with pytest.raises(ValueError, match='identity'):
+        landing_plan(dict(legacy_silver=True, gold=gold), TOKEN)
+
+
+def test_writer_inventory_blocks_active_tasks_and_allows_infrastructure(monkeypatch):
+    import io
+    import json
+    import urllib.request
+    running_spark_writers=landing_plan.__globals__['running_spark_writers']
+    inventory=[{'Image':'air-quality-spark:3.5.4-iceberg-1.7.1','Labels':{'com.docker.compose.service':'spark-master'}},
+               {'Image':'air-quality-spark:3.5.4-iceberg-1.7.1','Labels':{'com.docker.compose.service':'spark-worker'}}]
+    monkeypatch.setattr(urllib.request,'urlopen',lambda *a,**kw:io.BytesIO(json.dumps(inventory).encode()))
+    assert running_spark_writers() is False
+    inventory.append({'Image':'other','Labels':{'aq.lakehouse.writer':'true'}})
+    assert running_spark_writers() is True
+    inventory[-1]={'Image':'air-quality-spark:3.5.4-iceberg-1.7.1','Labels':{}}
+    assert running_spark_writers() is True
+    monkeypatch.setattr(urllib.request,'urlopen',lambda *a,**kw:(_ for _ in ()).throw(OSError('unavailable')))
+    with pytest.raises(OSError):running_spark_writers()
