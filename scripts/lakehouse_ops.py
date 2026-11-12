@@ -10,6 +10,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import hashlib
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -122,6 +123,7 @@ def prepare_cleanroom(output, base):
         if name.startswith('airflow'):
             env['LAKEHOUSE_DOCKER_NETWORK'] = project + '-lakehouse-net'
             env['LAKEHOUSE_VOLUME_PREFIX'] = project + '-airflow'
+            env['LAKEHOUSE_WRITER_LOCK_VOLUME'] = config['volumes']['airflow-writer-lock']['name']
         for mount in service.get('volumes', []):
             if mount['type'] != 'bind':
                 continue
@@ -162,11 +164,24 @@ def cli_build_lease(cmd):
     sql=locked+"INSERT INTO variable(key,val,is_encrypted) SELECT 'aq_active_build','"+payload+"',false WHERE NOT EXISTS (SELECT 1 FROM variable WHERE key='aq_active_build'); SELECT val FROM variable WHERE key='aq_active_build'; COMMIT;"
     records=[json.loads(line) for line in metadata_sql(cmd,sql).splitlines() if line.startswith('{')]
     if records!=[owner]:raise ValueError('Another whole-build writer owns aq_active_build; inspect ownership before retry')
+    fence="import json,sys; sys.path.insert(0,'/opt/airflow/dags'); from lakehouse_workflows import update_writer_fence; assert update_writer_fence(json.loads(sys.argv[1]),sys.argv[2]), 'Driver still holds writer fence; lease retained'"
+    subprocess.run(cmd+['exec','-T','airflow-scheduler','python','-c',fence,payload,'claim'],cwd=ROOT,check=True)
+    old_token=os.environ.get('AQ_CLI_WRITER_TOKEN')
+    os.environ['AQ_CLI_WRITER_TOKEN']=hashlib.sha256((owner['dag_id']+'|'+owner['run_id']).encode()).hexdigest()
     print('AQ_CLI_BUILD_LEASE '+json.dumps(owner,sort_keys=True),flush=True)
     try:
         yield owner
     finally:
-        metadata_sql(cmd,locked+"DELETE FROM variable WHERE key='aq_active_build' AND val='"+payload+"'; COMMIT;")
+        # Docker exec can disconnect while its Spark process keeps running in
+        # master/worker. Prove it has stopped before releasing a CLI-owned lease.
+        probe="import sys; sys.path.insert(0,'/opt/airflow/dags'); from lakehouse_workflows import running_spark_writers; assert not running_spark_writers(), 'Spark writer still running; CLI lease retained'"
+        try:
+            subprocess.run(cmd+['exec','-T','airflow-scheduler','python','-c',probe],cwd=ROOT,check=True)
+            subprocess.run(cmd+['exec','-T','airflow-scheduler','python','-c',fence,payload,'revoke'],cwd=ROOT,check=True)
+            metadata_sql(cmd,locked+"DELETE FROM variable WHERE key='aq_active_build' AND val='"+payload+"'; COMMIT;")
+        finally:
+            if old_token is None:os.environ.pop('AQ_CLI_WRITER_TOKEN',None)
+            else:os.environ['AQ_CLI_WRITER_TOKEN']=old_token
 
 
 def main():
@@ -191,8 +206,9 @@ def main():
     elif args.action == 'bootstrap':
         preflight(cmd, config, args.project)
         call(cmd + ['up', '-d', '--build', '--wait', '--wait-timeout', '300'])
-        call(cmd + ['exec', '-T', 'spark-master', '/opt/spark/bin/spark-submit', '--master', 'local[1]',
-                    '/opt/spark/work-dir/jobs/lakehouse/initialize.py'])
+        with cli_build_lease(cmd):
+            call(cmd + ['exec', '-T', '-e','AQ_CLI_WRITER_TOKEN','spark-master', '/opt/spark/bin/spark-submit', '--master', 'local[1]',
+                        '/opt/spark/work-dir/jobs/lakehouse/initialize.py'])
         call(cmd + ['exec', '-T', 'trino', 'trino', '--execute', 'SHOW TABLES FROM iceberg.aq_gold'])
         errors=json.loads(call(cmd + ['exec', '-T', 'airflow-scheduler', 'airflow', 'dags', 'list-import-errors','--output','json'],True))
         if errors:raise ValueError('Airflow DAG import failures; inspect list-import-errors')
@@ -208,7 +224,7 @@ def main():
         if args.action == 'process' and not extra:
             raise ValueError('Explicit bounded source arguments required; no automatic historical backfill')
         if args.action=='process':extra=provider_replay_args(extra)
-        command=cmd + ['exec', '-T', 'spark-master', '/opt/spark/bin/spark-submit', '--master', 'local[1]',
+        command=cmd + ['exec', '-T', '-e','LAKEHOUSE_READ_ONLY_AUDIT=1' if args.action=='verify' else 'AQ_CLI_WRITER_TOKEN','spark-master', '/opt/spark/bin/spark-submit', '--master', 'local[1]',
                     '--driver-memory', '2g', '/opt/spark/work-dir/jobs/lakehouse/'+('verify.py' if args.action=='verify' else 'run.py')]
         if args.action=='verify':call(command)
         else:

@@ -85,6 +85,23 @@ def test_default_plan_contains_all_sources_and_bounded_complete_inventory():
     with pytest.raises(ValueError):landing_plan(dict(sources=['cams'],start_date='2003-01-01',end_date='2026-01-02',chunk_days=1),TOKEN)
 
 
+def test_daily_uses_ordered_legacy_reference_phases_and_provider_contract():
+    import json
+    from datetime import datetime,timezone
+    with patch.dict(sys.modules,{'lakehouse_airflow':module}):
+        from lakehouse_workflows import resolve_daily
+    plan=resolve_daily(dag_run=SimpleNamespace(conf={'business_date':'2026-11-05','reconcile_days':1},
+        dag_id='supabase_daily_to_gold',run_id='test'),data_interval_end=datetime(2026,11,5,17,tzinfo=timezone.utc))
+    commands=plan['bootstrap_commands']
+    assert [(c[c.index('--sources')+1],c[c.index('--static-phase')+1]) for c in commands]==[
+        ('reference_admin','bronze'),('geography','bronze'),('reference_admin','silver'),('geography','silver'),('geography','gold')]
+    assert all('--legacy-silver' in command for command in commands)
+    expected=set(json.loads(commands[0][commands[0].index('--required-scopes')+1]))
+    assert {'reference_admin-silver:full_snapshot','geography-silver:full_snapshot'}<=expected
+    assert len(plan['work'])==2
+    assert all(set(item['expected'])==expected for item in plan['work'])
+
+
 def test_preview_scope_does_not_mutate_defaults_and_identity_is_retry_stable():
     conf=dict(sources=['geography','cams'],start_date='2003-01-03',end_date='2003-01-04',chunk_days=1,publish_gold=False)
     old=deepcopy(conf);plan=landing_plan(conf,TOKEN)
@@ -173,13 +190,44 @@ def test_writer_inventory_blocks_active_tasks_and_allows_infrastructure(monkeypa
     import json
     import urllib.request
     running_spark_writers=landing_plan.__globals__['running_spark_writers']
-    inventory=[{'Image':'air-quality-spark:3.5.4-iceberg-1.7.1','Labels':{'com.docker.compose.service':'spark-master'}},
-               {'Image':'air-quality-spark:3.5.4-iceberg-1.7.1','Labels':{'com.docker.compose.service':'spark-worker'}}]
-    monkeypatch.setattr(urllib.request,'urlopen',lambda *a,**kw:io.BytesIO(json.dumps(inventory).encode()))
+    inventory=[{'Id':'a'*64,'Image':'air-quality-spark:3.5.4-iceberg-1.7.1','Labels':{'com.docker.compose.service':'spark-master'}},
+               {'Id':'b'*64,'Image':'air-quality-spark:3.5.4-iceberg-1.7.1','Labels':{'com.docker.compose.service':'spark-worker'}}]
+    top={'Titles':['PID','CMD'],'Processes':[['1','org.apache.spark.deploy.master.Master']]}
+    monkeypatch.setattr(urllib.request,'urlopen',lambda url,**kw:io.BytesIO(json.dumps(top if url.endswith('/top') else inventory).encode()))
     assert running_spark_writers() is False
     inventory.append({'Image':'other','Labels':{'aq.lakehouse.writer':'true'}})
     assert running_spark_writers() is True
     inventory[-1]={'Image':'air-quality-spark:3.5.4-iceberg-1.7.1','Labels':{}}
     assert running_spark_writers() is True
+    inventory.pop()
+    top['Processes'].append(['2','java org.apache.spark.deploy.SparkSubmit manual.py'])
+    assert running_spark_writers() is True
     monkeypatch.setattr(urllib.request,'urlopen',lambda *a,**kw:(_ for _ in ()).throw(OSError('unavailable')))
     with pytest.raises(OSError):running_spark_writers()
+
+
+def test_busy_kernel_fence_preserves_previous_terminal_build_lease(monkeypatch):
+    import json
+    from contextlib import contextmanager
+    from unittest.mock import MagicMock
+    namespace=landing_plan.__globals__
+    previous={'dag_id':'old','run_id':'old-run'}
+    lock=SimpleNamespace(get_val=lambda:json.dumps(previous))
+    session=MagicMock()
+    pool_query=MagicMock();pool_query.filter.return_value.with_for_update.return_value.one.return_value=object()
+    lock_query=MagicMock();lock_query.filter.return_value.one_or_none.return_value=lock
+    run_query=MagicMock();run_query.filter.return_value.one_or_none.return_value=SimpleNamespace(state='failed')
+    task_query=MagicMock();task_query.filter.return_value.count.return_value=0
+    session.query.side_effect=[pool_query,lock_query,run_query,task_query]
+    models=types.ModuleType('airflow.models')
+    for name in ('Variable','Pool','DagRun','TaskInstance'):setattr(models,name,MagicMock())
+    sessions=types.ModuleType('airflow.utils.session')
+    @contextmanager
+    def create_session():yield session
+    sessions.create_session=create_session
+    monkeypatch.setitem(namespace,'running_spark_writers',lambda:False)
+    monkeypatch.setitem(namespace,'update_writer_fence',lambda *args:False)
+    with patch.dict(sys.modules,{'airflow.models':models,'airflow.utils.session':sessions}):
+        assert namespace['acquire_build_lease'](dag_run=SimpleNamespace(dag_id='new',run_id='new-run')) is False
+    session.delete.assert_not_called()
+    models.Variable.set.assert_not_called()

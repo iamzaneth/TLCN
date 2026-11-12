@@ -18,7 +18,7 @@ from urllib.request import urlopen
 from airflow.exceptions import AirflowException
 
 
-from airflow.providers.docker.operators.docker import DockerOperator
+from airflow.providers.docker.operators.docker import DockerOperator as BaseDockerOperator
 
 
 from airflow.utils.template import literal
@@ -28,6 +28,26 @@ from docker.types import Mount
 
 
 LOG = logging.getLogger(__name__)
+
+
+class DockerOperator(BaseDockerOperator):
+    """Fence every Spark launch, including retries after an orphaned worker."""
+
+    def pre_execute(self, context):
+        super().pre_execute(context)
+        from airflow.models import Variable
+        from lakehouse_workflows import running_spark_writers
+        run=context.get('dag_run')
+        if run is None:raise AirflowException('Spark writer requires an owning DagRun')
+        owner={'dag_id':run.dag_id,'run_id':run.run_id}
+        lease=Variable.get('aq_active_build',default_var=None,deserialize_json=True)
+        if lease!=owner:raise AirflowException('Spark writer does not own the active build lease')
+        try:
+            active=running_spark_writers()
+        except Exception as exc:
+            raise AirflowException('Cannot verify that previous Spark writers stopped; launch refused') from exc
+        if active:
+            raise AirflowException('Previous Spark writer is still running; launch refused before creating another container')
 
 
 SPARK_IMAGE = os.getenv(
@@ -50,6 +70,8 @@ SPARK_MOUNTS = [
     Mount("/opt/spark/work-dir/landing", VOLUME_PREFIX + "-landing-data", type="volume", read_only=True),
     Mount("/opt/spark/work-dir/supabase-sync", VOLUME_PREFIX + "-supabase-sync", type="volume", read_only=True),
 ]
+if os.getenv('LAKEHOUSE_WRITER_LOCK_VOLUME'):
+    SPARK_MOUNTS.append(Mount('/opt/spark/work-dir/locks',os.environ['LAKEHOUSE_WRITER_LOCK_VOLUME'],type='volume'))
 
 
 def _private_environment() -> dict[str, str]:
@@ -68,6 +90,7 @@ def _private_environment() -> dict[str, str]:
     region = os.getenv("AWS_REGION", "us-east-1")
     environment["AWS_REGION"] = region
     environment["AWS_DEFAULT_REGION"] = os.getenv("AWS_DEFAULT_REGION", region)
+    if os.getenv('LAKEHOUSE_WRITER_LOCK_VOLUME'):environment['LAKEHOUSE_WRITER_LOCK_DIR']='/opt/spark/work-dir/locks'
     return environment
 
 

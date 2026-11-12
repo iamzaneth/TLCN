@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import re
 from lakehouse_airflow import spark_command
 from lakehouse_config import resolve_supabase_daily_window
 
@@ -13,6 +14,29 @@ FROZEN_MOUNTS={
     Path('/opt/spark/work-dir/landing'):Path('/opt/airflow/lakehouse-mounts/landing'),
     Path('/opt/spark/work-dir/supabase-sync'):Path('/opt/airflow/lakehouse-mounts/supabase-sync'),
 }
+ACTIVE_TASK_STATES=['running','queued','scheduled','up_for_retry','up_for_reschedule','restarting','deferred','sensing']
+
+
+def update_writer_fence(owner,operation):
+    volume=os.getenv('LAKEHOUSE_WRITER_LOCK_VOLUME')
+    if not volume:return True  # Old prepared plans retain their original behavior.
+    import docker
+    from docker.types import Mount
+    token=hashlib.sha256((owner['dag_id']+'|'+owner['run_id']).encode()).hexdigest()
+    prefix=os.getenv('LAKEHOUSE_VOLUME_PREFIX','air-quality-airflow')
+    program="import sys; sys.path.insert(0,'/opt/spark/work-dir/jobs/lakehouse'); from writer_fence import control; print(control('/opt/spark/work-dir/locks',sys.argv[1],sys.argv[2]))"
+    client=docker.DockerClient(base_url=os.getenv('DOCKER_HOST','tcp://docker-proxy:2375'),version='1.45')
+    try:
+        result=client.containers.run(os.getenv('LAKEHOUSE_SPARK_IMAGE','air-quality-spark:3.5.4-iceberg-1.7.1'),
+            entrypoint=['python3','-c',program],command=[operation,token],user='0:0',remove=True,
+            network_mode=os.getenv('LAKEHOUSE_DOCKER_NETWORK','lakehouse-net'),
+            mounts=[Mount('/opt/spark/work-dir/jobs',prefix+'-spark-jobs',type='volume',read_only=True),
+                    Mount('/opt/spark/work-dir/locks',volume,type='volume')])
+    finally:client.close()
+    status=result.decode().strip()
+    if status=='BUSY':return False
+    if status!='OK':raise RuntimeError('Writer-fence owner mismatch; lease retained')
+    return True
 
 def frozen_mount(path):
     requested=Path(path)
@@ -46,6 +70,18 @@ def running_spark_writers():
         # are long-lived infrastructure, not DockerOperator Spark writers.
         if container.get('Image')==image and labels.get('com.docker.compose.service') not in ('spark-master','spark-worker'):
             return True
+        if labels.get('com.docker.compose.service') in ('spark-master','spark-worker'):
+            identifier=container.get('Id','')
+            if not re.fullmatch('[a-f0-9]{12,64}',identifier):raise ValueError('Invalid Spark infrastructure container identity')
+            with urlopen('http://docker-proxy:2375/v1.45/containers/'+identifier+'/top',timeout=5) as response:
+                processes=json.load(response)
+            titles=processes.get('Titles',[])
+            columns=[i for i,name in enumerate(titles) if name.upper() in ('CMD','COMMAND')]
+            if len(columns)!=1 or not isinstance(processes.get('Processes'),list):raise ValueError('Invalid Spark process inventory')
+            for process in processes['Processes']:
+                command=process[columns[0]]
+                if any(marker in command for marker in ('org.apache.spark.deploy.SparkSubmit','spark-submit','pyspark-shell','org.apache.spark.executor.CoarseGrainedExecutorBackend')):
+                    return True
     return False
 
 
@@ -63,21 +99,27 @@ def acquire_build_lease(**context):
                 previous_run=session.query(DagRun).filter(DagRun.dag_id==previous.get('dag_id'),DagRun.run_id==previous.get('run_id')).one_or_none()
                 if previous_run is None or previous_run.state not in ('success','failed'):return False
                 active=session.query(TaskInstance).filter(TaskInstance.dag_id==previous.get('dag_id'),TaskInstance.run_id==previous.get('run_id'),
-                    TaskInstance.state.in_(['running','queued','scheduled','up_for_retry','restarting','deferred'])).count()
+                    TaskInstance.state.in_(ACTIVE_TASK_STATES)).count()
                 if active or running_spark_writers():return False
-                session.delete(lock);session.flush()
+        if not update_writer_fence(owner,'claim'):return False
         Variable.set('aq_active_build',owner,serialize_json=True,session=session)
     return True
 
 def release_build_lease(**context):
-    from airflow.models import Variable,Pool
+    from airflow.models import Variable,Pool,TaskInstance
     from airflow.utils.session import create_session
     owner=dict(dag_id=context['dag_run'].dag_id,run_id=context['dag_run'].run_id)
     with create_session() as session:
         session.query(Pool).filter(Pool.pool=='iceberg_writer').with_for_update().one()
         lock=session.query(Variable).filter(Variable.key=='aq_active_build').one_or_none()
         if lock and json.loads(lock.get_val())==owner:
+            current_task=context.get('ti') or context.get('task_instance')
+            if current_task is None:raise ValueError('Lease release requires the current task identity')
+            active=session.query(TaskInstance).filter(TaskInstance.dag_id==owner['dag_id'],TaskInstance.run_id==owner['run_id'],
+                TaskInstance.task_id!=current_task.task_id,TaskInstance.state.in_(ACTIVE_TASK_STATES)).count()
+            if active:raise RuntimeError('Other build tasks are still active; build lease retained')
             if running_spark_writers():raise RuntimeError('Spark writer is still running; build lease retained')
+            if not update_writer_fence(owner,'revoke'):raise RuntimeError('Driver still holds writer fence; lease retained')
             session.delete(lock)
 
 def cams_window(conf,nested):
@@ -185,7 +227,9 @@ def resolve_daily(**context):
         start=end-timedelta(days=delta)
         if not conf.get('business_date') and start<first:continue
         for source in sources:work.append(dict(source=source,start=str(start),end=str(start+timedelta(days=1)),token=token,mode=mode))
-    expected=['geography:full_snapshot']+['providers:'+w['start']+'/'+w['end']+':'+w['source'] for w in work]
+    expected=['geography:full_snapshot','reference_admin-bronze:full_snapshot','geography-bronze:full_snapshot',
+              'reference_admin-silver:full_snapshot','geography-silver:full_snapshot']
+    expected+=['providers:'+w['start']+'/'+w['end']+':'+w['source'] for w in work]
     for w in work:w['expected']=expected
     if conf.get('staged_root'):
         configured=conf['staged_root']
@@ -193,7 +237,11 @@ def resolve_daily(**context):
             root=Path(configured[w['source']] if isinstance(configured,dict) else configured)
             frozen_mount(root)
             w['staged_root']=str(root)
-    return dict(build_id=token,window=window,work=work,bootstrap=command(['--sources','geography','--build-id',token,'--required-scopes',json.dumps(sorted(expected))]),activate=activation_command(conf,token))
+    bootstrap=[]
+    for source,phase in [('reference_admin','bronze'),('geography','bronze'),('reference_admin','silver'),('geography','silver'),('geography','gold')]:
+        bootstrap.append(command(['--sources',source,'--static-phase',phase,'--legacy-silver',
+                                  '--build-id',token,'--required-scopes',json.dumps(sorted(expected))]))
+    return dict(build_id=token,window=window,work=work,bootstrap=bootstrap[-1],bootstrap_commands=bootstrap,activate=activation_command(conf,token))
 
 def acquire_provider(source,start,end,token,expected,mode='incremental',staged_root=None):
     sys.path.insert(0,'/opt/airflow/lakehouse-mounts/jobs/lakehouse')
@@ -213,4 +261,4 @@ def acquire_provider(source,start,end,token,expected,mode='incremental',staged_r
         from acquire import stage
         stage(date.fromisoformat(start),date.fromisoformat(end),root/'provider-manifests',source,cache_root='/opt/airflow/lakehouse-mounts/supabase-sync')
         provider_root='/opt/spark/work-dir/supabase-sync/'+suffix
-    return command(['--sources','providers','--provider-source',source,'--provider-root',provider_root,'--start',start,'--end',end,'--mode',mode,'--build-id',token,'--required-scopes',json.dumps(sorted(expected))])
+    return command(['--sources','providers','--provider-source',source,'--provider-root',provider_root,'--start',start,'--end',end,'--mode',mode,'--build-id',token,'--required-scopes',json.dumps(sorted(expected)),'--legacy-silver'])

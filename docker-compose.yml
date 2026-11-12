@@ -43,6 +43,7 @@ x-airflow-common: &airflow-common
     LAKEHOUSE_DATA_USER: ${LAKEHOUSE_DATA_USER:-1000:1000}
     LAKEHOUSE_DOCKER_NETWORK: ${LAKEHOUSE_DOCKER_NETWORK:-lakehouse-net}
     LAKEHOUSE_VOLUME_PREFIX: ${LAKEHOUSE_VOLUME_PREFIX:-air-quality-airflow}
+    LAKEHOUSE_WRITER_LOCK_VOLUME: ${LAKEHOUSE_VOLUME_PREFIX:-air-quality-airflow}-writer-lock
     LAKEHOUSE_DOCKER_API_VERSION: "1.45"
   volumes:
     - ./airflow/dags:/opt/airflow/dags
@@ -55,6 +56,7 @@ x-airflow-common: &airflow-common
     - airflow-landing-data:/opt/airflow/lakehouse-mounts/landing:ro
     - airflow-supabase-sync:/opt/airflow/lakehouse-mounts/supabase-sync:ro
     - airflow-provider-staging:/opt/airflow/provider-staging
+    - airflow-writer-lock:/opt/airflow/lakehouse-mounts/writer-lock
   depends_on:
     postgres:
       condition: service_healthy
@@ -222,6 +224,7 @@ services:
       nessie:
         condition: service_healthy
     environment:
+      LAKEHOUSE_WRITER_LOCK_DIR: /opt/spark/work-dir/locks
       SPARK_NO_DAEMONIZE: "true"
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
@@ -233,6 +236,7 @@ services:
       - "${SPARK_MASTER_UI_PORT}:8080"
       - "7077:7077"
     volumes:
+      - airflow-writer-lock:/opt/spark/work-dir/locks
       - ./spark/jobs:/opt/spark/work-dir/jobs:ro
       - ./data/landing:/opt/spark/work-dir/landing:ro
       - ./data/supabase-sync:/opt/spark/work-dir/supabase-sync:ro
@@ -252,6 +256,7 @@ services:
     image: air-quality-spark:3.5.4-iceberg-1.7.1
     command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
     environment:
+      LAKEHOUSE_WRITER_LOCK_DIR: /opt/spark/work-dir/locks
       SPARK_NO_DAEMONIZE: "true"
       SPARK_WORKER_CORES: 2
       SPARK_WORKER_MEMORY: 2g
@@ -262,6 +267,7 @@ services:
     ports:
       - "${SPARK_WORKER_UI_PORT}:8081"
     volumes:
+      - airflow-writer-lock:/opt/spark/work-dir/locks
       - ./spark/jobs:/opt/spark/work-dir/jobs:ro
       - ./data/landing:/opt/spark/work-dir/landing:ro
       - ./data/supabase-sync:/opt/spark/work-dir/supabase-sync:ro
@@ -312,6 +318,8 @@ networks:
     internal: true
 
 volumes:
+  airflow-writer-lock:
+    name: ${LAKEHOUSE_VOLUME_PREFIX:-air-quality-airflow}-writer-lock
   airflow-provider-staging:
     name: air-quality-airflow-source-staging
     driver: local

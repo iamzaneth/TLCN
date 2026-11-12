@@ -3,6 +3,8 @@ import os
 from pyspark.sql import SparkSession
 
 def spark_session(master=None):
+    from writer_fence import acquire_from_environment
+    acquire_from_environment()
     key, secret = os.environ["MINIO_ROOT_USER"], os.environ["MINIO_ROOT_PASSWORD"]
     builder=SparkSession.builder.appName("aq-lakehouse")
     if master is not None:builder=builder.master(master)
