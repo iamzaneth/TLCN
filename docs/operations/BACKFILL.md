@@ -7,11 +7,37 @@ không phải quan sát được publish thêm.
 
 Các nguồn Landing được lập kế hoạch qua Bronze trước, sau đó qua Silver; Gold và dim/fact chỉ chạy khi mọi scope Silver đã hoàn tất. Mỗi nguồn dùng một task trong mỗi giai đoạn.
 
-Để chạy một khoảng khác, trigger cùng DAG với ngày và chunk rõ ràng:
+Trong Airflow, mở DAG `landing_batch_to_gold`, chọn **Trigger DAG**, sau đó
+chọn `month`, `year` hoặc `date_range` tại mục khoảng thời gian CAMS:
+
+- `month`: nhập năm và tháng; để trống hai ô ngày. Ví dụ tháng 2/2025.
+- `year`: nhập năm; để trống tháng và hai ô ngày. Ví dụ năm 2025.
+- `date_range`: nhập cả ngày bắt đầu và ngày kết thúc; để trống năm/tháng.
+  Ngày kết thúc không được tính vào khoảng chạy. Để trống cả hai ô sẽ dùng
+  phạm vi mặc định toàn bộ lịch sử, không phải tháng hiện tại.
+
+Khi trigger bằng JSON/API, ví dụ tháng 2/2025:
+
+```json
+{"sources":["cams"],"period_type":"month","year":2025,"month":2}
+```
+
+Hoặc cả năm 2025:
+
+```json
+{"sources":["cams"],"period_type":"year","year":2025}
+```
+
+Khoảng ngày rõ ràng vẫn được hỗ trợ:
 
 ```json
 {"sources":["cams"],"start_date":"2004-02-01","end_date":"2004-03-01","chunk_days":7}
 ```
+
+Phạm vi này giới hạn CAMS Silver và các chunk Gold; CAMS Bronze vẫn lưu và
+kiểm tra các file GRIB gốc đầy đủ. Các nguồn static được xử lý theo snapshot,
+không được lọc theo tháng/năm CAMS. Nếu không chỉ định `sources`, các nguồn
+static mặc định cũng chạy.
 
 Geography phải tồn tại trước CAMS. Các chunk dùng chung build identity và writer
 lease; chỉ publish khi mọi required scope hoàn tất. Retry task lỗi trong cùng

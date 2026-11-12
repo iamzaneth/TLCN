@@ -2,6 +2,7 @@
 from datetime import timedelta
 import pendulum
 from airflow import DAG
+from airflow.models.param import Param
 from airflow.operators.python import PythonOperator
 from lakehouse_airflow import mapped_spark_task,spark_task,check_services,_spark_operator_kwargs
 from airflow.providers.docker.operators.docker import DockerOperator
@@ -12,7 +13,13 @@ from airflow.operators.empty import EmptyOperator
 # Original UI default range/source identity, retained for existing trigger clients.
 DEFAULT_FULL_RUN_CONF={'publish_gold':True,'gold':{'dataset_id':'5ca22d69be491cfe59e338e641c6b2238fbfb9555358ae440e0ce1e05c4c5f5f','start_date':'2003-01-01','end_date':'2026-01-02','chunk_days':14,'allow_validation':False}}
 
-with DAG('landing_batch_to_gold',schedule=None,start_date=pendulum.datetime(2026,1,1,tz='Asia/Ho_Chi_Minh'),catchup=False,max_active_runs=1,render_template_as_native_obj=True,default_args={'owner':'lakehouse','retries':1,'retry_delay':timedelta(minutes=2)},tags=['lakehouse','historical']) as dag:
+with DAG('landing_batch_to_gold',schedule=None,start_date=pendulum.datetime(2026,1,1,tz='Asia/Ho_Chi_Minh'),catchup=False,max_active_runs=1,render_template_as_native_obj=True,default_args={'owner':'lakehouse','retries':1,'retry_delay':timedelta(minutes=2)},tags=['lakehouse','historical'],params={
+    'period_type':Param('date_range',type='string',enum=['date_range','month','year'],title='Khoảng thời gian CAMS',description='date_range: nhập hai ngày; month: nhập năm và tháng; year: chỉ nhập năm.'),
+    'year':Param(None,type=['null','integer'],minimum=1,maximum=9998,title='Năm',description='Nhập năm khi chọn tháng hoặc năm.'),
+    'month':Param(None,type=['null','integer'],minimum=1,maximum=12,title='Tháng',description='Nhập tháng 1–12 khi chọn tháng; để trống khi chọn năm.'),
+    'start_date':Param('',type=['null','string'],title='Từ ngày (YYYY-MM-DD)',description='Chỉ dùng với date_range. Ví dụ 2025-01-01; để trống khi chọn month/year.'),
+    'end_date':Param('',type=['null','string'],title='Đến trước ngày (YYYY-MM-DD)',description='Chỉ dùng với date_range. Ví dụ 2025-01-02; để trống khi chọn month/year.'),
+}) as dag:
     plan=PythonOperator(task_id='discover_inventory_and_plan',python_callable=resolve_landing)
     services=PythonOperator(task_id='check_services',python_callable=check_services)
     lease=PythonSensor(task_id='acquire_build_lease',python_callable=acquire_build_lease,mode='reschedule',poke_interval=15,timeout=28800,retries=0)

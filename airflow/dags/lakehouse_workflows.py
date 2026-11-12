@@ -57,13 +57,35 @@ def release_build_lease(**context):
         lock=session.query(Variable).filter(Variable.key=='aq_active_build').one_or_none()
         if lock and json.loads(lock.get_val())==owner:session.delete(lock)
 
+def cams_window(conf,nested):
+    """Resolve a month, year, or explicit [start, end) local-date window."""
+    conf={k:(None if k in ('start_date','end_date') and v=='' else v) for k,v in conf.items()}
+    kind=conf.get('period_type','date_range')
+    if kind not in ('date_range','month','year'):raise ValueError('Invalid CAMS period type')
+    year=conf.get('year');month=conf.get('month')
+    explicit=any(conf.get(k) is not None or nested.get(k) is not None for k in ('start_date','end_date'))
+    if kind in ('month','year'):
+        if explicit:raise ValueError('Choose either month/year or explicit dates')
+        if type(year) is not int or not 1<=year<=9998:raise ValueError('CAMS year must be an integer in 1..9998')
+        if kind=='year':
+            if month is not None:raise ValueError('Month must be empty when selecting a year')
+            return date(year,1,1),date(year+1,1,1)
+        if type(month) is not int or not 1<=month<=12:raise ValueError('CAMS month must be an integer in 1..12')
+        return date(year,month,1),date(year+1,1,1) if month==12 else date(year,month+1,1)
+    if year is not None or month is not None:raise ValueError('date_range requires empty year and month; choose month or year to use those fields')
+    for values in (conf,nested):
+        if (values.get('start_date') is None)!=(values.get('end_date') is None):raise ValueError('Both bounded source dates are required')
+    start=conf.get('start_date') or nested.get('start_date') or '2003-01-01'
+    end=conf.get('end_date') or nested.get('end_date') or '2026-01-02'
+    if not isinstance(start,str) or not isinstance(end,str):raise ValueError('CAMS dates must be ISO strings')
+    try:return date.fromisoformat(start),date.fromisoformat(end)
+    except ValueError as exc:raise ValueError('Invalid CAMS ISO date') from exc
+
 def landing_plan(conf,token):
     conf=conf or {}
-    if set(conf)-{'sources','mode','start_date','end_date','chunk_days','gold','publish_gold'}:raise ValueError('Unsupported Landing configuration option')
+    if set(conf)-{'sources','mode','start_date','end_date','chunk_days','gold','publish_gold','period_type','year','month'}:raise ValueError('Unsupported Landing configuration option')
     nested=conf.get('gold',{})
     if not isinstance(nested,dict) or set(nested)-{'start_date','end_date','chunk_days'}:raise ValueError('Unsupported bounded Gold configuration option')
-    for dates in (conf,nested):
-        if ('start_date' in dates)!=('end_date' in dates):raise ValueError('Both bounded source dates are required')
     sources=conf.get('sources',['geography','waqi','emissions','cams'])
     if conf.get('mode')=='verify-publication':
         return dict(build_id=token,static=command(['--publication-rehearsal']),static_bronze=[],static_silver=[],bronze_windows=[],silver_windows=[],all_bronze=[],all_silver=[],windows=[],activate=command(['--verify-current']))
@@ -78,8 +100,7 @@ def landing_plan(conf,token):
     windows=[];bronze_windows=[];silver_windows=[]
     if 'cams' in sources:
         nested_gold=conf.get('gold',{})
-        start=date.fromisoformat(conf.get('start_date',nested_gold.get('start_date','2003-01-01')))
-        end=date.fromisoformat(conf.get('end_date',nested_gold.get('end_date','2026-01-02')))
+        start,end=cams_window(conf,nested_gold)
         chunk=conf.get('chunk_days',nested_gold.get('chunk_days',14))
         if start>=end or type(chunk) is not int or not 1<=chunk<=31:raise ValueError('Invalid bounded CAMS scope')
         bronze_windows=[command(['--sources','cams','--start',str(start),'--end',str(end),'--mode',mode,'--build-id',token,'--cams-phase','bronze'])]

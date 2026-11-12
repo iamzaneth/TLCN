@@ -27,6 +27,42 @@ def test_nonoverlapping_end_exclusive_bounded_chunks_and_leap_day():
     leap=landing_plan(dict(sources=['cams'],start_date='2024-02-29',end_date='2024-03-02',chunk_days=1),TOKEN)
     assert [(args(c)['--start'],args(c)['--end']) for c in leap['windows']]==[('2024-02-29','2024-03-01'),('2024-03-01','2024-03-02')]
 
+@pytest.mark.parametrize('selection,expected',[
+    ({'period_type':'month','year':2025,'month':2},('2025-02-01','2025-03-01')),
+    ({'period_type':'month','year':2024,'month':2},('2024-02-01','2024-03-01')),
+    ({'period_type':'month','year':2025,'month':12},('2025-12-01','2026-01-01')),
+    ({'period_type':'year','year':2025},('2025-01-01','2026-01-01')),
+])
+def test_month_and_year_are_applied_to_all_cams_stages(selection,expected):
+    plan=landing_plan(dict(sources=['cams'],**selection),TOKEN)
+    for key in ('bronze_windows','silver_windows'):
+        cmd=plan[key][0]
+        assert (args(cmd)['--start'],args(cmd)['--end'])==expected
+    gold=plan['windows']
+    assert args(gold[0])['--start']==expected[0] and args(gold[-1])['--end']==expected[1]
+    assert all(args(a)['--end']==args(b)['--start'] for a,b in zip(gold,gold[1:]))
+
+@pytest.mark.parametrize('selection',[
+    {'period_type':'month','year':2025}, {'period_type':'month','year':2025,'month':13},
+    {'period_type':'year','year':True}, {'period_type':'year','year':2025,'month':1},
+    {'period_type':'month','year':2025,'month':2,'start_date':'2025-02-01','end_date':'2025-03-01'},
+    {'period_type':'date_range','year':2025}, {'period_type':'quarter'},
+])
+def test_invalid_period_selection_fails_closed(selection):
+    with pytest.raises(ValueError):landing_plan(dict(sources=['cams'],**selection),TOKEN)
+
+def test_trigger_form_null_dates_preserve_legacy_defaults_and_explicit_dates():
+    conf={'period_type':'date_range','year':None,'month':None,'start_date':None,'end_date':None}
+    plan=landing_plan(conf,TOKEN)
+    assert args(plan['silver_windows'][0])['--start']=='2003-01-01'
+    conf.update(start_date='2025-04-01',end_date='2025-05-01')
+    assert args(landing_plan(conf,TOKEN)['silver_windows'][0])['--end']=='2025-05-01'
+    conf.update(period_type='month',year=2025,month=1,start_date='',end_date='')
+    assert (args(landing_plan(conf,TOKEN)['silver_windows'][0])['--start'],args(landing_plan(conf,TOKEN)['silver_windows'][0])['--end'])==('2025-01-01','2025-02-01')
+    conf.update(period_type='date_range',start_date='0001-01-01',end_date='0007-01-01')
+    with pytest.raises(ValueError,match='date_range requires empty year and month'):
+        landing_plan(conf,TOKEN)
+
 
 @pytest.mark.parametrize('conf',[{'start_date':'2003-01-03'},{'end_date':'2003-01-04'},
     {'schema':'silver'},{'schema':'gold;drop'},{'overwrite':True},{'delete_old':True},
