@@ -17,12 +17,20 @@ with DAG('landing_batch_to_gold',schedule=None,start_date=pendulum.datetime(2026
     services=PythonOperator(task_id='check_services',python_callable=check_services)
     lease=PythonSensor(task_id='acquire_build_lease',python_callable=acquire_build_lease,mode='reschedule',poke_interval=15,timeout=28800,retries=0)
     dated_plan=PythonOperator(task_id='plan_cams_chunks',python_callable=select_plan_list,op_kwargs={'task_id':'discover_inventory_and_plan','key':'windows'})
-    static=DockerOperator(task_id='static_bronze_silver_dimensions_facts',command="{{ ti.xcom_pull(task_ids='discover_inventory_and_plan')['static'] }}",**_spark_operator_kwargs(pool='iceberg_writer',retries=1))
-    windows=mapped_spark_task(task_id='cams_bronze_silver_dimensions_facts_periods',commands=dated_plan.output,pool='iceberg_writer')
+    bronze_plan=PythonOperator(task_id='plan_cams_bronze_chunks',python_callable=select_plan_list,op_kwargs={'task_id':'discover_inventory_and_plan','key':'all_bronze'})
+    silver_plan=PythonOperator(task_id='plan_cams_silver_chunks',python_callable=select_plan_list,op_kwargs={'task_id':'discover_inventory_and_plan','key':'all_silver'})
+    static=DockerOperator(task_id='static_gold_dimensions_facts',command="{{ ti.xcom_pull(task_ids='discover_inventory_and_plan')['static'] }}",**_spark_operator_kwargs(pool='iceberg_writer',retries=1))
+    bronze=mapped_spark_task(task_id='sources_bronze',commands=bronze_plan.output,pool='iceberg_writer')
+    silver=DockerOperator.partial(task_id='sources_silver',**{**_spark_operator_kwargs(pool='iceberg_writer',retries=1),'execution_timeout':timedelta(hours=72)}).expand(command=silver_plan.output)
+    windows=mapped_spark_task(task_id='cams_gold_dimensions_facts_periods',commands=dated_plan.output,pool='iceberg_writer')
     publish=DockerOperator(task_id='validate_and_publish',command="{{ ti.xcom_pull(task_ids='discover_inventory_and_plan')['activate'] }}",**_spark_operator_kwargs(pool='iceberg_writer',retries=1))
     release=PythonOperator(task_id='release_build_lease',python_callable=release_build_lease,trigger_rule='all_done')
     complete=EmptyOperator(task_id='pipeline_complete')
-    plan >> services >> lease >> static >> windows >> publish >> release
+    plan >> services >> lease >> bronze >> silver >> static >> windows >> publish >> release
+    lease >> static
+    static.trigger_rule='none_failed_min_one_success'
+    plan >> bronze_plan >> bronze
+    plan >> silver_plan >> silver
     plan >> dated_plan >> windows
     # Empty CAMS maps are valid for source-specific static imports.
     publish.trigger_rule='none_failed_min_one_success'

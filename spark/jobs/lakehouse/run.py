@@ -67,6 +67,8 @@ def main():
     p.add_argument('--build-id',help='Stage artifacts for one coordinated DAG run')
     p.add_argument('--activate-build',help='Validate and activate an entire staged DAG run')
     p.add_argument('--required-scopes',help='JSON scope inventory for coordinated activation')
+    p.add_argument('--static-phase',choices=('combined','bronze','silver','gold'),default='combined')
+    p.add_argument('--cams-phase',choices=('combined','bronze','silver','gold'),default='combined')
     p.add_argument('--validate-only',action='store_true',help='Validate a complete staged build without activation')
     p.add_argument('--publication-rehearsal',action='store_true',help='Local failure/recovery/rollback test under DAG build lease')
     p.add_argument('--verify-current',action='store_true',help='Validate the active dimensional publication')
@@ -77,8 +79,12 @@ def main():
     if any(k not in DATASET for k in kinds):raise ValueError('Unknown source adapter')
     if 'geography' in kinds and 'cams' in kinds and kinds.index('geography')>kinds.index('cams'):
         raise ValueError('Geography must precede dependent CAMS processing')
-    if any(k in ('cams','providers') for k in kinds) and (not args.start or not args.end or not 0<(args.end-args.start).days<=31):
+    if any(k in ('cams','providers') for k in kinds) and (not args.start or not args.end or (args.end-args.start).days<=0 or ((args.end-args.start).days>31 and args.cams_phase not in ('bronze','silver'))):
         raise ValueError('CAMS/provider processing requires bounded 1..31 local days')
+    if args.cams_phase != 'combined' and (kinds != ['cams'] or not args.build_id):
+        raise ValueError('Separated CAMS phases require a coordinated CAMS-only build')
+    if args.static_phase!='combined' and (not args.build_id or any(k not in ('geography','waqi','emissions') for k in kinds) or (args.static_phase in ('bronze','silver') and len(kinds)!=1)):
+        raise ValueError('Separated static phases require coordinated static-only build scopes')
     policies=json.loads(Path(args.policies).read_text())
     # Validate explicit candidate policy, no hidden thresholds.
     from analytics import periods
@@ -164,11 +170,32 @@ def main():
                         from dependencies import require_complete_scope
                         require_complete_scope(inputs,'cams',args.start,args.end,kinds,args.rebuild_dependencies)
                 scope=str(args.start)+'/'+str(args.end) if kind in ('cams','providers') else 'full_snapshot'
-                key=kind+':'+scope+(':'+args.provider_source if kind=='providers' else '');fingerprint=identity(hashes,policies,code,scope,args.provider_source if kind=='providers' else None)
+                stage_kind=(kind+'-'+args.static_phase if kind in ('geography','waqi','emissions') and args.static_phase in ('bronze','silver') else ('cams-'+args.cams_phase if kind=='cams' and args.cams_phase in ('bronze','silver') else kind))
+                key=stage_kind+':'+scope+(':'+args.provider_source if kind=='providers' else '');fingerprint=identity(hashes,policies,code,scope,args.provider_source if kind=='providers' else None)
+                if kind=='cams' and args.cams_phase in ('silver','gold'):
+                    phase='bronze' if args.cams_phase=='silver' else 'silver'
+                    required={s for s in contract['expected_scopes'] if s.startswith('cams-'+phase+':')} if contract else set()
+                    if len(required)!=1 or not required.issubset(contract['completed_scopes']):
+                        raise ValueError('Complete CAMS '+phase+' scope required before '+args.cams_phase)
+                    prior_key=next(iter(required));prior=inputs.get(prior_key,{})
+                    prior_start,prior_end=map(date.fromisoformat,prior.get('scope','/').split('/'))
+                    if prior_start>args.start or prior_end<args.end or prior.get('source_hashes')!=hashes or prior.get('definition_version')!=code:
+                        raise ValueError('CAMS prior stage source or scope mismatch')
+                    if args.cams_phase=='silver':bronze_key=prior_key
+                    else:silver_key=prior_key
+                if kind in ('geography','waqi','emissions') and args.static_phase in ('silver','gold'):
+                    needed=kind+('-bronze' if args.static_phase=='silver' else '-silver')+':full_snapshot'
+                    prior=inputs.get(needed,{})
+                    if not contract or needed not in contract['completed_scopes'] or prior.get('source_hashes')!=hashes or prior.get('definition_version')!=code:
+                        raise ValueError('Matching static prior stage required: '+needed)
+                if (args.static_phase=='gold' or (kind=='cams' and args.cams_phase=='gold')):
+                    silver_scopes={s for s in contract['expected_scopes'] if '-silver:' in s} if contract else set()
+                    if not silver_scopes or not silver_scopes.issubset(contract['completed_scopes']):
+                        raise ValueError('All Silver scopes must finish before Gold')
                 if contract and key not in contract['expected_scopes']:raise ValueError('Source scope was not declared in coordinated build')
                 timings[kind+'_fingerprint_seconds']=time.monotonic()-t
                 geographic_rebuild=kind=='cams' and results.get('geography',{}).get('dependency_change',{}).get('kind') not in (None,'initial','unchanged')
-                if inputs.get(key,{}).get('fingerprint')==fingerprint and not args.force and args.mode!='full' and not geographic_rebuild:
+                if args.cams_phase not in ('bronze','silver') and args.static_phase not in ('bronze','silver') and inputs.get(key,{}).get('fingerprint')==fingerprint and not args.force and args.mode!='full' and not geographic_rebuild:
                     if contract:contract['completed_scopes']=sorted(set(contract['completed_scopes'])|{key})
                     results[kind]={'status':'unchanged_skipped','files':len(paths)};continue
                 batch=identity(kind,fingerprint);changed=True;t=time.monotonic();spark._lakehouse_input_files=[]
@@ -178,12 +205,33 @@ def main():
                     definition_archived=True;spark._lakehouse_input_files=[]
                 if kind in ('geography','waqi','emissions'):
                     import sources
-                    result=getattr(sources,'geography' if kind=='geography' else 'waqi' if kind=='waqi' else 'emissions')(spark,root,batch)
+                    if args.static_phase=='bronze':
+                        from static_staging import archive_sources
+                        result={'files':archive_sources(spark,root,DATASET[kind],paths,batch)}
+                    elif args.static_phase=='silver':
+                        from static_staging import restored_sources
+                        with restored_sources(spark,inputs[kind+'-bronze:full_snapshot']['files'],hashes) as frozen:
+                            result=getattr(sources,kind)(spark,frozen,batch)
+                    elif args.static_phase=='gold':
+                        result=inputs[kind+'-silver:full_snapshot']['result']
+                    else:
+                        result=getattr(sources,kind)(spark,root,batch)
                 elif kind=='cams':
                     import cams
-                    result=cams.ingest(spark,root,batch,args.start,args.end)
-                    t2=time.monotonic();result.update(cams.compute(spark,args.start,args.end,policies))
-                    timings['cams_gold_seconds']=time.monotonic()-t2
+                    result={}
+                    if args.cams_phase=='bronze':
+                        result=cams.stage_bronze(spark,root,batch,args.start,args.end)
+                    elif args.cams_phase=='silver':
+                        result=cams.ingest(spark,root,batch,args.start,args.end,bronze_slices=inputs[bronze_key]['slices'])
+                    elif args.cams_phase=='combined':
+                        result=cams.ingest(spark,root,batch,args.start,args.end)
+                    if args.cams_phase in ('gold','combined'):
+                        snapshot_args={}
+                        if args.cams_phase=='gold':
+                            silver_entry=inputs[silver_key]
+                            snapshot_args={'cube_snapshot':silver_entry['cube_snapshot'],'grid_snapshot':silver_entry['grid_snapshot']}
+                        t2=time.monotonic();result.update(cams.compute(spark,args.start,args.end,policies,**snapshot_args))
+                        timings['cams_gold_seconds']=time.monotonic()-t2
                 else:
                     from provider import ingest
                     result=ingest(spark,source_root,batch,args.start,args.end,policies,args.provider_source)
@@ -196,11 +244,26 @@ def main():
                 timings[kind+'_processing_seconds']=time.monotonic()-t;results[kind]=dict(status='rebuilt',**result)
                 inventory=archive_input_inventory(spark,batch,scope,hashes,code)
                 inputs[key]=dict(fingerprint=fingerprint,batch_id=batch,scope=scope,definition_version=code,source_hashes=hashes,**inventory);work.append(kind)
+                if kind in ('geography','waqi','emissions') and args.static_phase=='bronze':
+                    inputs[key]['files']=result['files']
+                if kind in ('geography','waqi','emissions') and args.static_phase=='silver':
+                    inputs[key]['result']=result
+                if kind=='cams' and args.cams_phase=='bronze':
+                    inputs[key]['slices']=result['slices']
+                if kind=='cams' and args.cams_phase=='silver':
+                    from core import snapshot
+                    inputs[key].update(cube_snapshot=snapshot(spark,table('cams_cube')),grid_snapshot=snapshot(spark,table('cams_grid')))
+                    if not inputs[key]['cube_snapshot'] or not inputs[key]['grid_snapshot']:
+                        raise ValueError('Missing CAMS Silver snapshots')
                 if kind=='providers':
                     inputs[key]['source_availability']=result.get('availability',dict(status='available',source=args.provider_source,verified_runs=result.get('verified_runs'),quarantined_observations=result.get('quarantined_observations',[]),unmapped_sampling_points=result.get('unmapped_sampling_points',[]),coverage_scope='source_request_points_not_province_wide'))
                     if result.get('location_identity_contract'):inputs[key]['location_identity_contract']=result['location_identity_contract']
                     if result.get('location_migration'):inputs[key]['retained_location_migration']=result['location_migration']
                 if contract:contract['completed_scopes']=sorted(set(contract['completed_scopes'])|{key})
+            if args.cams_phase in ('bronze','silver') or args.static_phase in ('bronze','silver'):
+                counts=validate(spark)
+                record=publication(spark,inputs,policies,counts,operation='stage:'+args.build_id,activate=False)
+                print('AQ_CAMS_PHASE_STAGED '+encoded({'publication_id':record['publication_id'],'results':results,'timings':timings}),flush=True);return
             if not changed:
                 from dimensional import validate_relationships
                 validate_relationships(spark)

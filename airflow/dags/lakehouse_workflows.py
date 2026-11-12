@@ -66,27 +66,37 @@ def landing_plan(conf,token):
         if ('start_date' in dates)!=('end_date' in dates):raise ValueError('Both bounded source dates are required')
     sources=conf.get('sources',['geography','waqi','emissions','cams'])
     if conf.get('mode')=='verify-publication':
-        return dict(build_id=token,static=command(['--publication-rehearsal']),windows=[],activate=command(['--verify-current']))
+        return dict(build_id=token,static=command(['--publication-rehearsal']),static_bronze=[],static_silver=[],bronze_windows=[],silver_windows=[],all_bronze=[],all_silver=[],windows=[],activate=command(['--verify-current']))
     if not isinstance(sources,list) or not sources or any(s not in ('geography','waqi','emissions','cams') for s in sources):raise ValueError('Invalid Landing source selection')
     mode=conf.get('mode','incremental')
     if mode not in ('full','incremental'):raise ValueError('mode must be full/incremental')
     static=[s for s in sources if s!='cams']
-    initial=command(['--sources',','.join(static or ['geography']),'--mode',mode,'--build-id',token])
-    windows=[]
+    static=static or ['geography']
+    static_bronze=[command(['--sources',kind,'--mode',mode,'--build-id',token,'--static-phase','bronze']) for kind in static]
+    static_silver=[command(['--sources',kind,'--mode',mode,'--build-id',token,'--static-phase','silver']) for kind in static]
+    initial=command(['--sources',','.join(static),'--mode',mode,'--build-id',token,'--static-phase','gold'])
+    windows=[];bronze_windows=[];silver_windows=[]
     if 'cams' in sources:
         nested_gold=conf.get('gold',{})
         start=date.fromisoformat(conf.get('start_date',nested_gold.get('start_date','2003-01-01')))
         end=date.fromisoformat(conf.get('end_date',nested_gold.get('end_date','2026-01-02')))
         chunk=conf.get('chunk_days',nested_gold.get('chunk_days',14))
         if start>=end or type(chunk) is not int or not 1<=chunk<=31:raise ValueError('Invalid bounded CAMS scope')
+        bronze_windows=[command(['--sources','cams','--start',str(start),'--end',str(end),'--mode',mode,'--build-id',token,'--cams-phase','bronze'])]
+        silver_windows=[command(['--sources','cams','--start',str(start),'--end',str(end),'--mode',mode,'--build-id',token,'--cams-phase','silver'])]
         while start<end:
             stop=min(end,start+timedelta(days=chunk))
             windows.append(command(['--sources','cams','--start',str(start),'--end',str(stop),'--mode',mode,'--build-id',token]));start=stop
         if len(windows)>1024:raise ValueError('Split backfill into at most 1024 chunks')
-    expected=[s+':full_snapshot' for s in (static or ['geography'])]
+    windows=[c+['--cams-phase','gold'] for c in windows]
+    expected=[s+':full_snapshot' for s in static]
+    expected += [s+'-bronze:full_snapshot' for s in static]
+    expected += [s+'-silver:full_snapshot' for s in static]
+    expected += ['cams-bronze:'+c[c.index('--start')+1]+'/'+c[c.index('--end')+1] for c in bronze_windows]
+    expected += ['cams-silver:'+c[c.index('--start')+1]+'/'+c[c.index('--end')+1] for c in silver_windows]
     expected += ['cams:'+c[c.index('--start')+1]+'/'+c[c.index('--end')+1] for c in windows]
-    for c in [initial]+windows:c.extend(['--required-scopes',json.dumps(sorted(expected))])
-    return dict(build_id=token,static=initial,windows=windows,activate=activation_command(conf,token))
+    for c in [initial]+static_bronze+static_silver+bronze_windows+silver_windows+windows:c.extend(['--required-scopes',json.dumps(sorted(expected))])
+    return dict(build_id=token,static=initial,static_bronze=static_bronze,static_silver=static_silver,bronze_windows=bronze_windows,silver_windows=silver_windows,all_bronze=static_bronze+bronze_windows,all_silver=static_silver+silver_windows,windows=windows,activate=activation_command(conf,token))
 
 def resolve_landing(**context):return landing_plan(context['dag_run'].conf,build_id(context))
 

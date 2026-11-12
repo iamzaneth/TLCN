@@ -10,7 +10,7 @@ import tempfile
 import json
 import math
 import sys
-from core import HERE,identity,encoded,upsert,rows,table
+from core import HERE,identity,encoded,upsert,rows,table,checksum
 from sources import bronze,series_row,UTC,VN
 from physics import normalize_fields,CONTRACTS
 from grib import read_message,align_grid_messages,PARAM_TO_COLUMN
@@ -30,27 +30,57 @@ def model_lineage(components,overall,derived):
     return dict(overall,components=components,input_message_ids=sorted(messages))
 
 
-def ingest(spark,root,batch,start,end):
+def stage_bronze(spark,root,batch,start,end):
+    """Archive each complete original CAMS GRIB file once."""
+    files=[]
+    for source in sorted((Path(root)/'CAMS/EAC4').glob('*.grib')):
+        file_id=bronze(spark,source,'CAMS/EAC4',batch,{'original_archive':str(source),'kind':'original_grib_archive'})
+        record=next(r for r in reversed(spark._lakehouse_input_files) if r['file_id']==file_id)
+        files.append(dict(name=source.name,file_id=file_id,uri=record['bronze_uri'],sha256=record['sha256'],bytes=record['bytes']))
+    if len(files)!=len(CONTRACTS):raise ValueError('All 20 CAMS physical fields required')
+    return dict(slices=files,selected_grib_bytes=sum(r['bytes'] for r in files))
+
+
+def ingest(spark,root,batch,start,end,bronze_slices=None):
     import eccodes as ec
     lo=local_day_bounds(start)[0]-11*HOUR;hi=local_day_bounds(end)[0]
     grid_coordinates={};aligned={};seen=set();files={};cube=[];grids=[];count=0;scanned_bytes=0;selected_bytes=0
     with tempfile.TemporaryDirectory(prefix='tlcn-grib-') as tmp,ExitStack() as stack:
-        for source in sorted((Path(root)/'CAMS/EAC4').glob('*.grib')):
-            selected=Path(tmp)/source.name
-            with source.open('rb') as f,selected.open('wb') as out:
-                while True:
-                    handle=ec.codes_grib_new_from_file(f)
-                    if handle is None:break
-                    try:
-                        t=datetime.strptime(str(ec.codes_get(handle,'validityDate'))+str(ec.codes_get(handle,'validityTime')).zfill(4),'%Y%m%d%H%M').replace(tzinfo=UTC)
-                        if t>hi:break
-                        if t>=lo:out.write(ec.codes_get_message(handle))
-                    finally:ec.codes_release(handle)
-                scanned_bytes+=f.tell()
-            selected_bytes+=selected.stat().st_size
-            if not selected.stat().st_size:raise ValueError('No CAMS source messages in requested window: '+source.name)
-            file_id=bronze(spark,selected,'CAMS/EAC4',batch,{'original_archive':str(source),'selected_start':lo,'selected_end_inclusive':hi,'kind':'unaltered_grib_messages'})
-            handle=stack.enter_context(selected.open('rb'));message=read_message(ec,handle,seen,source.name)
+        if bronze_slices is None:
+            selected_inputs=[]
+            for source in sorted((Path(root)/'CAMS/EAC4').glob('*.grib')):
+                selected=Path(tmp)/source.name
+                with source.open('rb') as f,selected.open('wb') as out:
+                    while True:
+                        handle=ec.codes_grib_new_from_file(f)
+                        if handle is None:break
+                        try:
+                            t=datetime.strptime(str(ec.codes_get(handle,'validityDate'))+str(ec.codes_get(handle,'validityTime')).zfill(4),'%Y%m%d%H%M').replace(tzinfo=UTC)
+                            if t>hi:break
+                            if t>=lo:out.write(ec.codes_get_message(handle))
+                        finally:ec.codes_release(handle)
+                    scanned_bytes+=f.tell()
+                selected_bytes+=selected.stat().st_size
+                if not selected.stat().st_size:raise ValueError('No CAMS source messages in requested window: '+source.name)
+                file_id=bronze(spark,selected,'CAMS/EAC4',batch,{'original_archive':str(source),'selected_start':lo,'selected_end_inclusive':hi,'kind':'unaltered_grib_messages'})
+                selected_inputs.append((source.name,selected,file_id))
+        else:
+            if len(bronze_slices)!=len(CONTRACTS) or len({r['name'] for r in bronze_slices})!=len(CONTRACTS):raise ValueError('Invalid CAMS Bronze slice inventory')
+            selected_inputs=[]
+            for record in bronze_slices:
+                name=record['name']
+                if Path(name).name!=name or not record['uri'].startswith('s3a://lakehouse/bronze/cams/eac4/'):
+                    raise ValueError('Invalid CAMS Bronze slice path')
+                selected=Path(tmp)/name
+                jpath=spark._jvm.org.apache.hadoop.fs.Path(record['uri'])
+                fs=jpath.getFileSystem(spark.sparkContext._jsc.hadoopConfiguration())
+                fs.copyToLocalFile(False,jpath,spark._jvm.org.apache.hadoop.fs.Path(str(selected)),True)
+                if selected.stat().st_size!=record['bytes'] or checksum(selected)!=record['sha256']:
+                    raise ValueError('CAMS Bronze slice checksum mismatch')
+                selected_bytes+=record['bytes']
+                selected_inputs.append((name,selected,record['file_id']))
+        for name,selected,file_id in selected_inputs:
+            handle=stack.enter_context(selected.open('rb'));message=read_message(ec,handle,seen,name)
             column=PARAM_TO_COLUMN[int(message[0]['paramId'])]
             if column in files:raise ValueError('Duplicate CAMS physical field')
             files[column]=(handle,file_id,message)
@@ -59,6 +89,11 @@ def ingest(spark,root,batch,start,end):
         while not all(m is None for m in messages.values()):
             if any(m is None for m in messages.values()):raise ValueError('CAMS field times differ')
             meta,t,raw_grid,coordinates=align_grid_messages(messages,grid_coordinates,aligned)
+            if t>hi:break
+            if t<lo:
+                seen.update(m[2] for m in messages.values())
+                messages={k:read_message(ec,v[0],seen,k) for k,v in files.items()}
+                continue
             grid=identity('ordered-cams-grid',coordinates)
             if not grids:
                 grids.append(dict(grid_id=grid,latitudes=coordinates[0],longitudes=coordinates[1],ni=int(meta['Ni']),nj=int(meta['Nj']),
@@ -99,13 +134,16 @@ def spatial_cache(spark,grid):
     return result
 
 
-def compute(spark,start,end,policies):
+def compute(spark,start,end,policies,cube_snapshot=None,grid_snapshot=None):
     from pyspark.sql import functions as F
     lo=local_day_bounds(start)[0];hi=local_day_bounds(end)[0]
-    grids=rows(spark,'cams_grid')
+    grids=([r.asDict(recursive=True) for r in spark.read.option('snapshot-id',str(grid_snapshot)).table(table('cams_grid')).collect()]
+           if grid_snapshot is not None else rows(spark,'cams_grid'))
     if len(grids)!=1:raise ValueError('Bounded CAMS currently requires one ordered horizontal grid')
     grid=grids[0];cache=spatial_cache(spark,grid)
-    data=[r.asDict(recursive=True) for r in spark.table(table('cams_cube')).where(
+    cube=(spark.read.option('snapshot-id',str(cube_snapshot)).table(table('cams_cube'))
+          if cube_snapshot is not None else spark.table(table('cams_cube')))
+    data=[r.asDict(recursive=True) for r in cube.where(
         (F.col('valid_time_utc')>=F.lit(lo-11*HOUR))&(F.col('valid_time_utc')<=F.lit(hi))).limit(18001).collect()]
     if len(data)>18000:raise ValueError('CAMS compute scope exceeds 31-day budget')
     from sources import instant

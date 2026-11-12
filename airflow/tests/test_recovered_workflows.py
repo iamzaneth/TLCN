@@ -82,3 +82,30 @@ def test_frozen_provider_replay_reads_landing_and_rejects_mount_escape(tmp_path,
     (mount/'escape').symlink_to(tmp_path,target_is_directory=True)
     with pytest.raises(ValueError,match='escapes read-only mount'):
         workflow.acquire_provider('api_ninjas','2026-11-05','2026-11-06',TOKEN,['scope'],staged_root=str(base/'escape/frozen'))
+
+
+def test_cams_uses_one_full_bronze_and_silver_then_bounded_gold():
+    import json
+    plan=landing_plan(dict(sources=['cams'],start_date='2003-01-03',end_date='2003-01-08',chunk_days=2),TOKEN)
+    bronze=plan['bronze_windows'];silver=plan['silver_windows'];gold=plan['windows']
+    assert len(bronze)==len(silver)==1 and len(gold)==3
+    for phase,commands in [('bronze',bronze),('silver',silver)]:
+        assert (args(commands[0])['--start'],args(commands[0])['--end'])==('2003-01-03','2003-01-08')
+        assert commands[0][commands[0].index('--cams-phase')+1]==phase
+    expected=json.loads(args(plan['static'])['--required-scopes'])
+    assert len([s for s in expected if s.startswith('cams-bronze:')])==1
+    assert len([s for s in expected if s.startswith('cams-silver:')])==1
+    assert len([s for s in expected if s.startswith('cams:')])==3
+    assert all(json.loads(args(c)['--required-scopes'])==expected for c in bronze+silver+gold)
+
+
+def test_all_sources_have_bronze_and_silver_scopes_before_gold():
+    import json
+    plan=landing_plan({},TOKEN)
+    assert len(plan['all_bronze'])==4 and len(plan['all_silver'])==4
+    expected=set(json.loads(args(plan['static'])['--required-scopes']))
+    for source in ('geography','waqi','emissions'):
+        assert {source+'-bronze:full_snapshot',source+'-silver:full_snapshot',source+':full_snapshot'}<=expected
+    for command in plan['all_bronze']+plan['all_silver']+plan['windows']:
+        assert set(json.loads(args(command)['--required-scopes']))==expected
+    assert plan['static'][plan['static'].index('--static-phase')+1]=='gold'
