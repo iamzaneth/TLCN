@@ -3,13 +3,29 @@ from datetime import timedelta
 from pathlib import PurePosixPath
 from core import snapshot, table
 from legacy_snapshots import (WAQI_TABLES, EMISSION_TABLES, GEOGRAPHY_TABLES,
-                              CAMS_TABLES, bind_build, capture)
+                              CAMS_TABLES, bind_build, capture, read)
 
 DATASETS = {'waqi': 'waqi/historical', 'emissions': 'climate_trace/climate_trace_vietnam',
             'reference_admin': 'reference/vietnam_administrative_divisions',
             'geography': 'reference/vietnamese-provinces-database', 'cams': 'CAMS/EAC4'}
 INVENTORIES = {'waqi': WAQI_TABLES, 'emissions': EMISSION_TABLES,
                'geography': GEOGRAPHY_TABLES, 'cams': CAMS_TABLES}
+
+
+def frozen_manifest(spark,contract,kind,result,batch):
+    """Replay a source's original pins even if another source moved run heads."""
+    previous=contract.get('legacy_'+kind+'_snapshots')
+    if previous is not None:
+        from pyspark.sql import functions as F
+        runs=read(spark,previous,'nessie.silver.ingestion_run',INVENTORIES[kind]).where(
+            F.col('run_id')==result['run_id']).collect()
+        if (len(runs)!=1 or runs[0].status!='succeeded' or runs[0].dataset_id!=result['dataset_id']
+                or runs[0].bronze_batch_id!=batch):
+            raise ValueError('Legacy Silver source changed within pinned build: '+kind)
+        return previous
+    manifest=capture(spark,INVENTORIES[kind])
+    bind_build(contract,manifest,kind)
+    return manifest
 
 
 def static_files(kind, records):
@@ -36,8 +52,7 @@ def static_silver(spark, kind, contract, batch, records, metadata=None):
     result = ingest(spark, DATASETS[kind], batch, static_files(kind, records))
     if kind == 'reference_admin':
         return dict(legacy_dataset_id=result['dataset_id'], legacy_run_id=result['run_id'])
-    manifest = capture(spark, INVENTORIES[kind])
-    bind_build(contract, manifest, kind)
+    manifest = frozen_manifest(spark,contract,kind,result,batch)
     if kind == 'waqi':
         from legacy_waqi import materialize_pinned
         counts = materialize_pinned(spark, manifest, result['dataset_id'], records)
@@ -55,8 +70,7 @@ def static_silver(spark, kind, contract, batch, records, metadata=None):
 def cams_silver(spark, contract, batch, slices):
     from legacy_ingest import ingest
     result = ingest(spark, DATASETS['cams'], batch, cams_files(slices))
-    manifest = capture(spark, CAMS_TABLES)
-    bind_build(contract, manifest, 'cams')
+    manifest = frozen_manifest(spark,contract,'cams',result,batch)
     return dict(legacy_dataset_id=result['dataset_id'], legacy_run_id=result['run_id'])
 
 

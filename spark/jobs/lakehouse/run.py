@@ -77,6 +77,8 @@ def main():
     p.add_argument('--publication-rehearsal',action='store_true',help='Local failure/recovery/rollback test under DAG build lease')
     p.add_argument('--verify-current',action='store_true',help='Validate the active dimensional publication')
     args=p.parse_args();kinds=args.sources.split(',')
+    if args.legacy_silver and 'providers' in kinds and args.provider_source=='all':
+        raise ValueError('Legacy provider requires one explicit source')
     if args.legacy_silver and not args.build_id:
         raise ValueError('Legacy Silver requires a coordinated build')
     if args.legacy_silver and (('cams' in kinds and args.cams_phase=='combined') or
@@ -114,7 +116,15 @@ def main():
                 completed=spark.table(table('publication')).where("operation='activate:"+args.activate_build+"'").limit(1).collect()
                 if completed and (current(spark) or {}).get('publication_id')==completed[0].publication_id:
                     print('AQ_DAG_ALREADY_ACTIVATED '+completed[0].publication_id,flush=True);return
+            from core import definition_files,archive_definition,archive_input_inventory,bind_build_definition
+            definitions=definition_files();definition_hashes={str(f.relative_to(HERE.parent)):checksum(f) for f in definitions}
+            code=identity(definition_hashes)
             candidate=staged(spark,args.activate_build or args.build_id) if args.activate_build or args.build_id else None
+            if candidate:
+                candidate_inputs=json.loads(candidate['inputs_json'])
+                candidate_contract=candidate_inputs.get('__build_contract__')
+                if not isinstance(candidate_contract,dict):raise ValueError('Staged build contract missing')
+                bind_build_definition(candidate_contract,candidate_inputs,code)
             head=recover(spark,candidate)
             if args.verify_current:
                 if head is None:raise ValueError('No active dimensional publication')
@@ -160,7 +170,10 @@ def main():
                 expected=json.loads(args.required_scopes or '[]')
                 if not isinstance(expected,list) or not expected or any(not isinstance(s,str) for s in expected):raise ValueError('Explicit required DAG scope inventory missing')
                 contract=inputs.get('__build_contract__')
-                if not candidate:contract=dict(build_id=args.build_id,expected_scopes=sorted(set(expected)),completed_scopes=[])
+                if not candidate:
+                    from legacy_provider import archive_scope_pins
+                    archive_scope_pins(inputs)
+                    contract=dict(build_id=args.build_id,expected_scopes=sorted(set(expected)),completed_scopes=[])
                 if contract['build_id']!=args.build_id or contract['expected_scopes']!=sorted(set(expected)):raise ValueError('Conflicting DAG build contract')
                 silver_contract='legacy-v1' if args.legacy_silver else 'current-v1'
                 if candidate and 'silver_contract' not in contract and args.legacy_silver:
@@ -169,9 +182,9 @@ def main():
                     raise ValueError('Silver contract changed during build')
                 inputs['__build_contract__']=contract
             timings={};results={};changed=False;work=[]
-            from core import definition_files,archive_definition,archive_input_inventory
-            definitions=definition_files();definition_hashes={str(f.relative_to(HERE.parent)):checksum(f) for f in definitions}
-            code=identity(definition_hashes);definition_archived=False
+            definition_archived=False
+            if contract:
+                bind_build_definition(contract,inputs,code)
             for kind in kinds:
                 t=time.monotonic();source_root=Path(args.provider_root).resolve() if kind=='providers' else root
                 frozen_cams=args.legacy_silver and kind=='cams' and args.cams_phase=='gold'
@@ -230,6 +243,9 @@ def main():
                 timings[kind+'_fingerprint_seconds']=time.monotonic()-t
                 geographic_rebuild=kind=='cams' and results.get('geography',{}).get('dependency_change',{}).get('kind') not in (None,'initial','unchanged')
                 if args.cams_phase not in ('bronze','silver') and args.static_phase not in ('bronze','silver') and inputs.get(key,{}).get('fingerprint')==fingerprint and not args.force and args.mode!='full' and not geographic_rebuild:
+                    if contract and args.legacy_silver and kind=='providers':
+                        from legacy_provider import reuse_scope_pin
+                        reuse_scope_pin(contract,key,inputs[key])
                     if contract:contract['completed_scopes']=sorted(set(contract['completed_scopes'])|{key})
                     results[kind]={'status':'unchanged_skipped','files':len(paths)};continue
                 batch=identity(kind,fingerprint);changed=True;t=time.monotonic();spark._lakehouse_input_files=[]
@@ -282,8 +298,12 @@ def main():
                             t2=time.monotonic();result.update(cams.compute(spark,args.start,args.end,policies,**snapshot_args))
                         timings['cams_gold_seconds']=time.monotonic()-t2
                 else:
-                    from provider import ingest
-                    result=ingest(spark,source_root,batch,args.start,args.end,policies,args.provider_source)
+                    if args.legacy_silver:
+                        from legacy_provider import ingest
+                        result=ingest(spark,source_root,batch,args.start,args.end,policies,args.provider_source,contract,key)
+                    else:
+                        from provider import ingest
+                        result=ingest(spark,source_root,batch,args.start,args.end,policies,args.provider_source)
                 if kind=='providers':
                     checked={str(f.relative_to(source_root)):checksum(f) for f in source_paths(source_root,kind,args.provider_source)}
                     if checked!=hashes:raise ValueError('Staged finalized-run inventory changed during build; no publication')
@@ -308,6 +328,7 @@ def main():
                         if not inputs[key]['cube_snapshot'] or not inputs[key]['grid_snapshot']:
                             raise ValueError('Missing CAMS Silver snapshots')
                 if kind=='providers':
+                    if args.legacy_silver:inputs[key]['legacy_provider_snapshot']=contract['legacy_provider_snapshots'][key]
                     inputs[key]['source_availability']=result.get('availability',dict(status='available',source=args.provider_source,verified_runs=result.get('verified_runs'),quarantined_observations=result.get('quarantined_observations',[]),unmapped_sampling_points=result.get('unmapped_sampling_points',[]),coverage_scope='source_request_points_not_province_wide'))
                     if result.get('location_identity_contract'):inputs[key]['location_identity_contract']=result['location_identity_contract']
                     if result.get('location_migration'):inputs[key]['retained_location_migration']=result['location_migration']

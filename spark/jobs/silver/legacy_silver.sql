@@ -757,3 +757,55 @@ TBLPROPERTIES ('format-version' = '2', 'write.parquet.compression-codec' = 'zstd
 
 -- ETL validation rules, controlled values, MERGE keys and source-specific
 -- normalization rules are documented in lakehouse/silver/README.md.
+
+-- Provider revision extension. The hourly legacy tables remain convenient
+-- latest-snapshot summaries; these rows preserve ALL normalized revisions so
+-- Gold can apply its explicit supersession/quarantine policy without raw reads.
+-- Key: (ingestion_run_id, revision_id). Failed attempts remain for audit.
+CREATE TABLE IF NOT EXISTS nessie.silver.provider_revision (
+    ingestion_run_id STRING NOT NULL,
+    bronze_batch_id STRING NOT NULL,
+    dataset_id STRING NOT NULL,
+    observation_id STRING NOT NULL,
+    revision_id STRING NOT NULL,
+    series_id STRING NOT NULL,
+    metric STRING NOT NULL,
+    time_start_utc TIMESTAMP NOT NULL,
+    local_date DATE NOT NULL,
+    granularity STRING NOT NULL,
+    observed_at_utc TIMESTAMP,
+    scheduled_at_utc TIMESTAMP NOT NULL,
+    collected_at_utc TIMESTAMP NOT NULL,
+    value DOUBLE,
+    unit STRING,
+    native_value DOUBLE,
+    native_unit STRING,
+    quality_status STRING NOT NULL,
+    missing_reason STRING,
+    source_file_id STRING NOT NULL,
+    source_record STRING NOT NULL,
+    run_id STRING NOT NULL,
+    supersedes_revision_id STRING,
+    lineage_json STRING NOT NULL
+)
+USING iceberg
+PARTITIONED BY (month(time_start_utc))
+TBLPROPERTIES ('format-version' = '2', 'write.parquet.compression-codec' = 'zstd');
+
+-- One complete normalized reporting scope per successful ingestion attempt.
+-- payload_json contains descriptors, locations, verified manifest inventory,
+-- and provenance, never provider raw payloads. Its fingerprint also binds the
+-- complete normalized revision inventory, including absent/missing values.
+CREATE TABLE IF NOT EXISTS nessie.silver.provider_scope (
+    ingestion_run_id STRING NOT NULL,
+    bronze_batch_id STRING NOT NULL,
+    dataset_id STRING NOT NULL,
+    source_system STRING NOT NULL,
+    scope_start DATE NOT NULL,
+    scope_end DATE NOT NULL,
+    payload_json STRING NOT NULL,
+    revision_count BIGINT NOT NULL,
+    evidence_sha256 STRING NOT NULL
+)
+USING iceberg
+TBLPROPERTIES ('format-version' = '2', 'write.parquet.compression-codec' = 'zstd');

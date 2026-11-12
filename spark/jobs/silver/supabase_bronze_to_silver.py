@@ -324,7 +324,7 @@ def latest_waqi_records(records):
     return ordered, superseded
 
 
-def waqi(spark, records, run):
+def waqi(spark, records, run, *, allow_missing_overall=False, normalized_values=False):
     now = utc_now()
     stations, sources, availability, observations, measurements = [], [], [], [], []
     variables = {(r["source_variable"], r["measurement_kind"]): r["variable_id"] for r in variable_rows("waqi")}
@@ -338,7 +338,7 @@ def waqi(spark, records, run):
         observation_time = timestamp(data["time"]["iso"])
         collected = timestamp(entry["collected_at_utc"])
         overall = number(data.get("aqi"), integer=True)
-        if overall is None:
+        if overall is None and not allow_missing_overall:
             raise DataQualityError("WAQI valid observation has no overall AQI")
         iaqi = data.get("iaqi") if isinstance(data.get("iaqi"), dict) else {}
         city = data.get("city") if isinstance(data.get("city"), dict) else {}
@@ -372,9 +372,9 @@ def waqi(spark, records, run):
         for native, (name, kind, _) in WAQI_FIELDS.items():
             item = iaqi.get(native)
             rejected = name in (entry.get("validation_errors") or {})
-            value = None if item is None or rejected or not isinstance(item, dict) else number(item.get("v"),
+            value = None if item is None or rejected or not isinstance(item, dict) else (item.get("v") if normalized_values else number(item.get("v"),
                                                        integer=False, minimum=-100 if native == "t" else 0,
-                                                       maximum=80 if native == "t" else 100 if native == "h" else 360 if native == "wd" else 10000)
+                                                       maximum=80 if native == "t" else 100 if native == "h" else 360 if native == "wd" else 10000))
             var_id = variables[(name, kind)]
             measurements.append(dict(observation_id=observation_id, dataset_id=run.dataset_id,
                                      station_id=station_id, observation_time_utc=observation_time,
@@ -430,7 +430,7 @@ def waqi(spark, records, run):
     ], len(observations)
 
 
-def ninjas(spark, records, run):
+def ninjas(spark, records, run, *, resolved_locations=None, allow_missing_overall=False, normalized_values=False):
     now = utc_now()
     locations = {}
     for _, _, entry, _, _ in records:
@@ -439,7 +439,7 @@ def ninjas(spark, records, run):
         if location_id in locations and locations[location_id] != details:
             raise DataQualityError("Ninjas location metadata changed within batch")
         locations[location_id] = details
-    mapped = province_lookup(spark, locations.values())
+    mapped = province_lookup(spark, locations.values()) if resolved_locations is None else resolved_locations
     manifest_by_location = {entry["location_id"]: entry["_manifest_source_file"]
                             for _, _, entry, _, _ in records}
     spatial_issues = []
@@ -476,7 +476,7 @@ def ninjas(spark, records, run):
                              source_file_sha256=entry["_manifest_sha256"],
                              ingestion_run_id=run.run_id, loaded_at=now))
         overall = number(raw.get("overall_aqi"), integer=True)
-        if overall is None:
+        if overall is None and not allow_missing_overall:
             raise DataQualityError("Ninjas valid observation has no overall AQI")
         collected = timestamp(entry["collected_at_utc"])
         observation_id = sha256_json("province-air-quality-observation-v1", run.dataset_id, proxy_id, hour)
@@ -492,7 +492,7 @@ def ninjas(spark, records, run):
             item = raw.get(provider_key) if isinstance(raw.get(provider_key), dict) else {}
             for field, kind in (("aqi", "pollutant_aqi"), ("concentration", "concentration")):
                 rejected = f"{name}_{field}" in (entry.get("validation_errors") or {})
-                value = None if rejected else number(item.get(field), integer=field == "aqi")
+                value = None if rejected else number(item.get(field), integer=field == "aqi" and not normalized_values)
                 measurements.append(dict(observation_id=observation_id, dataset_id=run.dataset_id,
                                          proxy_location_id=proxy_id, admin_unit_version_id=admin_id,
                                          snapshot_hour_utc=hour, variable_id=var_ids[(name, kind)],

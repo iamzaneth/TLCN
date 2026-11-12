@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import re
 import sys
 from uuid import uuid4
+from urllib.parse import urlsplit
 from core import identity
 
 SILVER_DIR = Path(__file__).resolve().parent.parent / 'silver'
@@ -63,8 +64,11 @@ def mirror(spark, dataset, batch_id, files, force_fresh=False):
         if name in seen or not re.fullmatch(r'[0-9a-f]{64}', record['sha256']) or record['bytes'] < 0:
             raise ValueError('Invalid or duplicate legacy Bronze object')
         seen.add(name)
-        if not record['uri'].startswith('s3a://lakehouse/bronze/'):
+        uri = urlsplit(record['uri'])
+        if (uri.scheme != 's3a' or uri.netloc != 'lakehouse' or not uri.path.startswith('/bronze/')
+                or uri.query or uri.fragment):
             raise ValueError('Legacy Bronze source is not an archived object')
+        _safe_relative(uri.path[1:])
     # Never overwrite or delete a partial mirror. A failed transfer can leave
     # an object at the stable path; retry into a fresh retained attempt prefix.
     for attempt in range(2):
@@ -118,11 +122,21 @@ def ensure_batch(spark, common, base, dataset, batch_id, files, metadata):
         batch=common.load_bronze_batch(spark,base)
     except Exception as exc:
         raise MirrorMismatch('Legacy Bronze sidecars cannot be verified') from exc
-    actual={(r.source_file,r.file_sha256,r.file_size,r.bronze_object) for r in common.metadata_rows(batch)}
-    expected={(rel,sha,size,uri) for rel,_,size,sha,uri in metadata}
-    if batch.input_fingerprint!=expected_fingerprint or batch.batch_id!=batch_id or actual!=expected:
-        raise MirrorMismatch('Legacy Bronze sidecar inventory changed')
+    validate_loaded_batch(common, batch, dataset, batch_id, files, metadata)
     return batch
+
+
+def validate_loaded_batch(common, batch, dataset, batch_id, files, metadata):
+    """Verify sidecar identity as well as its complete per-file inventory."""
+    expected_fingerprint = identity(sorted((r['relative_file'], r['sha256'], r['bytes']) for r in files))
+    loaded = common.metadata_rows(batch)
+    actual={(r.source_file,r.file_format,r.file_sha256,r.file_size,r.bronze_object) for r in loaded}
+    expected={(rel,fmt,sha,size,uri) for rel,fmt,size,sha,uri in metadata}
+    source, name = dataset.lower().split('/')
+    if (batch.input_fingerprint!=expected_fingerprint or batch.batch_id!=batch_id or actual!=expected
+            or batch.source!=source or batch.dataset_name!=name or batch.file_count!=len(files)
+            or len(loaded)!=len(files) or len(metadata)!=len(files)):
+        raise MirrorMismatch('Legacy Bronze sidecar inventory changed')
 
 
 def ingest(spark, dataset, batch_id, files):

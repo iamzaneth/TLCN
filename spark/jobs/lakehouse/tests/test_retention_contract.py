@@ -57,3 +57,20 @@ def test_partial_or_foreign_retained_inventory_fails_closed():
     for pins in ({},{'nessie.foreign.fact':1}):
         damaged=records+[dict(publication_id='damaged',snapshots_json=json.dumps(pins))]
         with pytest.raises(ValueError):inspect(damaged,head)
+
+
+def test_legacy_and_provider_input_snapshots_are_retained_with_publications():
+    from core import identity
+    from legacy_snapshots import WAQI_TABLES,PROVIDER_TABLES
+    def manifest(tables):
+        pins={name:2 for name in tables}
+        return dict(version=1,snapshots=pins,fingerprint=identity('legacy-silver-snapshots-v1',pins))
+    records,head=registry()
+    records[0]['inputs_json']=json.dumps({'__build_contract__':dict(
+        legacy_waqi_snapshots=manifest(WAQI_TABLES),
+        legacy_provider_snapshots={'scope':{'manifest':manifest(PROVIDER_TABLES)}})})
+    result=inspect(records,head)
+    for qualified in WAQI_TABLES|PROVIDER_TABLES:
+        assert result['referenced_snapshots'][qualified]=={'2':['current']}
+    missing=inspect(records,head,missing=True)['missing_references']
+    assert WAQI_TABLES|PROVIDER_TABLES <= {entry['table'] for entry in missing}

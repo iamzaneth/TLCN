@@ -34,6 +34,11 @@ GEOGRAPHY_TABLES = frozenset({
     'nessie.silver.admin_unit_source',
     'nessie.silver.admin_boundary',
 })
+PROVIDER_TABLES = frozenset({
+    'nessie.silver.ingestion_run',
+    'nessie.silver.provider_scope',
+    'nessie.silver.provider_revision',
+})
 
 
 def validate_manifest(manifest, expected_tables=WAQI_TABLES):
@@ -55,7 +60,7 @@ def validate_manifest(manifest, expected_tables=WAQI_TABLES):
 def capture(spark, tables=WAQI_TABLES):
     """Capture nonempty Iceberg snapshots without changing any table head."""
     from core import snapshot
-    if frozenset(tables) not in (WAQI_TABLES, EMISSION_TABLES, CAMS_TABLES, GEOGRAPHY_TABLES):
+    if frozenset(tables) not in (WAQI_TABLES, EMISSION_TABLES, CAMS_TABLES, GEOGRAPHY_TABLES, PROVIDER_TABLES):
         raise ValueError('Unrecognized legacy Silver relation')
     pins = {name: snapshot(spark, name) for name in sorted(tables)}
     manifest = {'version': 1, 'snapshots': pins,
@@ -102,3 +107,7 @@ def verify_build_snapshots(spark, contract):
         validate_manifest(manifest, tables)
         for name in sorted(tables):
             read(spark, manifest, name, tables).limit(1).collect()
+    for entry in contract.get('legacy_provider_snapshots',{}).values():
+        manifest=entry['manifest']
+        validate_manifest(manifest,PROVIDER_TABLES)
+        for name in sorted(PROVIDER_TABLES):read(spark,manifest,name,PROVIDER_TABLES).limit(1).collect()

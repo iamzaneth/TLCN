@@ -32,7 +32,8 @@ def validate_location_dependency(previous,candidate):
         raise ValueError('Provider geographic mapping changed: explicit complete dependent location migration required; no partial publication')
 
 
-def ingest(spark,root,batch,start,end,policies,source_filter='all'):
+def prepare(spark,root,batch,start,end,policies,source_filter='all'):
+    """Verify Bronze and normalize every revision, without writing Silver/Gold."""
     if end>datetime.now(VN).date():raise ValueError('Finalized daily output excludes ongoing local days')
     base=Path(root)/'provider-manifests';inventory=json.loads((base/'inventory.json').read_text())
     if inventory.get('scope_start')!=start.isoformat() or inventory.get('scope_end')!=end.isoformat():raise ValueError('Staged reporting scope differs from requested local dates')
@@ -49,7 +50,7 @@ def ingest(spark,root,batch,start,end,policies,source_filter='all'):
     if not inventory['runs'] or not inventory['reporting_inventory']:raise ValueError('Selected provider has no verified run/reporting inventory')
     from provider_locations import expand_reporting,target_key,merge_point_metadata,migration_plan,remove_legacy
     reporting=expand_reporting(inventory,base,end)
-    descriptors={};locations={};all_obs=[];component_obs=[];source_by_series={};seen_runs=set();input_hashes={};by_source_key={}
+    descriptors={};locations={};all_obs=[];component_obs=[];source_by_series={};seen_runs=set();input_hashes={};by_source_key={};record_metadata={}
     for descriptor in reporting:
         source=descriptor['source'];key=str(descriptor['source_key'])
         target=(source,key,descriptor['sampling_point_id']) if source=='api_ninjas' else (source,key)
@@ -149,13 +150,16 @@ def ingest(spark,root,batch,start,end,policies,source_filter='all'):
                 observed_at_utc=at if source=='waqi' else None,scheduled_at_utc=scheduled,collected_at_utc=collected,
                 run_id=run_id,quality_status=status)
             row['revision_id']=identity(run_id,key,record['payload_sha256'])
+            record_metadata[row['revision_id']]=dict(record,source_file=str(raw_path.relative_to(base/source)),
+                source_file_sha256=record['payload_sha256'],source_timezone=(data['time'].get('tz') if source=='waqi' else None),
+                dominant_pollutant=(data.get('dominentpol') if source=='waqi' else None))
             # Explicit correction metadata is optional; absence does not authorize conflicts.
             row['supersedes_revision_id']=record.get('supersedes_revision_id');all_obs.append(row)
             mappings={'pm25':'PM2.5','pm10':'PM10','co':'CO','no2':'NO2','so2':'SO2','o3':'O3'}
             errors=record.get('validation_errors') or {}
             for pollutant,native_key in mappings.items():
                 item=components.get(pollutant if source=='waqi' else native_key) or {}
-                rejected=pollutant in errors or native_key in errors
+                rejected=pollutant in errors or native_key in errors or (source=='api_ninjas' and pollutant+'_aqi' in errors)
                 component=number(item.get('v' if source=='waqi' else 'aqi')) if not rejected else None
                 if component is not None and component<0:raise ValueError('Invalid negative provider pollutant IAQI')
                 part=observation(s['series_id'],'iaqi_'+pollutant,at,at.astimezone(VN).date(),'hourly',component,'AQI',file_id,key,batch,
@@ -163,7 +167,8 @@ def ingest(spark,root,batch,start,end,policies,source_filter='all'):
                     **({'missing_reason':'provider_invalid'} if rejected else {}))
                 part['revision_id']=identity(row['revision_id'],part['metric']);component_obs.append(part)
                 if source=='api_ninjas':
-                    native=number(item.get('concentration')) if not rejected else None
+                    rejected_native=pollutant in errors or native_key in errors or pollutant+'_concentration' in errors
+                    native=number(item.get('concentration')) if not rejected_native else None
                     part=observation(s['series_id'],'concentration_'+pollutant,at,at.astimezone(VN).date(),'hourly',None,None,file_id,key,batch,
                         observed_at_utc=None,scheduled_at_utc=scheduled,collected_at_utc=collected,run_id=run_id,native_value=native,native_unit=item.get('unit'),
                         quality_status='native_unit_unverified',missing_reason='unit_contract_unapproved')
@@ -178,6 +183,19 @@ def ingest(spark,root,batch,start,end,policies,source_filter='all'):
                     part['revision_id']=identity(row['revision_id'],part['metric'])
                     component_obs.append(part)
 
+    return dict(inventory=inventory,descriptors=descriptors,locations=locations,
+        all_obs=all_obs,component_obs=component_obs,source_by_series=source_by_series,
+        seen_runs=sorted(seen_runs),input_hashes=input_hashes,request_slots=sorted(request_slots),record_metadata=record_metadata)
+
+
+def materialize(spark,prepared,batch,start,end,policies):
+    """Apply the existing Gold revision policy to normalized Silver evidence."""
+    from provider_locations import migration_plan,remove_legacy
+    inventory=prepared['inventory'];descriptors=prepared['descriptors'];locations=prepared['locations']
+    all_obs=prepared['all_obs'];component_obs=prepared['component_obs']
+    source_by_series=prepared['source_by_series'];seen_runs=prepared['seen_runs']
+    input_hashes=prepared['input_hashes'];request_slots=prepared['request_slots']
+    previous_locations={r['location_id']:r for r in rows(spark,'location') if r['location_id'] in locations}
     # Resolve every source identity before selecting an hourly slot. Persisting
     # only a batch's latest sample loses older identities across chunk layouts.
     parts_by_revision={}
@@ -327,3 +345,9 @@ def ingest(spark,root,batch,start,end,policies,source_filter='all'):
     quarantine=[dict(observation_id=r['observation_id'],series_id=r['series_id'],time_start_utc=str(r['time_start_utc']),reason=r['missing_reason']) for r in canonical if r['quality_status']=='conflict']
     points=[dict(location_id=r['location_id'],latitude=r['latitude'],longitude=r['longitude'],province_id=r['province_id'],mapping_status=r['mapping_status']) for r in locations.values() if json.loads(r['metadata_json']).get('identity_contract')]
     return {'verified_runs':len(seen_runs),'selected_hours':len(hourly),'component_hour_rows':len(component_hours),'daily_rows':len(daily),'quarantined_identities':len(quarantine),'quarantined_observations':quarantine,'affected_dates':[str(d) for d in sorted(affected)],'source_manifest_hashes':input_hashes,'location_migration':plan,'sampling_points':points,'unmapped_sampling_points':[r['location_id'] for r in points if r['province_id'] is None],'location_identity_contract':'provider-request-point-v1' if points else None}
+
+
+def ingest(spark,root,batch,start,end,policies,source_filter='all'):
+    prepared=prepare(spark,root,batch,start,end,policies,source_filter)
+    if 'availability' in prepared:return prepared
+    return materialize(spark,prepared,batch,start,end,policies)

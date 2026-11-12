@@ -42,6 +42,26 @@ def test_component_failure_does_not_withdraw_valid_native_overall_aqi():
     assert overall_quality(partial,None)=='missing'
 
 
+@pytest.mark.parametrize('field', ['pm25_aqi','pm25_concentration'])
+def test_ninjas_field_errors_preserve_the_other_measurement(tmp_path,monkeypatch,field):
+    from provider_equivalence_integration import fixture
+    from core import checksum
+    fixture(tmp_path,[{}],'api_ninjas')
+    base=tmp_path/'provider-manifests';inventory=json.loads((base/'inventory.json').read_text())
+    run=inventory['runs'][0];path=base/run['manifest_relative_path']
+    manifest=json.loads(path.read_text());record=manifest['records'][0]
+    record.update(outcome='partial',validation_status='partial',validation_errors={field:'provider_invalid'})
+    path.write_text(json.dumps(manifest));run['manifest_sha256']=checksum(path)
+    (base/'inventory.json').write_text(json.dumps(inventory))
+    monkeypatch.setattr(provider,'rows',lambda *args:[])
+    monkeypatch.setattr(provider,'bronze',lambda *args,**kwargs:'evidence')
+    policy=json.loads((HERE/'policies.json').read_text())
+    prepared=provider.prepare(object(),tmp_path,'batch',DAY,DAY+timedelta(days=1),policy,'api_ninjas')
+    parts={row['metric']:row for row in prepared['component_obs']}
+    assert (parts['iaqi_pm25']['value'] is None)==(field=='pm25_aqi')
+    assert (parts['concentration_pm25']['native_value'] is None)==(field=='pm25_concentration')
+
+
 def test_location_mapping_changes_cannot_leak_stale_historical_filters():
     from provider import validate_location_dependency
     old=dict(latitude=21.,longitude=105.,province_id='01',mapping_status='verified',name='old label')

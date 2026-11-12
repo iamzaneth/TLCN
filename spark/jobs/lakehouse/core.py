@@ -95,7 +95,34 @@ def validate_build_contract(contract,build_id):
             raise ValueError('Legacy Silver snapshot missing for '+name)
         if 'legacy_'+name+'_snapshots' in contract:
             validate_manifest(contract['legacy_'+name+'_snapshots'], tables)
+    from legacy_snapshots import PROVIDER_TABLES
+    provider_scopes={s for s in expected if s.startswith('providers:')}
+    provider_pins=contract.get('legacy_provider_snapshots',{})
+    if contract.get('silver_contract')=='legacy-v1' and set(provider_pins)!=provider_scopes:
+        raise ValueError('Legacy provider snapshot scope inventory mismatch')
+    for scope,entry in provider_pins.items():
+        if scope not in provider_scopes or not all(entry.get(k) for k in ('dataset_id','run_id','batch_id','manifest')):
+            raise ValueError('Invalid legacy provider scope pin')
+        validate_manifest(entry['manifest'],PROVIDER_TABLES)
     return True
+
+
+def bind_build_definition(contract, inputs, definition_version):
+    """Reject a changed executable definition before resuming or activating.
+
+    Older staged builds can adopt the explicit pin only when every completed
+    scope already proves the same definition. Never rewrite a mismatched pin.
+    """
+    previous = contract.get('definition_version')
+    if previous is not None and previous != definition_version:
+        raise ValueError('Build definition changed; use a new build identity')
+    for scope in contract['completed_scopes']:
+        if inputs.get(scope, {}).get('definition_version') != definition_version:
+            raise ValueError('Completed scope definition changed or missing: ' + scope)
+    contract['definition_version'] = definition_version
+    return contract
+
+
 def table(name):
     if name in SILVER:return 'nessie.aq_silver.'+name
     if name in GOLD or name in ('publication','current'):return 'nessie.aq_gold.'+PHYSICAL.get(name,name)
