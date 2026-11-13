@@ -34,11 +34,11 @@ try:
     sample=stage.where((F.col('series_id')==provider)&(F.col('value').isNotNull())).orderBy('period_start_utc','metric').first()
     scope=(F.col('series_id')==provider)&(F.col('metric')==sample.metric)&(F.col('period_start_utc')==sample.period_start_utc)
     spark.sql('DELETE FROM '+isolated['metric_period']+" WHERE series_id='"+provider+"' AND metric='"+sample.metric+"' AND period_start_utc=TIMESTAMP '"+str(sample.period_start_utc)+"'")
-    def compare(label,work,affected):
-        started=time.monotonic();changes=materialize(spark,work,affected)
+    def compare(label,work,affected,window=None):
+        started=time.monotonic();changes=materialize(spark,work,affected,cams_window=window)
         elapsed=time.monotonic()-started
         incremental={n:core.snapshot(spark,isolated[n]) for n in output}
-        replay=materialize(spark,work,affected)
+        replay=materialize(spark,work,affected,cams_window=window)
         assert all(core.snapshot(spark,isolated[n])==pin for n,pin in incremental.items()),'Replay rewrote unchanged projection'
         full_start=time.monotonic();materialize(spark,full_reference=True);full_seconds=time.monotonic()-full_start
         differences={}
@@ -50,6 +50,17 @@ try:
         report['cases'][label]=dict(incremental_seconds=elapsed,full_seconds=full_seconds,changes=changes,
              replay_no_snapshots=True,differences=differences)
     compare('provider_metric_disappearance',['providers'],[provider])
+    cams_ids=[r.series_id for r in spark.table(isolated['series']).where("dataset_id='CAMS/EAC4'").select('series_id').collect()]
+    cams_row=spark.table(isolated['metric_period']).where(
+        (F.col('series_id').isin(cams_ids)) & (F.col('granularity')=='hourly')).select('series_id','metric','period_start_utc').first()
+    if cams_row:
+        from datetime import timedelta,timezone
+        from zoneinfo import ZoneInfo
+        day=cams_row.period_start_utc.replace(tzinfo=timezone.utc).astimezone(ZoneInfo('Asia/Ho_Chi_Minh')).date()
+        spark.sql('DELETE FROM '+isolated['metric_period']+" WHERE series_id='"+cams_row.series_id+
+                  "' AND metric='"+cams_row.metric+"' AND granularity='hourly' AND period_start_utc=TIMESTAMP '"+
+                  str(cams_row.period_start_utc)+"'")
+        compare('cams_chunk_hourly_deletion',['cams'],cams_ids,(day,day+timedelta(days=1)))
     # Climate TRACE correction must not rewrite unrelated AQI/measurement facts.
     row=spark.table(isolated['emission']).where('quantity IS NOT NULL').first()
     spark.sql('UPDATE '+isolated['emission']+' SET quantity=quantity+1 WHERE record_id=\''+row.record_id+"'")

@@ -342,9 +342,14 @@ def main():
                 record=publication(spark,inputs,policies,counts,operation='stage:'+args.build_id,activate=False)
                 print('AQ_CAMS_PHASE_STAGED '+encoded({'publication_id':record['publication_id'],'results':results,'timings':timings}),flush=True);return
             if not changed:
-                from dimensional import validate_relationships
-                validate_relationships(spark)
-                counts=validate(spark)
+                deferred=(args.build_id is not None and args.cams_phase=='gold' and
+                          kinds==['cams'] and args.start is not None and args.end is not None)
+                if deferred:
+                    counts={'_full_validation_deferred_to_activation':True}
+                else:
+                    from dimensional import validate_relationships
+                    validate_relationships(spark)
+                    counts=validate(spark)
                 if args.build_id and head:
                     publication(spark,inputs,policies,counts,operation='stage:'+args.build_id,activate=False)
                 print('AQ_NO_CHANGE '+encoded({'publication_id':head['publication_id'] if head else None,'results':results,'seconds':time.monotonic()-begin,'timings':timings}),flush=True);return
@@ -369,9 +374,16 @@ def main():
                     results.update(analytics.metric_aggregates(spark,cams_ids,years))
             if dependency_policy.get('required',{}).get('aggregate_all'):
                 results['dependent_period_gold']=analytics.aggregate(spark,policies['period'])
-            timings['dimensional_changes']=materialize(spark,work,affected)
+            bounded_cams=(args.build_id is not None and work==['cams'] and
+                          not dependency_policy.get('required',{}).get('aggregate_all') and
+                          args.cams_phase=='gold' and args.start is not None and args.end is not None)
+            timings['dimensional_changes']=materialize(
+                spark,work,affected,cams_window=(args.start,args.end) if bounded_cams else None,
+                validate_all=not bounded_cams)
             if {str(f.relative_to(HERE.parent)):checksum(f) for f in definitions}!=definition_hashes:raise ValueError('Executable definitions changed during build; replay stable code before publication')
-            counts=validate(spark)
+            # The coordinated activation validates every table and relationship
+            # once, after all Gold chunks are staged and before moving the pointer.
+            counts={'_full_validation_deferred_to_activation':True} if bounded_cams else validate(spark)
             record=publication(spark,inputs,policies,counts,operation='stage:'+args.build_id if args.build_id else 'build',fail_before_pointer=args.fail_before_pointer,activate=not bool(args.build_id))
             print('AQ_REBUILT '+encoded({'publication_id':record['publication_id'],'results':results,'rows':counts,'timings':timings,
                 'wall_seconds':time.monotonic()-begin,'driver_max_rss_kib':resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,

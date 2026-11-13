@@ -29,8 +29,19 @@ Gold chạy từng chunk ngày. `legacy_cams.py:materialize_pinned` dựng cube 
 
 ## Việc còn lại cho phiên sau
 
-1. Nếu tối ưu Gold, profile tách `cams_gold_seconds`, `metric_aggregates`, từng bảng fact trong `dimensional_changes` và `validate`. Xác minh chi phí đọc Iceberg, MERGE, file/snapshot và RAM trên build cách ly.
-2. Thiết kế phạm vi đối chiếu theo series **và ngày/chu kỳ thực sự bị ảnh hưởng**, vẫn xử lý đúng correction, deletion, halo, retry và publication. Kiểm tra query API và schema không đổi. Không giới hạn ngày một cách cơ học: tổng hợp tháng/năm và dữ liệu bị xóa cần phạm vi đầy đủ để đối chiếu.
+### Thay đổi Gold sau bàn giao
+
+Đường CAMS Gold trong build có `--build-id` nay đối chiếu fact hourly theo
+khoảng ngày Việt Nam `[start_date, end_date)`, fact tổng hợp theo toàn năm lịch bị ảnh
+hưởng và fact chất lượng theo ngày chunk. Phạm vi năm giữ việc sửa/xóa các bản
+ghi daily/monthly/yearly khi một chunk được tính lại. Kiểm tra toàn bảng và
+quan hệ dim/fact được thực hiện một lần tại `validate_and_publish`, trước khi
+publication pointer được kích hoạt. Các đường chạy độc lập và nguồn khác vẫn
+kiểm tra như trước. Chưa có benchmark cùng dữ liệu trước/sau để định lượng
+mức cải thiện.
+
+1. Benchmark trước/sau trên build cách ly, profile tách `cams_gold_seconds`, `metric_aggregates`, từng bảng fact trong `dimensional_changes` và `validate`. Xác minh chi phí đọc Iceberg, MERGE, file/snapshot và RAM.
+2. Kiểm chứng bằng Spark rằng phạm vi đối chiếu mới giữ đúng correction, deletion, halo, retry và publication; so sánh hai chiều với projection toàn bộ và kiểm tra query API.
 3. Có một lần chạy hai năm thành công nhưng chưa có benchmark trước/sau cùng phạm vi, cùng trạng thái bảng, nên chưa thể nói tốc độ cải thiện hoặc suy giảm chính xác bao nhiêu lần. Không ngoại suy toàn lịch sử từ 53 chunk.
 
 Hướng dẫn trigger hiện hành: [BACKFILL](operations/BACKFILL.md). Báo cáo benchmark GRIB cũ: [LEGACY_PIPELINE_TIMING](operations/LEGACY_PIPELINE_TIMING.md); số liệu đó đo trên archive nhiều năm và không đại diện cho đường Silver tệp theo năm hiện tại.

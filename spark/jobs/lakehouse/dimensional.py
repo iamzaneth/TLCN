@@ -4,16 +4,21 @@ All projections are staged before one publication activation. No backend reads
 the internal metric staging product. Unknown physical units remain unknown.
 """
 from core import table
+from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 POLLUTANTS=('pm1','pm25','pm10','co','no2','so2','o3','co_column','no2_column','so2_column','o3_column','aod550')
 
 
-def materialize(spark, changed_sources=None, affected_series=None, full_reference=False):
+def materialize(spark, changed_sources=None, affected_series=None, full_reference=False,
+                cams_window=None, validate_all=True):
     from pyspark.sql import functions as F
     from incremental import reconcile
     from core import KEYS
     measurements={'fact_pollutant_measurement','fact_environmental_measurement','fact_pollutant_iaqi','fact_data_quality','fact_regulatory_exceedance'}
     changed=set(changed_sources) if changed_sources is not None else None
+    if cams_window is not None and (changed != {'cams'} or affected_series is None or full_reference):
+        raise ValueError('Bounded CAMS projection requires an incremental CAMS-only scope')
     metrics={}
     def sql(query):return spark.sql(query)
     def replace(name,df):
@@ -23,6 +28,25 @@ def materialize(spark, changed_sources=None, affected_series=None, full_referenc
         scope=None
         if affected_series is not None and name in measurements:
             scope=F.col('series_id').isin(affected_series)
+            if cams_window is not None:
+                start,end=cams_window
+                if start is None or end is None or start>=end:
+                    raise ValueError('Invalid CAMS projection window')
+                year_end=date((end-timedelta(days=1)).year+1,1,1)
+                if name in ('fact_pollutant_measurement','fact_environmental_measurement','fact_pollutant_iaqi'):
+                    def utc_midnight(day):
+                        return datetime.combine(day,time.min,ZoneInfo('Asia/Ho_Chi_Minh')).astimezone(timezone.utc)
+                    clock=F.col('period_start_utc')
+                    in_chunk=(clock>=F.lit(utc_midnight(start))) & (clock<F.lit(utc_midnight(end)))
+                    # A chunk recomputes complete calendar-year aggregates. Keep
+                    # those years in scope so corrections and deletions reconcile.
+                    in_year=(clock>=F.lit(utc_midnight(date(start.year,1,1)))) & (clock<F.lit(utc_midnight(year_end)))
+                    scope=scope & (((F.col('granularity')=='hourly') & in_chunk) |
+                                   ((F.col('granularity')!='hourly') & in_year))
+                elif name=='fact_regulatory_exceedance':
+                    scope=scope & (F.col('local_date')>=F.lit(date(start.year,1,1))) & (F.col('local_date')<F.lit(year_end))
+                else:
+                    scope=scope & (F.col('local_date')>=F.lit(start)) & (F.col('local_date')<F.lit(end))
             df=df.where(scope)
         target=spark.table(table(name)).schema
         if name.startswith('dim_'):
@@ -85,7 +109,7 @@ def materialize(spark, changed_sources=None, affected_series=None, full_referenc
     # Existing source contracts do not certify interval means/reference volume.
     # Materialize unavailable evidence explicitly, never a compliance verdict.
     replace('fact_regulatory_exceedance',sql("SELECT series_id,metric_id,cast(from_utc_timestamp(period_start_utc,'Asia/Ho_Chi_Minh') AS DATE) local_date,'qcvn05-table1-v1' standard_version,'24h' averaging_window,cast(NULL AS DOUBLE) evaluated_concentration,cast(NULL AS DOUBLE) threshold,cast(NULL AS BOOLEAN) exceedance,cast(NULL AS DOUBLE) duration_hours,cast(valid_samples AS DOUBLE)/nullif(expected_samples,0) coverage_ratio,'unavailable' quality_status,'unverified_regulatory_interval_or_reference_volume' missing_reason,'model_diagnostic_not_measured_compliance' evaluation_kind FROM "+table('fact_pollutant_measurement')+" WHERE granularity='daily' AND unit_verification_status='verified_source_contract' AND metric IN ('pm25','pm10','so2','no2','co','o3')"))
-    validate_relationships(spark)
+    if validate_all:validate_relationships(spark)
     return metrics
 
 
