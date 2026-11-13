@@ -5,7 +5,10 @@ the internal metric staging product. Unknown physical units remain unknown.
 """
 from core import table
 from datetime import date, datetime, time, timedelta, timezone
-from zoneinfo import ZoneInfo
+
+# The Spark image runs Python 3.8, which has no standard-library zoneinfo.
+# Vietnam has used UTC+7 throughout the supported data range (2003 onward).
+VIETNAM_TZ = timezone(timedelta(hours=7))
 
 POLLUTANTS=('pm1','pm25','pm10','co','no2','so2','o3','co_column','no2_column','so2_column','o3_column','aod550')
 
@@ -35,7 +38,7 @@ def materialize(spark, changed_sources=None, affected_series=None, full_referenc
                 year_end=date((end-timedelta(days=1)).year+1,1,1)
                 if name in ('fact_pollutant_measurement','fact_environmental_measurement','fact_pollutant_iaqi'):
                     def utc_midnight(day):
-                        return datetime.combine(day,time.min,ZoneInfo('Asia/Ho_Chi_Minh')).astimezone(timezone.utc)
+                        return datetime.combine(day,time.min,VIETNAM_TZ).astimezone(timezone.utc)
                     clock=F.col('period_start_utc')
                     in_chunk=(clock>=F.lit(utc_midnight(start))) & (clock<F.lit(utc_midnight(end)))
                     # A chunk recomputes complete calendar-year aggregates. Keep
