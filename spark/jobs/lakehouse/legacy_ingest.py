@@ -139,7 +139,7 @@ def validate_loaded_batch(common, batch, dataset, batch_id, files, metadata):
         raise MirrorMismatch('Legacy Bronze sidecar inventory changed')
 
 
-def ingest(spark, dataset, batch_id, files):
+def ingest(spark, dataset, batch_id, files, cams_start=None, cams_end=None):
     """Run the legacy Silver job in the current Spark session."""
     if str(SILVER_DIR) not in sys.path:
         sys.path.insert(0, str(SILVER_DIR))
@@ -180,6 +180,11 @@ def ingest(spark, dataset, batch_id, files):
         if not run.skipped:
             if dataset.startswith('reference/'):
                 counts = job.transform(spark, batch, run, dataset_id, version, snap_date, preferred)
+            elif dataset == 'CAMS/EAC4' and cams_start is not None:
+                from aqi.engine import local_day_bounds, HOUR
+                lo=local_day_bounds(cams_start)[0]-11*HOUR
+                hi=local_day_bounds(cams_end)[0]
+                counts=job.transform(spark,batch,run,start_utc=lo,end_utc=hi)
             else:
                 counts = job.transform(spark, batch, run)
             common.finish_run(spark, run, status='succeeded', input_rows=counts[0], output_rows=counts[1], duplicate_rows=counts[2])

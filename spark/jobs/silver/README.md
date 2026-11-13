@@ -8,7 +8,7 @@ với [RUN.md](../../../docs/operations/RUN.md#bronze--silver); keys/contracts
 | Job | Đầu vào | Đầu ra chính |
 | --- | --- | --- |
 | `admin_bronze_to_silver.py` | JSON/CSV/GeoJSON tham chiếu | `admin_unit`, `admin_unit_source`, `admin_boundary` |
-| `cams_bronze_to_silver.py` | 20 biến GRIB đồng bộ | `cams_grid`, `cams_grid_point`, `cams_cube_standard`, `cams_cube_standard_source` |
+| `cams_bronze_to_silver.py` | 20 biến GRIB đồng bộ của một năm; các năm được điều phối tuần tự | `cams_grid`, `cams_grid_point`, `cams_cube_standard`, `cams_cube_standard_source` |
 | `waqi_bronze_to_silver.py` | CSV AQI lịch sử | Station/source/variable và daily observations |
 | `climate_trace_bronze_to_silver.py` | Emission CSV | Aggregate/source/source observations |
 | `supabase_bronze_to_silver.py` | Raw JSON/manifest cloud | WAQI live hoặc `province_air_quality_*` |
@@ -21,7 +21,7 @@ float64 trước khi lưu float32; GRIB gốc trong Bronze là nguồn chính x�
 Array position ứng với `cams_grid_point.grid_point_id` từ 0; Trino array indexing
 bắt đầu từ 1.
 
-Job nhận `--bronze-path`, tùy chọn `--source-version`. Kiểm tra `paramId`,
+Job nhận `--bronze-path`, tùy chọn `--source-version`. DAG chọn tệp năm theo khoảng ngày và phần giờ đệm; mỗi batch Silver nhận đúng 20 tệp từ một năm. Khi chạy thủ công `landing_to_bronze.py`, truyền `--year YYYY` để tạo riêng một batch 20 biến cho năm đó. Job kiểm tra `paramId`,
 `shortName`, units, vertical support, analysis step zero, giờ UTC, ordered grid,
 finite values và đủ message alignment. Không nội suy giờ thiếu. Version/contract
 lịch sử 3 giờ được giữ riêng. Native cube legacy không bị chuyển đổi tự động.
@@ -53,7 +53,7 @@ run fail, không dùng default mật độ hay clipping.
 
 `cams_cube_standard_source` giữ path/hash, source/stored units, conversion và
 coefficient provenance. Job dùng disk tạm để đọc GRIB và ghi MERGE theo chunks
-512 time steps. Bố trí dung lượng cho toàn bộ batch nguồn, không chỉ Gold scope.
+512 time steps. Bố trí dung lượng tạm cho 20 tệp của năm đang xử lý; Gold vẫn dùng phạm vi ngày được chọn.
 Chỉ đọc cube thuộc `ingestion_run.status='succeeded'`; run lỗi có thể đã commit
 một số chunk. Không scale lại standard arrays ở Gold.
 

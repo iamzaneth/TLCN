@@ -40,7 +40,7 @@ try:
     metadata=json.loads((root/DATASET['geography']/'json/vn_provinces_metadata.json').read_text())
     for kind in ('reference_admin','geography','waqi','emissions'):
         legacy_workflow.static_silver(spark,kind,contract,batch,archives[kind],metadata if kind=='geography' else None)
-    silver=legacy_workflow.cams_silver(spark,contract,batch,bronze['slices'])
+    silver=legacy_workflow.cams_silver(spark,contract,batch,bronze['slices'],start,end)
     legacy_workflow.cams_gold(spark,contract,{'result':silver},bronze,start,end,policies)
     # These are verified original Bronze identities in both scientific builds.
     original_files=spark.table(left['input_file']).collect()

@@ -15,8 +15,11 @@ from core import HERE,SILVER,GOLD,KEYS,identity,checksum,encoded,table,bootstrap
 DATASET={'geography':'reference/vietnamese-provinces-database','reference_admin':'reference/vietnam_administrative_divisions','waqi':'waqi/historical','emissions':'climate_trace/climate_trace_vietnam','cams':'CAMS/EAC4','providers':'provider-manifests'}
 
 
-def source_paths(root,kind,provider_source='all',legacy_silver=False):
+def source_paths(root,kind,provider_source='all',legacy_silver=False,start=None,end=None):
     base=root/DATASET[kind]
+    if kind=='cams':
+        from cams import annual_sources
+        return sorted(path for group in annual_sources(root,start,end).values() for path in group.values())
     if kind=='providers':
         inventory=base/'inventory.json'
         if not inventory.is_file():return []
@@ -197,7 +200,7 @@ def main():
                         raise ValueError('Frozen CAMS Silver source inventory is missing or invalid')
                     paths=list(hashes)
                 else:
-                    paths=source_paths(source_root,kind,args.provider_source,args.legacy_silver)
+                    paths=source_paths(source_root,kind,args.provider_source,args.legacy_silver,args.start,args.end)
                 if not paths:
                     if args.build_id:raise ValueError('Required source unavailable: '+kind)
                     results[kind]={'status':'source_unavailable','files':0};continue
@@ -205,7 +208,8 @@ def main():
                 if kind=='cams' and not frozen_cams:
                     from core import archived_source_hashes
                     retained=[entry for previous_key,entry in inputs.items() if previous_key.startswith('cams:')]
-                    if any(archived_source_hashes(spark,entry)!=hashes for entry in retained):
+                    if any(any(hashes[path]!=digest for path,digest in archived_source_hashes(spark,entry).items()
+                               if path in hashes) for entry in retained):
                         # A replaced archive can affect interpolation/NowCast
                         # halos on both sides of a chunk. Without a trustworthy
                         # message-level delta, rebuild all retained CAMS days.
@@ -279,7 +283,7 @@ def main():
                     elif args.cams_phase=='silver':
                         if args.legacy_silver:
                             from legacy_workflow import cams_silver
-                            result=cams_silver(spark,contract,batch,inputs[bronze_key]['slices'])
+                            result=cams_silver(spark,contract,batch,inputs[bronze_key]['slices'],args.start,args.end)
                         else:
                             result=cams.ingest(spark,root,batch,args.start,args.end,bronze_slices=inputs[bronze_key]['slices'])
                     elif args.cams_phase=='combined':

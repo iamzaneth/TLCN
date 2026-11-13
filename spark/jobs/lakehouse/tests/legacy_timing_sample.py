@@ -70,7 +70,7 @@ try:
     for source in static_sources:
         timed('silver_'+source,lambda source=source:legacy_workflow.static_silver(
             spark,source,contract,batch,archives[source],metadata if source=='geography' else None))
-    silver=timed('silver_cams',lambda:legacy_workflow.cams_silver(spark,contract,batch,bronze['slices']))
+    silver=timed('silver_cams',lambda:legacy_workflow.cams_silver(spark,contract,batch,bronze['slices'],start,end))
     timed('register_input_files',lambda:core.upsert(spark,'input_file',list({r['file_id']:r for r in spark._lakehouse_input_files}.values())))
     def native():
         analytics.native(spark);analytics.aggregate(spark,policies['period']);analytics.metric_aggregates(spark)

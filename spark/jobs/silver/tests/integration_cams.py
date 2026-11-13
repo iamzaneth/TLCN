@@ -58,7 +58,7 @@ def main():
             expected_hashes = {r.source_file: r.file_sha256 for r in batch.metadata.collect()}
         finally:
             spark.stop()
-    source_files = [] if args.bronze_path else sorted(args.source_dir.glob("*.grib"))
+    source_files = [] if args.bronze_path else sorted(args.source_dir.glob("*/2003.grib"))
     assert args.bronze_path or len(source_files) == 20, "Integration requires all 20 real EAC4 files"
     original_stats = {p: (p.stat().st_size, p.stat().st_mtime_ns) for p in source_files}
     native = {}
@@ -67,7 +67,7 @@ def main():
         sample_dir = work / "CAMS" / "EAC4"
         sample_dir.mkdir(parents=True)
         for path in source_files:
-            with path.open("rb") as stream, (sample_dir / path.name).open("wb") as output:
+            with path.open("rb") as stream, (sample_dir / (path.parent.name + '.grib')).open("wb") as output:
                 for _ in range(args.timesteps):
                     handle = ec.codes_grib_new_from_file(stream)
                     assert handle is not None

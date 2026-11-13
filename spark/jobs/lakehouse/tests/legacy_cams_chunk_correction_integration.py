@@ -28,7 +28,13 @@ try:
     _,right=create_namespace(spark,'legacy_cams_chunks')
     with tempfile.TemporaryDirectory(prefix='legacy-cams-correction-') as directory:
         root=Path(directory)/'source'
-        shutil.copytree('/opt/spark/work-dir/landing',root)
+        root.mkdir()
+        landing=Path('/opt/spark/work-dir/landing')
+        (root/'reference').symlink_to(landing/'reference',target_is_directory=True)
+        for source in (landing/'CAMS/EAC4').glob('*/2003.grib'):
+            target=root/'CAMS/EAC4'/source.parent.name/'2003.grib'
+            target.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copy2(source,target)
         initial={}
         for tables in (left,right):
             select(tables);spark._lakehouse_input_files=[]
@@ -54,7 +60,7 @@ try:
             reference=activate(spark,policies,'full-'+phase)
             select(right);spark._lakehouse_input_files=[]
             contract={'build_id':batch}
-            silver=legacy_workflow.cams_silver(spark,contract,batch,bronze['slices'])
+            silver=legacy_workflow.cams_silver(spark,contract,batch,bronze['slices'],start,end)
             # Process the later chunk first so its halo cannot depend on
             # earlier chunks having staged the same messages already.
             for lo,hi in ((middle,end),(start,middle)):
@@ -72,7 +78,7 @@ try:
             else:np.testing.assert_allclose(values-initial['values'],10.,rtol=2e-6,atol=2e-5)
             results.append(dict(phase=phase,differences=differences,reference=reference['publication_id'],legacy=candidate['publication_id']))
             if phase=='original':
-                target=next((root/'CAMS/EAC4').glob('pm2p5_*.grib'))
+                target=root/'CAMS/EAC4/pm2p5/2003.grib'
                 before={p.name:core.checksum(p) for p in target.parent.glob('*.grib')}
                 messages=[];changed=0
                 with target.open('rb') as stream:

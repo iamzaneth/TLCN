@@ -333,7 +333,7 @@ def merge_message_metadata_chunk(spark, rows):
                     ['dataset_id', 'valid_time', 'grid_id', 'column_name'])
 
 
-def transform(spark, batch, run):
+def transform(spark, batch, run, start_utc=None, end_utc=None):
     import eccodes
 
     grib_files = metadata_rows(batch, ["grib", "grib2", "grb", "grb2"])
@@ -341,6 +341,10 @@ def transform(spark, batch, run):
         raise DataQualityError(
             f"CAMS cube requires {len(FIELD_SPECS)} GRIB files, got {len(grib_files)}"
         )
+    years = {int(os.path.basename(meta.source_file).split('.')[0]) for meta in grib_files
+             if os.path.basename(meta.source_file).split('.')[0].isdigit()}
+    expected_year = next(iter(years)) if len(years) == 1 and len(years) == len({
+        os.path.basename(meta.source_file).split('.')[0] for meta in grib_files}) else None
 
     seen_grids = set()
     grid_shapes = {}
@@ -422,6 +426,18 @@ def transform(spark, batch, run):
             if last_time is not None and timestamp <= last_time:
                 raise DataQualityError("CAMS GRIB times must be strictly increasing")
             last_time = timestamp
+            if expected_year is not None and timestamp.astimezone(timezone.utc).year != expected_year:
+                raise DataQualityError("CAMS annual GRIB contains a timestamp from another year")
+            if end_utc is not None and timestamp > end_utc:
+                break
+            if start_utc is not None and timestamp < start_utc:
+                seen_grids.update(message[2] for message in messages.values())
+                messages = {
+                    column: read_message(eccodes, files[column]["handle"], seen_grids,
+                                         files[column]["meta"].source_file)
+                    for column in FIELD_SPECS
+                }
+                continue
 
             if grid_id not in grid_shapes:
                 register_grid(spark, metadata, grid_id, coordinates, run)

@@ -68,7 +68,7 @@ def test_all_legacy_scopes_flow_to_activation(tmp_path, monkeypatch):
     def static(spark,kind,contract,batch,records,metadata):
         if kind!='reference_admin':legacy_snapshots.bind_build(contract,manifest(legacy_workflow.INVENTORIES[kind]),kind)
         return dict(legacy_dataset_id='ds')
-    def cams_silver(spark,contract,batch,slices):
+    def cams_silver(spark,contract,batch,slices,start,end):
         legacy_snapshots.bind_build(contract,manifest(legacy_snapshots.CAMS_TABLES),'cams')
         return dict(legacy_dataset_id='cams')
     monkeypatch.setattr(legacy_workflow,'static_silver',static)

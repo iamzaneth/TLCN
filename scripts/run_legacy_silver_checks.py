@@ -54,8 +54,8 @@ def main():
                '-e', 'PYTHONPATH=/opt/spark/work-dir/jobs/lakehouse']
     if args.case == 'cams':
         landing = ROOT / 'data/landing/CAMS/EAC4'
-        if len(list(landing.glob('*.grib'))) != 20:
-            parser.error('CAMS check requires 20 existing GRIB files; only their first two messages are read')
+        if len(list(landing.glob('*/2003.grib'))) != 20:
+            parser.error('CAMS check requires 20 annual 2003 GRIB files; only their first two messages are read')
         command += ['--mount', 'type=bind,src=' + str(landing) + ',dst=/opt/spark/work-dir/landing/CAMS/EAC4,readonly']
     # Resolve the tag before execution so concurrent retagging cannot change
     # the image recorded in the report. No Compose env/config/volume is used.

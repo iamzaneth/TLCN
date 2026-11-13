@@ -48,7 +48,7 @@ def adapt_cube(cube, grid, points, metadata, source_files):
     return grid_id, output
 
 
-def prepare_pinned(spark, manifest, dataset_id, start_utc, end_utc, verified_files):
+def prepare_pinned(spark, manifest, dataset_id, start_utc, end_utc, verified_files, allowed_batches=None):
     """Read a bounded legacy CAMS scope from Iceberg snapshots; no writes."""
     from legacy_snapshots import CAMS_TABLES, read
     from pyspark.sql import functions as F
@@ -65,6 +65,8 @@ def prepare_pinned(spark, manifest, dataset_id, start_utc, end_utc, verified_fil
     cubes = records(frame('cams_cube_standard').where(
         (F.col('dataset_id') == dataset_id) & (F.col('valid_time') >= F.lit(start_utc)) &
         (F.col('valid_time') <= F.lit(end_utc))))
+    if allowed_batches is not None:
+        cubes=[row for row in cubes if row['bronze_batch_id'] in allowed_batches]
     if not cubes:
         raise ValueError('CAMS scope contains no legacy cube rows')
     grids = {r['grid_id']: r for r in records(frame('cams_grid').where(F.col('dataset_id') == dataset_id))}
@@ -76,12 +78,16 @@ def prepare_pinned(spark, manifest, dataset_id, start_utc, end_utc, verified_fil
         (F.col('dataset_id') == dataset_id) & (F.col('valid_time') >= F.lit(start_utc)) &
         (F.col('valid_time') <= F.lit(end_utc))))
     for row in metadata_rows:
+        if allowed_batches is not None and row['bronze_batch_id'] not in allowed_batches:
+            continue
         key = row['grid_id'], row['valid_time'], row['column_name']
         if key in metadata_by_key:
             raise ValueError('Duplicate CAMS message metadata')
         metadata_by_key[key] = row
     source_by_key = {}
     for row in records(frame('cams_cube_standard_source').where(F.col('dataset_id') == dataset_id)):
+        if allowed_batches is not None and row['bronze_batch_id'] not in allowed_batches:
+            continue
         key = row['bronze_batch_id'], row['column_name']
         if key in source_by_key:
             raise ValueError('Duplicate CAMS metric source')
@@ -124,11 +130,11 @@ def prepare_pinned(spark, manifest, dataset_id, start_utc, end_utc, verified_fil
     return list(result_grids.values()), outputs
 
 
-def materialize_pinned(spark, manifest, dataset_id, start_utc, end_utc, verified_files):
+def materialize_pinned(spark, manifest, dataset_id, start_utc, end_utc, verified_files, allowed_batches=None):
     """Stage a bounded, validated legacy cube for existing CAMS Gold code."""
     from core import KEYS, frame, table, upsert
     from pyspark.sql import functions as F
-    grids, rows = prepare_pinned(spark, manifest, dataset_id, start_utc, end_utc, verified_files)
+    grids, rows = prepare_pinned(spark, manifest, dataset_id, start_utc, end_utc, verified_files,allowed_batches)
     if len(grids) != 1:
         raise ValueError('CAMS Gold currently requires exactly one ordered grid')
     existing = spark.table(table('cams_cube')).where(

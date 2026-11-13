@@ -9,8 +9,9 @@ ROOT=Path(__file__).resolve().parents[1]
 audit.INPUT=ROOT/'data/landing/CAMS/EAC4'
 audit.OUTPUT=ROOT/'reports/medallion_migration/grib'
 audit.OUTPUT.mkdir(parents=True,exist_ok=True)
-for path in sorted(audit.INPUT.glob('*.grib')):
-    cached=ROOT/'reports/dashboard/science'/(path.stem+'.json')
+for path in sorted(audit.INPUT.glob('*/*.grib')):
+    key=path.parent.name+'-'+path.stem
+    cached=ROOT/'reports/dashboard/science'/(key+'.json')
     digest=hashlib.sha256()
     with path.open('rb') as stream:
         for block in iter(lambda:stream.read(1024*1024),b''):digest.update(block)
@@ -20,10 +21,13 @@ for path in sorted(audit.INPUT.glob('*.grib')):
         print('Revalidated complete ecCodes evidence by current SHA256: '+path.name,flush=True)
     else:
         result=audit.inspect_file(path)
-    (audit.OUTPUT/(path.stem+'.json')).write_text(json.dumps(result,indent=2))
-results=[json.loads(p.read_text()) for p in sorted(audit.OUTPUT.glob('*.json')) if p.name!='inventory.json']
-assert len(results)==20
-assert len({r['timestamp_sha256'] for r in results})==1
+    result['path']=str(path)
+    (audit.OUTPUT/(key+'.json')).write_text(json.dumps(result,indent=2))
+years={p.stem for p in audit.INPUT.glob('*/*.grib')}
+keys={p.parent.name+'-'+p.stem for p in audit.INPUT.glob('*/*.grib')}
+results=[json.loads((audit.OUTPUT/(key+'.json')).read_text()) for key in sorted(keys)]
+assert len(results)==20*len(years)
+assert all(len({r['timestamp_sha256'] for r in results if Path(r['path']).stem==year})==1 for year in years)
 assert len({r['coordinate_sha256'] for r in results})==1
 assert all(r['duplicate_messages']==r['missing_hourly_slots']==0 for r in results)
 (audit.OUTPUT/'inventory.json').write_text(json.dumps(results,indent=2))

@@ -1,5 +1,9 @@
 # Bàn giao CAMS và DAG
 
+## Cập nhật cấu trúc nguồn 13/11/2026
+
+Landing hiện có 20 thư mục biến, mỗi thư mục chứa `2003.grib` đến `2025.grib` (460 tệp). Luồng `run.py` chọn năm theo phạm vi UTC và 11 giờ đệm, Bronze lưu nguyên tệp năm đã chọn, Silver legacy xử lý mỗi năm thành một batch 20 biến và chỉ ghi timestamp thuộc phạm vi; Gold vẫn tính theo chunk ngày. Các ghi chú bên dưới mô tả lịch sử trước khi tách tệp và không còn là mô tả đường dẫn/hiệu năng hiện hành.
+
 Cập nhật lúc 13:48 ngày 12/11/2026, giờ Việt Nam. Workspace: `/run/media/trinhnguyen/New Volume/TLCN/TLCN`. Nhánh hiện tại `update-dag`, HEAD `04359ba` (`sửa luồng dag`), trùng `origin/update-dag`; `main` ở `cec7b4c`. Không reset các thay đổi của người dùng; đọc `git status` và diff trước khi sửa. Không xóa volume, Bronze, dữ liệu Silver/Gold, snapshot, acceptance namespace hoặc state.
 
 ## Mục tiêu và cách làm việc

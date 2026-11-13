@@ -92,10 +92,12 @@ def prepare(output,benchmark_days=None,real_static=False):
 from pathlib import Path
 import eccodes as ec
 import sys
-files=sorted(Path('/source').glob('*.grib'))
+files=sorted(Path('/source').glob('*/2003.grib'))
 assert len(files)==20, 'Expected 20 real CAMS GRIB files'
 for source in files:
-    with source.open('rb') as src, (Path('/output')/source.name).open('xb') as dst:
+    target=Path('/output')/source.parent.name/'2003.grib'
+    target.parent.mkdir(exist_ok=True)
+    with source.open('rb') as src, target.open('xb') as dst:
         for _ in range(int(sys.argv[1])):
             message=ec.codes_grib_new_from_file(src)
             assert message is not None, 'Source has fewer messages than the bounded fixture requires'

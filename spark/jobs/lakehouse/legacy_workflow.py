@@ -17,10 +17,11 @@ def frozen_manifest(spark,contract,kind,result,batch):
     previous=contract.get('legacy_'+kind+'_snapshots')
     if previous is not None:
         from pyspark.sql import functions as F
+        expected=result.get('runs',[(result['run_id'],batch)])
         runs=read(spark,previous,'nessie.silver.ingestion_run',INVENTORIES[kind]).where(
-            F.col('run_id')==result['run_id']).collect()
-        if (len(runs)!=1 or runs[0].status!='succeeded' or runs[0].dataset_id!=result['dataset_id']
-                or runs[0].bronze_batch_id!=batch):
+            F.col('run_id').isin([pair[0] for pair in expected])).collect()
+        actual={(r.run_id,r.bronze_batch_id) for r in runs if r.status=='succeeded' and r.dataset_id==result['dataset_id']}
+        if actual!={tuple(pair) for pair in expected}:
             raise ValueError('Legacy Silver source changed within pinned build: '+kind)
         return previous
     manifest=capture(spark,INVENTORIES[kind])
@@ -67,11 +68,28 @@ def static_silver(spark, kind, contract, batch, records, metadata=None):
     return dict(counts, legacy_dataset_id=result['dataset_id'], legacy_run_id=result['run_id'])
 
 
-def cams_silver(spark, contract, batch, slices):
+def cams_silver(spark, contract, batch, slices, start, end):
     from legacy_ingest import ingest
-    result = ingest(spark, DATASETS['cams'], batch, cams_files(slices))
+    from core import identity
+    from physics import CONTRACTS
+    groups={}
+    for record in slices:
+        name=PurePosixPath(record['name'])
+        if len(name.parts)!=2 or name.parts[0] not in CONTRACTS or name.suffix!='.grib' or not name.stem.isdigit():
+            raise ValueError('Invalid CAMS annual Bronze path')
+        groups.setdefault(int(name.stem),[]).append(record)
+    if not groups or any({PurePosixPath(r['name']).parts[0] for r in group}!=set(CONTRACTS) for group in groups.values()):
+        raise ValueError('Incomplete CAMS annual Bronze field inventory')
+    runs=[];result=None
+    for year,group in sorted(groups.items()):
+        year_batch=identity(batch,year)
+        result=ingest(spark, DATASETS['cams'], year_batch, cams_files(group),
+                      cams_start=start,cams_end=end)
+        runs.append((result['run_id'],year_batch))
+    result['runs']=runs
     manifest = frozen_manifest(spark,contract,'cams',result,batch)
-    return dict(legacy_dataset_id=result['dataset_id'], legacy_run_id=result['run_id'])
+    return dict(legacy_dataset_id=result['dataset_id'], legacy_run_id=result['run_id'],
+                legacy_batches=[pair[1] for pair in runs])
 
 
 def cams_gold(spark, contract, silver_entry, bronze_entry, start, end, policies):
@@ -84,7 +102,8 @@ def cams_gold(spark, contract, silver_entry, bronze_entry, start, end, policies)
     verified = {(item['name'], item['sha256']): item['file_id'] for item in bronze_entry['slices']}
     lo = local_day_bounds(start)[0] - 11 * HOUR
     hi = local_day_bounds(end)[0]
-    result = materialize_pinned(spark, manifest, silver_entry['result']['legacy_dataset_id'], lo, hi, verified)
+    result = materialize_pinned(spark, manifest, silver_entry['result']['legacy_dataset_id'], lo, hi, verified,
+                                set(silver_entry['result']['legacy_batches']))
     cube_pin = snapshot(spark, table('cams_cube')); grid_pin = snapshot(spark, table('cams_grid'))
     if not cube_pin or not grid_pin:
         raise ValueError('Materialized CAMS snapshot is missing')

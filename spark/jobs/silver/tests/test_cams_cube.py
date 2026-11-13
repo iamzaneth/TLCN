@@ -130,7 +130,7 @@ class CamsCubeTests(unittest.TestCase):
         self.assertEqual(re.findall(r"^\s+(\w+)\s+ARRAY<FLOAT>", body, re.M), list(cams.FIELD_SPECS))
         self.assertEqual(len(cams.FIELD_SPECS), 20)
 
-    def run_transform(self, source, steps=3, file_limit=None, metadata_override=None):
+    def run_transform(self, source, steps=3, file_limit=None, metadata_override=None, bounds=None):
         streams = {name: 0 for name in source}
         bronze_path = "s3a://test/bronze/cams/eac4/batch"
         metadata = [types.SimpleNamespace(source_file=name, bronze_object=f"{bronze_path}/files/{name}",
@@ -166,7 +166,8 @@ class CamsCubeTests(unittest.TestCase):
                 stack.enter_context(context)
             register_grid = stack.enter_context(patch.object(cams, "register_grid"))
             result = cams.transform(None, types.SimpleNamespace(batch_id="batch", bronze_path=bronze_path),
-                                    types.SimpleNamespace(dataset_id="dataset", run_id="run"))
+                                    types.SimpleNamespace(dataset_id="dataset", run_id="run"),
+                                    **(bounds or {}))
         return result, chunks, register_grid
 
     def test_twenty_streams_write_aligned_chunks_with_all_arrays(self):
@@ -178,6 +179,14 @@ class CamsCubeTests(unittest.TestCase):
             self.assertEqual(len(row), len(cams.CUBE_COLUMNS))
             for index, column in enumerate(cams.FIELD_SPECS):
                 self.assertEqual(row[index + 3], normalize_fields(messages())[column])
+
+    def test_bounded_silver_writes_only_requested_messages(self):
+        at=messages()['sp'][1]
+        result,rows,_=self.run_transform(messages(),bounds={'start_utc':at+timedelta(hours=3),
+                                                              'end_utc':at+timedelta(hours=3)})
+        self.assertEqual(result,(40,1,0))
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0][1],at+timedelta(hours=3))
 
     def test_conversion_preserves_source_arrays_and_repeats_identically(self):
         source = messages()

@@ -20,7 +20,7 @@ from physics import normalize_fields
 @pytest.fixture(scope='module')
 def native_samples():
     root=Path(os.environ.get('AQ_CAMS_GRIB_ROOT',str(Path(__file__).resolve().parents[4]/'data/landing/CAMS/EAC4')))
-    paths={name:root/(name+'_2003_2025_vietnam.grib') for name in FIELD_SPECS}
+    paths={name:root/name/'2003.grib' for name in FIELD_SPECS}
     if not all(p.is_file() for p in paths.values()):
         pytest.skip('Requires local twenty-field EAC4 GRIB archive (AQ_CAMS_GRIB_ROOT)')
     ec=pytest.importorskip('eccodes',reason='Native GRIB validation requires ecCodes')

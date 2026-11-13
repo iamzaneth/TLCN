@@ -19,6 +19,32 @@ from aqi.model import estimate,calculate,METHOD,PROFILE
 from aqi.engine import local_day_bounds,HOUR
 
 
+def annual_sources(root,start,end):
+    """Select complete physical fields for only the UTC years in a bounded scope."""
+    base=Path(root)/'CAMS/EAC4'
+    if start is None or end is None or start>=end:
+        raise ValueError('CAMS requires a nonempty date range')
+    lo=local_day_bounds(start)[0]-11*HOUR
+    hi=local_day_bounds(end)[0]
+    years=range(lo.year,hi.year+1)
+    groups={}
+    for year in years:
+        paths={field:base/field/f'{year}.grib' for field in CONTRACTS}
+        present={field:path for field,path in paths.items() if path.is_file()}
+        if present and len(present)!=len(CONTRACTS):
+            raise ValueError(f'CAMS year {year} has {len(present)}/20 physical fields')
+        if present:groups[year]=present
+    if not groups:
+        raise ValueError('No CAMS source files in requested window')
+    if start.year not in groups:
+        raise ValueError('No CAMS source files for requested start year')
+    if set(groups)!=set(range(min(groups),max(groups)+1)):
+        raise ValueError('CAMS source years have a gap in requested window')
+    # A missing boundary year is valid only when the archive begins or ends
+    # there; the decoded messages still must cover the requested dates.
+    return groups
+
+
 def model_lineage(components,overall,derived):
     """Retain component coverage and exact endpoint identities with the result."""
     messages=set()
@@ -31,25 +57,45 @@ def model_lineage(components,overall,derived):
 
 
 def stage_bronze(spark,root,batch,start,end):
-    """Archive each complete original CAMS GRIB file once."""
+    """Archive the selected annual source files without modifying Landing."""
     files=[]
-    for source in sorted((Path(root)/'CAMS/EAC4').glob('*.grib')):
-        file_id=bronze(spark,source,'CAMS/EAC4',batch,{'original_archive':str(source),'kind':'original_grib_archive'})
-        record=next(r for r in reversed(spark._lakehouse_input_files) if r['file_id']==file_id)
-        files.append(dict(name=source.name,file_id=file_id,uri=record['bronze_uri'],sha256=record['sha256'],bytes=record['bytes']))
-    if len(files)!=len(CONTRACTS):raise ValueError('All 20 CAMS physical fields required')
+    for year,group in annual_sources(root,start,end).items():
+        for field,source in sorted(group.items()):
+            file_id=bronze(spark,source,'CAMS/EAC4',batch,{'original_archive':str(source),'kind':'original_grib_archive'})
+            record=next(r for r in reversed(spark._lakehouse_input_files) if r['file_id']==file_id)
+            files.append(dict(name=f'{field}/{year}.grib',file_id=file_id,uri=record['bronze_uri'],sha256=record['sha256'],bytes=record['bytes']))
     return dict(slices=files,selected_grib_bytes=sum(r['bytes'] for r in files))
 
 
 def ingest(spark,root,batch,start,end,bronze_slices=None):
+    groups=annual_sources(root,start,end)
+    if bronze_slices is not None:
+        expected={f'{field}/{year}.grib' for year in groups for field in CONTRACTS}
+        if {r['name'] for r in bronze_slices}!=expected or len(bronze_slices)!=len(expected):
+            raise ValueError('Invalid CAMS annual Bronze inventory')
+    results=[]
+    for year,group in groups.items():
+        selected=[r for r in bronze_slices if r['name'].endswith(f'/{year}.grib')] if bronze_slices is not None else None
+        results.append(_ingest_year(spark,root,batch,start,end,group,selected))
+    grids={r['grid_id'] for r in results if r['grid_id'] is not None}
+    if len(grids)!=1 or not sum(r['cube_times'] for r in results):
+        raise ValueError('No aligned CAMS messages in requested window')
+    return dict(cube_times=sum(r['cube_times'] for r in results),grid_id=grids.pop(),
+        raw_lower_utc=results[0]['raw_lower_utc'],raw_upper_inclusive_utc=results[0]['raw_upper_inclusive_utc'],
+        logical_archive_bytes_scanned=sum(r['logical_archive_bytes_scanned'] for r in results),
+        selected_grib_bytes=sum(r['selected_grib_bytes'] for r in results),
+        grib_messages_processed=sum(r['grib_messages_processed'] for r in results))
+
+
+def _ingest_year(spark,root,batch,start,end,annual_files,bronze_slices):
     import eccodes as ec
     lo=local_day_bounds(start)[0]-11*HOUR;hi=local_day_bounds(end)[0]
     grid_coordinates={};aligned={};seen=set();files={};cube=[];grids=[];count=0;scanned_bytes=0;selected_bytes=0
     with tempfile.TemporaryDirectory(prefix='tlcn-grib-') as tmp,ExitStack() as stack:
         if bronze_slices is None:
-            selected_inputs=[]
-            for source in sorted((Path(root)/'CAMS/EAC4').glob('*.grib')):
-                selected=Path(tmp)/source.name
+            selected_inputs=[];pending=[]
+            for field,source in sorted(annual_files.items()):
+                selected=Path(tmp)/(field+'.grib')
                 with source.open('rb') as f,selected.open('wb') as out:
                     while True:
                         handle=ec.codes_grib_new_from_file(f)
@@ -61,24 +107,30 @@ def ingest(spark,root,batch,start,end,bronze_slices=None):
                         finally:ec.codes_release(handle)
                     scanned_bytes+=f.tell()
                 selected_bytes+=selected.stat().st_size
-                if not selected.stat().st_size:raise ValueError('No CAMS source messages in requested window: '+source.name)
+                pending.append((field,source,selected))
+            if not selected_bytes:
+                return dict(cube_times=0,grid_id=None,raw_lower_utc=lo,raw_upper_inclusive_utc=hi,
+                    logical_archive_bytes_scanned=scanned_bytes,selected_grib_bytes=0,grib_messages_processed=0)
+            if any(not selected.stat().st_size for _,_,selected in pending):
+                raise ValueError('CAMS annual fields have different coverage')
+            for field,source,selected in pending:
                 file_id=bronze(spark,selected,'CAMS/EAC4',batch,{'original_archive':str(source),'selected_start':lo,'selected_end_inclusive':hi,'kind':'unaltered_grib_messages'})
-                selected_inputs.append((source.name,selected,file_id))
+                selected_inputs.append((field,selected,file_id))
         else:
             if len(bronze_slices)!=len(CONTRACTS) or len({r['name'] for r in bronze_slices})!=len(CONTRACTS):raise ValueError('Invalid CAMS Bronze slice inventory')
             selected_inputs=[]
             for record in bronze_slices:
                 name=record['name']
-                if Path(name).name!=name or not record['uri'].startswith('s3a://lakehouse/bronze/cams/eac4/'):
+                if len(Path(name).parts)!=2 or Path(name).parts[0] not in CONTRACTS or not record['uri'].startswith('s3a://lakehouse/bronze/cams/eac4/'):
                     raise ValueError('Invalid CAMS Bronze slice path')
-                selected=Path(tmp)/name
+                selected=Path(tmp)/(Path(name).parts[0]+'.grib')
                 jpath=spark._jvm.org.apache.hadoop.fs.Path(record['uri'])
                 fs=jpath.getFileSystem(spark.sparkContext._jsc.hadoopConfiguration())
                 fs.copyToLocalFile(False,jpath,spark._jvm.org.apache.hadoop.fs.Path(str(selected)),True)
                 if selected.stat().st_size!=record['bytes'] or checksum(selected)!=record['sha256']:
                     raise ValueError('CAMS Bronze slice checksum mismatch')
                 selected_bytes+=record['bytes']
-                selected_inputs.append((name,selected,record['file_id']))
+                selected_inputs.append((Path(name).parts[0],selected,record['file_id']))
         for name,selected,file_id in selected_inputs:
             handle=stack.enter_context(selected.open('rb'));message=read_message(ec,handle,seen,name)
             column=PARAM_TO_COLUMN[int(message[0]['paramId'])]
@@ -109,7 +161,7 @@ def ingest(spark,root,batch,start,end,bronze_slices=None):
             seen.update(m[2] for m in messages.values())
             messages={k:read_message(ec,v[0],seen,k) for k,v in files.items()}
         upsert(spark,'cams_cube',cube);upsert(spark,'cams_grid',grids)
-    return {'cube_times':count,'grid_id':grids[0]['grid_id'],'raw_lower_utc':lo,'raw_upper_inclusive_utc':hi,
+    return {'cube_times':count,'grid_id':grids[0]['grid_id'] if grids else None,'raw_lower_utc':lo,'raw_upper_inclusive_utc':hi,
         'logical_archive_bytes_scanned':scanned_bytes,'selected_grib_bytes':selected_bytes,'grib_messages_processed':count*len(CONTRACTS)}
 
 

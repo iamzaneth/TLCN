@@ -28,6 +28,7 @@ def parse_args():
     parser.add_argument("--landing-root", type=Path, default=DEFAULT_LANDING)
     parser.add_argument("--batch-id", help="Stable ID to resume or verify a batch")
     parser.add_argument("--ingestion-date", help="UTC partition date YYYY-MM-DD to resume a batch")
+    parser.add_argument("--year", type=int, help="CAMS annual source year; one Bronze batch contains 20 physical fields")
     parser.add_argument("--check-only", action="store_true", help="Validate local input without Spark or MinIO")
     return parser.parse_args()
 
@@ -41,11 +42,16 @@ def dataset_parts(value):
     return parts
 
 
-def inventory(landing_root, parts):
+def inventory(landing_root, parts, year=None):
     root = landing_root.resolve(strict=True)
     dataset_root = root.joinpath(*parts)
     if not dataset_root.is_dir() or dataset_root.is_symlink():
         raise ValueError(f"Dataset directory not found: {dataset_root}")
+    annual_cams = tuple(part.lower() for part in parts) == ("cams", "eac4") and any(dataset_root.glob("*/[0-9][0-9][0-9][0-9].grib"))
+    if annual_cams and year is None:
+        raise ValueError("Annual CAMS Landing requires --year so one batch has 20 aligned fields")
+    if year is not None and (not annual_cams or not 1900 <= year <= 2100):
+        raise ValueError("--year requires an annual CAMS/EAC4 dataset and valid year")
     paths = []
     for current, dirs, names in os.walk(dataset_root, followlinks=False):
         for name in dirs + names:
@@ -56,7 +62,11 @@ def inventory(landing_root, parts):
             path = Path(current, name)
             if not path.is_file():
                 raise ValueError(f"Not a regular Landing file: {path}")
+            if annual_cams and path.name != f"{year}.grib":
+                continue
             paths.append(path)
+    if annual_cams and (len(paths)!=20 or len({p.parent.name for p in paths})!=20):
+        raise ValueError(f"CAMS year {year} requires exactly 20 physical fields")
     if not paths:
         raise ValueError(f"No input files under {dataset_root}")
 
@@ -155,7 +165,7 @@ def copy_and_verify(spark, fs, specs, output):
 def main():
     args = parse_args()
     parts = dataset_parts(args.dataset)
-    landing_root, specs, fingerprint = inventory(args.landing_root, parts)
+    landing_root, specs, fingerprint = inventory(args.landing_root, parts, args.year)
     total_bytes = sum(spec[3] for spec in specs)
     LOG.info("Input %s: %d files, %d bytes, fingerprint=%s", args.dataset, len(specs), total_bytes, fingerprint)
     if args.check_only:

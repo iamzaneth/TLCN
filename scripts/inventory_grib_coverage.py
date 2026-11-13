@@ -52,8 +52,11 @@ if __name__ == '__main__':
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     cache=args.output.parent/'grib-file-checkpoints'
     cache.mkdir(exist_ok=True)
-    paths=sorted(args.root.glob('*.grib'))
-    if len(paths)!=20:raise ValueError('Expected twenty supported physical fields')
+    paths=sorted(args.root.glob('*/*.grib'))
+    years={p.stem for p in paths}
+    if not years or any(len(list(args.root.glob(f'*/{year}.grib')))!=20 for year in years):
+        raise ValueError('Expected twenty supported physical fields per year')
+    expected=len(paths)
     previous=json.loads(args.output.read_text()).get('files',[]) if args.output.exists() else []
     cached={r['path']:r for r in previous}
     for checkpoint_file in cache.glob('*.json'):
@@ -64,13 +67,13 @@ if __name__ == '__main__':
         with path.open('rb') as stream:digest=hashlib.file_digest(stream,'sha256').hexdigest()
         if prior and prior['sha256']==digest and prior['bytes']==path.stat().st_size:
             results.append(prior)
-            (cache/(path.name+'.json')).write_text(json.dumps(prior,indent=2)+'\n')
-            print('Verified checkpoint '+path.name,flush=True)
+            (cache/(path.parent.name+'-'+path.name+'.json')).write_text(json.dumps(prior,indent=2)+'\n')
+            print('Verified checkpoint '+path.parent.name+'/'+path.name,flush=True)
         else:pending.append(path)
     def checkpoint():
         args.output.parent.mkdir(parents=True,exist_ok=True)
         temporary=args.output.with_suffix('.partial')
-        complete=len(results)==20 and len({r['timestamp_sha256'] for r in results})==1
+        complete=len(results)==expected and all(len({r['timestamp_sha256'] for r in results if Path(r['path']).stem==year})==1 for year in years)
         temporary.write_text(json.dumps(dict(files=sorted(results,key=lambda r:r['path']),complete=complete),indent=2)+'\n')
         temporary.replace(args.output)
     checkpoint()
@@ -78,9 +81,10 @@ if __name__ == '__main__':
         futures={pool.submit(inspect,path):path for path in pending}
         for future in as_completed(futures):
             result=future.result();results.append(result)
-            cached_file=cache/(Path(result['path']).name+'.json')
+            source=Path(result['path']);cached_file=cache/(source.parent.name+'-'+source.name+'.json')
             temporary=cached_file.with_suffix('.partial')
             temporary.write_text(json.dumps(result,indent=2)+'\n');temporary.replace(cached_file)
             checkpoint()
             print(result['path'],result['messages'],flush=True)
-    if len({r['timestamp_sha256'] for r in results})!=1:raise ValueError('Physical fields have different timestamp inventories')
+    if any(len({r['timestamp_sha256'] for r in results if Path(r['path']).stem==year})!=1 for year in years):
+        raise ValueError('Physical fields have different annual timestamp inventories')

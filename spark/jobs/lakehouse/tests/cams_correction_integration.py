@@ -21,8 +21,9 @@ def main():
             root=Path(directory);folder=root/'CAMS/EAC4';folder.mkdir(parents=True)
             (root/'reference').symlink_to(original/'reference',target_is_directory=True)
             lo=datetime(2003,1,1,6,tzinfo=timezone.utc);hi=datetime(2003,1,2,17,tzinfo=timezone.utc)
-            for source in sorted((original/'CAMS/EAC4').glob('*.grib')):
-                with source.open('rb') as stream,(folder/source.name).open('wb') as out:
+            for source in sorted((original/'CAMS/EAC4').glob('*/2003.grib')):
+                target=folder/source.parent.name/'2003.grib';target.parent.mkdir()
+                with source.open('rb') as stream,target.open('wb') as out:
                     while True:
                         h=ec.codes_grib_new_from_file(stream)
                         if h is None:break
@@ -39,8 +40,8 @@ def main():
                 cams.compute(spark,START,END,policies);analytics.aggregate(spark,policies['period']);analytics.metric_aggregates(spark)
                 return activate(spark,policies,'cams-correction-final-inventory')
             spark._lakehouse_input_files=[];ingest_geo();register();before_pub=process()
-            before={p.name:core.checksum(p) for p in folder.iterdir()}
-            path=folder/'pm2p5_2003_2025_vietnam.grib';messages=[];changed=0
+            before={p.relative_to(folder).as_posix():core.checksum(p) for p in folder.rglob('*.grib')}
+            path=folder/'pm2p5/2003.grib';messages=[];changed=0
             with path.open('rb') as stream:
                 while True:
                     h=ec.codes_grib_new_from_file(stream)
@@ -52,8 +53,8 @@ def main():
                         messages.append(ec.codes_get_message(h))
                     finally:ec.codes_release(h)
             assert changed==1;path.write_bytes(b''.join(messages))
-            after={p.name:core.checksum(p) for p in folder.iterdir()}
-            assert [name for name in before if before[name]!=after[name]]==[path.name]
+            after={p.relative_to(folder).as_posix():core.checksum(p) for p in folder.rglob('*.grib')}
+            assert [name for name in before if before[name]!=after[name]]==[path.relative_to(folder).as_posix()]
             inputs={'cams:2003-01-02/2003-01-03':dict(scope='2003-01-02/2003-01-03',source_hashes=before)}
             try:require_complete_scope(inputs,'cams',START,END,['cams'],False)
             except ValueError:pass
