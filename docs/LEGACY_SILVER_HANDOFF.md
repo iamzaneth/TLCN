@@ -4,6 +4,8 @@
 > [báo cáo tiếp tục thực hiện](audit/LEGACY_SILVER_RESUMPTION.md) cho thay đổi,
 > kiểm thử và các phần còn thiếu mới nhất. Nội dung bên dưới giữ nguyên như
 > biên bản lúc bàn giao; trạng thái chưa commit/runtime không còn là hiện trạng.
+> Với cấu trúc GRIB tách theo năm và DagRun 2024–2025 đã publish, xem
+> [bàn giao CAMS hiện hành](CAMS_HANDOFF.md).
 
 Cập nhật 14:59 ngày 12/11/2026, giờ Việt Nam. Workspace:
 `/run/media/trinhnguyen/New Volume/TLCN/TLCN`; nhánh `update-dag`, HEAD

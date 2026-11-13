@@ -1,5 +1,9 @@
 # Legacy Silver — trạng thái tiếp tục bàn giao
 
+> Báo cáo này ghi nhận trạng thái trước khi GRIB CAMS được tách theo năm.
+> Mô tả Silver đọc toàn archive và tình trạng chưa chạy DAG không còn là hiện
+> trạng; xem [bàn giao CAMS 13/11/2026](../CAMS_HANDOFF.md).
+
 Cập nhật 13/11/2026 tại `/home/zaneth/Projects/TLCN`, trên nền HEAD
 `36a3eac`. Đây là trạng thái hiện tại thay cho các nhận xét chưa hoàn thành
 trong [biên bản ban đầu](../LEGACY_SILVER_HANDOFF.md). Biên bản phản ánh

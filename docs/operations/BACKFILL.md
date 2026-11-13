@@ -29,12 +29,19 @@ phải từ 1 đến 31 ngày. `publish_gold: false` dừng sau Silver, không c
 hoặc chuyển con trỏ publication. DAG này luôn xử lý cả năm nguồn Landing;
 provider trực tuyến có DAG riêng.
 
-**Khoảng ngày chỉ giới hạn Gold.** Giống DAG cũ, Silver CAMS đọc và xử lý toàn
-bộ 20 file GRIB gốc, kể cả khi chỉ chọn một ngày Gold. Vì vậy chọn một ngày
-không làm Silver nhanh tương ứng. Silver cũ dùng cube rộng và đã có thử nghiệm
-gần giới hạn heap 2 GiB; chưa có bằng chứng chạy thành công toàn bộ lịch sử.
-Nên kiểm tra dung lượng và theo dõi RAM khi người vận hành chạy thử. Không suy
-ra thời gian 23 năm từ kết quả kiểm thử ngắn.
+**Khoảng ngày cũng giới hạn nguồn CAMS cho Bronze và Silver.** Landing hiện là
+`CAMS/EAC4/{biến}/{năm}.grib`; job chỉ chọn các tệp năm cần cho khoảng UTC,
+gồm năm kề trước khi phần đệm 11 giờ vượt qua ranh giới năm. Silver legacy xử
+lý từng nhóm 20 tệp của một năm và chỉ ghi timestamp trong phạm vi cần thiết.
+Chọn một ngày vẫn cần đọc/kiểm tra tệp của cả năm đó; không tương đương với
+đọc một ngày GRIB. Gold tiếp tục chia chunk 14 ngày mặc định.
+
+Lần chạy 2024-01-01 đến trước 2026-01-01 ngày 13/11/2026 đã publish thành
+công: CAMS Silver khoảng 21 phút 38 giây, 53 Gold chunk cộng khoảng 4 giờ 50
+phút thời lượng task thành công. Gold chậm dần khi bảng fact tích lũy, và một
+chunk đã cần 4 GiB driver heap để phục hồi sau lỗi OOM ở 2 GiB. Cấu hình DAG
+mặc định vẫn là 2 GiB; không suy ra full history sẽ hoàn tất hoặc có ETA ổn
+định. Xem [bàn giao CAMS](../CAMS_HANDOFF.md) trước khi chạy phạm vi lớn.
 
 Mỗi lần chạy tạo Bronze bất biến kèm sidecar và giữ snapshot Silver theo build.
 Các file mirror thử hoặc chưa hoàn tất không tự xóa; retry sử dụng lại bản hợp

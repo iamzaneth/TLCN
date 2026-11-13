@@ -1,5 +1,10 @@
 # Ước lượng Landing → Gold từ hai job mẫu — 13/11/2026
 
+**Số đo lịch sử trước khi tách GRIB theo năm.** Hai fixture dùng archive nhiều
+năm và chỉ tới hai Gold chunk; công thức Silver và ETA phía dưới không áp dụng
+trực tiếp cho Landing `{biến}/{năm}.grib` hiện tại. Lần chạy thật 2024–2025
+và nút thắt Gold được ghi tại [bàn giao CAMS](../CAMS_HANDOFF.md).
+
 Lượt đo tiếp theo: [so sánh local[1] và local[4]](LEGACY_LOCAL4_TIMING.md).
 Các số đo và ngoại suy bên dưới dùng cấu hình local[1] ban đầu.
 
