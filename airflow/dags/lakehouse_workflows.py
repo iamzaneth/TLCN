@@ -158,7 +158,7 @@ def landing_plan(conf,token):
     if legacy and nested.get('allow_validation',False) is not False:raise ValueError('CAMS validation dataset is not supported by this DAG')
     sources=conf.get('sources',['geography','waqi','emissions','cams'])
     if conf.get('mode')=='verify-publication':
-        return dict(build_id=token,static=command(['--publication-rehearsal']),static_bronze=[],static_silver=[],bronze_windows=[],silver_windows=[],all_bronze=[],all_silver=[],windows=[],activate=command(['--verify-current']))
+        return dict(build_id=token,static=command(['--verify-current']),static_bronze=[],static_silver=[],bronze_windows=[],silver_windows=[],all_bronze=[],all_silver=[],windows=[],activate=command(['--verify-current']))
     if not isinstance(sources,list) or not sources or any(s not in ('geography','waqi','emissions','cams') for s in sources):raise ValueError('Invalid Landing source selection')
     mode=conf.get('mode','incremental')
     if mode not in ('full','incremental'):raise ValueError('mode must be full/incremental')

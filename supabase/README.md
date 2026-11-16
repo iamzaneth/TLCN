@@ -8,8 +8,6 @@ cloud. This directory extends them; it does not replace collector storage.
 * `operations/restore_collector_http.sql`: separate optional repair for the
   observed missing `pg_net` dependency. Applying it can resume existing Cron
   collection. Applied after project verification and a private backup. Collector authentication and HTTP outcomes were checked separately.
-* `tests/operational_fixture.sql`: synthetic local test schema, **never deploy**
-  over the existing cloud schema.
 
-[Architecture, APIs, setup and tests](../docs/RUN_FROM_SCRATCH.md) ·
-[Verification commands and artifact retention](../docs/RUN_FROM_SCRATCH.md).
+[Architecture, APIs and setup](../docs/RUN_FROM_SCRATCH.md) ·
+[Operational verification and recovery](../docs/RUN_FROM_SCRATCH.md).

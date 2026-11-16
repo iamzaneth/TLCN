@@ -11,5 +11,5 @@ Tài liệu dự án trong `docs/`:
 - [Chạy từ đầu](docs/RUN_FROM_SCRATCH.md): cấu hình, bootstrap và xử lý Landing/API.
 - [Chạy dashboard](docs/RUN_DASHBOARD.md): API, frontend, Auth/Live và kiểm tra kết nối.
 
-Giữ các nguồn Landing và checkpoint trong `reports` khi reset Docker. Raw API
+Giữ nguồn Landing và các checkpoint/checksum vận hành còn lại trong `reports/acceptance/` khi reset Docker. Raw API
 WAQI/Ninjas không được giữ trong Landing; dữ liệu API nạp qua Supabase sau đó.

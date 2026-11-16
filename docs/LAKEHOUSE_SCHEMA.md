@@ -2,11 +2,7 @@
 
 Schema được tạo từ [DDL Silver nguồn](../spark/jobs/silver/legacy_silver.sql),
 [DDL chuẩn hóa và Gold](../spark/jobs/lakehouse/schema.sql) và khóa trong
-[core.py](../spark/jobs/lakehouse/core.py). Tạo lại bằng:
-
-```bash
-python3 scripts/document_gold_schema.py
-```
+[core.py](../spark/jobs/lakehouse/core.py). Các DDL là nguồn chính khi cập nhật schema.
 
 ## Tầng lưu trữ và catalog
 

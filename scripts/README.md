@@ -1,29 +1,21 @@
 # Scripts vận hành
 
-Hướng dẫn chính: [Chạy từ đầu](../docs/RUN_FROM_SCRATCH.md).
+Hướng dẫn: [Chạy từ đầu](../docs/RUN_FROM_SCRATCH.md) và [Chạy dashboard](../docs/RUN_DASHBOARD.md).
 
 | Script | Vai trò |
 | --- | --- |
-| `lakehouse-preflight.sh` | Kiểm tra hạ tầng/cấu hình |
-| `verify_landing_sources.py` | Xác minh checkpoint nguồn Landing tĩnh |
-| `lakehouse_reset_plan.py` | Liệt kê volume và writer, không reset |
-| `lakehouse-bootstrap.sh` | Up/build, tạo schema và kiểm tra DAG |
-| `lakehouse-status.sh` | Trạng thái Compose |
-| `verify_clean_rebuild.py` | Đọc schema, pins và checksum Bronze |
-| `serve_api.py` | Chạy backend |
-| `run_live_database_tests.py` | Full Python tests với DB tạm riêng |
-| `run_legacy_silver_checks.py` | Chạy từng test Spark/Iceberg cách ly mạng, lưu log và báo cáo Markdown |
-| `prepare_legacy_acceptance.py` | Đóng băng code/input và tạo Compose cách ly; không trigger DAG |
-| `run_legacy_acceptance.py` | Chạy từng phase S3, lease, parity, DAG, API, audit; giữ báo cáo và state |
-| `run_legacy_scheduler_recovery.py` | Kill worker và restart scheduler trong một Landing run cách ly, giữ bằng chứng retry |
-| `audit_legacy_catalog.py` | Audit chỉ đọc catalog hiện hữu bằng code/config đã đóng băng |
-| `measure_legacy_timing.py` | Đo một Spark application mẫu 14/28 ngày, lưu thời gian từng phase và RAM lấy mẫu |
-| `verify_legacy_api.py` | Đối chiếu HTTP Historical API với repository dùng Trino/publication thật |
-| `document_gold_schema.py` | Tạo lại toàn bộ `docs/LAKEHOUSE_SCHEMA.md` từ hai DDL và khóa logic |
+| `lakehouse-preflight.sh` | Kiểm tra cấu hình và điều kiện chạy stack |
+| `lakehouse-bootstrap.sh` | Build/up và khởi tạo Lakehouse |
+| `lakehouse-status.sh` | Xem trạng thái Compose |
+| `lakehouse_ops.py` | Logic dùng chung cho bootstrap và vận hành |
+| `verify_landing_sources.py` | Xác minh checkpoint, nguồn Landing và checksum |
+| `lakehouse_reset_plan.py` | Kiểm tra điều kiện reset; không tự xóa volume |
+| `verify_clean_rebuild.py` | Xác minh schema và publication đang phục vụ |
+| `serve_api.py` | Khởi động backend |
+| `init-minio.sh` | Khởi tạo object storage cho Compose |
+| `stage_providers.py` | Chuẩn bị dữ liệu provider cho pipeline |
+| `repair_live_supabase.py` | Công cụ sửa cấu hình Live khi cần |
+| `preserve_bronze.py` | Bảo toàn dữ liệu Bronze phục vụ khôi phục |
+| `health-check.ps1` | Kiểm tra sức khỏe dịch vụ |
 
-Các script investigation/benchmark/report khác là công cụ phát triển, có thể
-cần fixture hoặc báo cáo của chiến dịch trước; chúng không phải bước bootstrap.
-
-`measure_legacy_timing.py --threads 4` chạy mẫu với `local[4]`; mặc định là 1.
-Thêm `--shuffle-partitions 4` để đo 4 shuffle partitions; mặc định là 2.
-Xem [luồng xử lý](../docs/PIPELINE.md) để hiểu scope và publication trước khi đo.
+Các file JSON/Parquet/checksum còn lại dưới `reports/acceptance/` là đầu vào của cơ chế xác minh và khôi phục nguồn. Giữ nguyên chúng khi vận hành hoặc reset stack.

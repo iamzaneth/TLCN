@@ -122,13 +122,9 @@ tiếp. Chi tiết publication/recovery nằm trong [PIPELINE.md](PIPELINE.md).
 python3 scripts/verify_clean_rebuild.py \
   --compose docker-compose.yml --project air-quality-lakehouse \
   --output reports/rebuild-verification
-backend/.venv/bin/python scripts/probe_rebuild_api.py \
-  --trino http://127.0.0.1:8083 --state published \
-  --output reports/rebuild-api.json
 ```
 
-Đổi Trino URI nếu đổi cổng. Các công cụ này kiểm schema, snapshot pins và
-contract phục vụ; không thay thế kiểm đủ dữ liệu cho mọi năm/nguồn.
+Công cụ này kiểm schema, snapshot pins và checksum Bronze; không thay thế kiểm đủ dữ liệu cho mọi năm/nguồn.
 API lịch sử cần publication đã activate, không chỉ các bảng có dữ liệu.
 
 ## 5. Khởi động API và dashboard

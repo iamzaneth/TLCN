@@ -101,25 +101,10 @@ Desktop.ini
 /data/supabase-sync/**
 !/data/supabase-sync/.gitkeep
 
-# Generated validation artifacts; keep reusable fixtures/checkpoints and the index.
+# Generated operation output; retained source checkpoints remain local.
 /reports/**
-!/reports/**/
-!/reports/README.md
-!/reports/medallion_migration/grib/inventory.json
-!/reports/medallion_migration/runner-final-native/dataset-checkpoints.json
-!/reports/medallion_migration/runner/dataset-checkpoints.json
-!/reports/medallion_migration/variable-registry.json
-
-# Browser integration artifacts
-frontend/test-results/
-frontend/playwright-report/
 
 !backend/.env.live.example
-
-# Consolidation manifests are reviewable evidence; bulk logs/screenshots stay local.
-!/reports/consolidation/*.json
-!/reports/consolidation/recovery/*.json
-!/reports/consolidation/recovery/*.exit
 
 # Resolved clean-room Compose configurations contain credentials.
 .local/cleanroom*/

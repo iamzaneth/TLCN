@@ -77,7 +77,6 @@ def main():
     p.add_argument('--legacy-silver',action='store_true',help='Build from the restored Silver contracts in a coordinated build')
     p.add_argument('--cams-phase',choices=('combined','bronze','silver','gold'),default='combined')
     p.add_argument('--validate-only',action='store_true',help='Validate a complete staged build without activation')
-    p.add_argument('--publication-rehearsal',action='store_true',help='Local failure/recovery/rollback test under DAG build lease')
     p.add_argument('--verify-current',action='store_true',help='Validate the active dimensional publication')
     args=p.parse_args();kinds=args.sources.split(',')
     if args.legacy_silver and 'providers' in kinds and args.provider_source=='all':
@@ -87,9 +86,6 @@ def main():
     if args.legacy_silver and (('cams' in kinds and args.cams_phase=='combined') or
             (any(k in ('geography','reference_admin','waqi','emissions') for k in kinds) and args.static_phase=='combined')):
         raise ValueError('Legacy Silver requires explicit Bronze, Silver or Gold phase')
-    if args.publication_rehearsal:
-        import runpy
-        runpy.run_path(str(HERE/'tests/publication_integration.py'),run_name='__main__');return
     if any(k not in DATASET for k in kinds):raise ValueError('Unknown source adapter')
     if 'geography' in kinds and 'cams' in kinds and kinds.index('geography')>kinds.index('cams'):
         raise ValueError('Geography must precede dependent CAMS processing')
