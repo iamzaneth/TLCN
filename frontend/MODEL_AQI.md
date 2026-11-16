@@ -21,8 +21,8 @@ có thể hủy; response của lựa chọn tỉnh/method trước không thay 
 Tooltip giữ ngày, source, method, origin, status và missing reason. Missing giữ
 trống. Cả hai vai trò User/Admin dùng chung calendar/detail components.
 
-Xem [luồng dữ liệu](../docs/architecture/GOLD_SCHEMA.md),
-[Gold](../docs/architecture/GOLD_SCHEMA.md) và [chạy FE/BE](../docs/RUN_FROM_SCRATCH.md).
+Xem [luồng dữ liệu](../docs/PIPELINE.md),
+[schema Gold](../docs/LAKEHOUSE_SCHEMA.md) và [chạy FE/BE](../docs/RUN_DASHBOARD.md).
 
 Expert cũng nhận AQI qua `/api/expert/catalog` và `/api/expert/analysis`.
 Chuỗi phân tích có grain tháng; Mean/Median/phân vị, trượt, mùa vụ và tương quan

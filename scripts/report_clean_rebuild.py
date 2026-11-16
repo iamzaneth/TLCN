@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import xml.etree.ElementTree as ET
 ROOT=Path(__file__).resolve().parents[1];base=ROOT/'reports/clean-rebuild'
+base.mkdir(parents=True, exist_ok=True)
 
 def read(path,default=None):
     p=base/path
@@ -71,6 +72,8 @@ text += ['Frontend: 116 unit assertions and production build passed. Browser: 57
  '## Remaining acceptance blockers','',
  '1. Complete semantic review/recovery of the remaining retired tests. Current green execution does not recover omitted behaviors.','2. Complete raw-source → Bronze → Silver → Gold → publication equivalence for the full correction, withdrawal, late-arrival, conflict/supersession, moved-time and disappearance matrix. Projection-level equality and unchanged replay are narrower evidence.','3. Implement and verify a complete dependent rebuild strategy for changed geography/method contracts; current rejection/quarantine guards remain in force.','4. Validate full-history resource planning, bounded checkpoints and rewrite/layout strategy; no large CAMS backfill or broad-scale benchmark was run.','5. Recheck active host writers, cloud prerequisites, preservation freshness and all acceptance evidence immediately before any user-authorized reset. The orphaned scanner finished naturally; the authoritative independent aggregate and host-process evidence are retained.','',
  '## Exact commands','',
- 'The authoritative executable sequence, prerequisites and deliberately unexecuted destructive main-project commands are in [CLEAN_REBUILD.md](../operations/CLEAN_REBUILD.md). Routine bootstrap and verification helpers never invoke `down -v`.','',
+ 'The executable sequence and reset prerequisites are in [RUN_FROM_SCRATCH.md](../../docs/RUN_FROM_SCRATCH.md). Routine bootstrap and verification helpers never invoke `down -v`.','',
  'The isolated resources and preserved bytes are retained. This report does not authorize deleting the main checkpoint.']
-(ROOT/'docs/validation/CLEAN_REBUILD_FINAL_REPORT.md').write_text('\n'.join(text)+'\n')
+target = ROOT/'reports/clean-rebuild/CLEAN_REBUILD_FINAL_REPORT.md'
+target.parent.mkdir(parents=True, exist_ok=True)
+target.write_text('\n'.join(text)+'\n')

@@ -3,14 +3,13 @@
 Phân tích chất lượng không khí Việt Nam theo pipeline:
 **Landing → Bronze → Silver → Gold → Publication → API → Dashboard**.
 
-**[Hướng dẫn chạy từ đầu](docs/RUN_FROM_SCRATCH.md)** bao gồm cấu hình, reset
-Docker, bootstrap, chạy toàn bộ Landing bằng DAG và khởi động API/dashboard.
+Tài liệu dự án trong `docs/`:
 
-- [Kiến trúc](docs/architecture/OVERVIEW.md)
-- [Schema Gold](docs/architecture/GOLD_SCHEMA.md)
-- [Lineage và nguồn](docs/architecture/DATA_LINEAGE.md)
-- [Publication và phục hồi](docs/architecture/PUBLICATION.md)
-- [Hợp đồng dữ liệu](docs/README.md)
+- [Schema lakehouse](docs/LAKEHOUSE_SCHEMA.md): Bronze, Silver nguồn, Silver chuẩn hóa, Gold và publication.
+- [Mô tả dữ liệu](docs/DATA.md): nguồn, biến, đơn vị, thời gian và chất lượng.
+- [Luồng xử lý](docs/PIPELINE.md): hai DAG, publication và đường đọc dữ liệu.
+- [Chạy từ đầu](docs/RUN_FROM_SCRATCH.md): cấu hình, bootstrap và xử lý Landing/API.
+- [Chạy dashboard](docs/RUN_DASHBOARD.md): API, frontend, Auth/Live và kiểm tra kết nối.
 
 Giữ các nguồn Landing và checkpoint trong `reports` khi reset Docker. Raw API
 WAQI/Ninjas không được giữ trong Landing; dữ liệu API nạp qua Supabase sau đó.

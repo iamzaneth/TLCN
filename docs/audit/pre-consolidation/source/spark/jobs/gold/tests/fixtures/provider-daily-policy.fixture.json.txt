@@ -1,8 +1,0 @@
-{
-  "version": "fixture-18-not-approved",
-  "min_valid_hour_slots": 18,
-  "ongoing_day": "reject",
-  "accepted_observation_qc_flags": ["ok"],
-  "calendar_timezone": "Asia/Ho_Chi_Minh",
-  "expected_hour_slots": 24
-}

@@ -2,8 +2,8 @@
 
 Jobs đọc Bronze có manifest hoàn tất và ghi Iceberg `nessie.silver`.
 Trino truy vấn cùng dữ liệu qua `iceberg.silver`. Chạy lệnh từ repository root
-với [RUN.md](../../../docs/operations/RUN.md#bronze--silver); keys/contracts
-đầy đủ ở [Silver README](../../../lakehouse/silver/README.md).
+với [luồng xử lý](../../../docs/PIPELINE.md); keys/contracts
+đầy đủ ở [schema lakehouse](../../../docs/LAKEHOUSE_SCHEMA.md).
 
 | Job | Đầu vào | Đầu ra chính |
 | --- | --- | --- |
@@ -68,7 +68,7 @@ API Ninjas giữ city proxy, scheduled snapshot và collected time; actual
 observation clock không được suy từ lịch gọi. Concentration standard unit/value
 chưa được source contract xác minh giữ NULL. Mapping hành chính đối chiếu tên
 và boundary, giữ confidence/warning; không biến proxy thành province area mean.
-Xem [luồng Supabase](../../../docs/supabase/README.md) để chạy daily qua Airflow.
+Xem [hướng dẫn chạy](../../../docs/RUN_FROM_SCRATCH.md#6-nạp-dữ-liệu-api-hằng-ngày) để chạy daily qua Airflow.
 
 ## QC và retry
 

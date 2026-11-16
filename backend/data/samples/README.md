@@ -13,5 +13,5 @@ cứu và các test cô lập. Dashboard runtime hiện chỉ đọc Gold qua Tr
 | `runs/<id>/weights/` | Trọng số grid–region |
 
 Các file lớn được tạo cục bộ, không đi kèm clone. Code ETL ở `backend/app/etl/`.
-Luồng runtime xem [dashboard](../../../docs/architecture/GOLD_SCHEMA.md);
-lệnh mở web xem [chạy FE/BE](../../../docs/RUN_FROM_SCRATCH.md).
+Luồng runtime xem [pipeline](../../../docs/PIPELINE.md);
+lệnh mở web xem [chạy FE/BE](../../../docs/RUN_DASHBOARD.md).

@@ -1,6 +1,6 @@
 # Dashboard
 
-React, TypeScript, Vite, Leaflet. Hướng dẫn cài/chạy FE–BE: [Chạy từ đầu](../docs/RUN_FROM_SCRATCH.md).
+React, TypeScript, Vite, Leaflet. Hướng dẫn cài/chạy FE–BE: [Chạy dashboard](../docs/RUN_DASHBOARD.md).
 
 Từ repo root: `npm --prefix frontend ci`, rồi `npm --prefix frontend run dev`.
 Proxy `/api` tới backend qua `API_PROXY_TARGET` (mặc định `http://127.0.0.1:8000`).
