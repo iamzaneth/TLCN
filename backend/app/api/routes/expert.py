@@ -46,3 +46,11 @@ def analysis(query: ExpertQuery, request: Request, response: Response, service=D
         return analyze(data, query)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from None
+
+
+@router.get('/standards')
+def standards():
+    """Share the verified registry without exposing Admin diagnostic endpoints."""
+    from app.services.exceedances.registry import CATALOG, REGULATION, VERSION
+    return dict(regulation=REGULATION, version=VERSION, thresholds=CATALOG,
+                historical_regulations_verified=False)
