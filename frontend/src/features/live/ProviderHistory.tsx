@@ -22,22 +22,22 @@ export function ProviderHistory({ expert = false }: { expert?: boolean }) {
   const [result, setResult] = useState<{ key: string; data: History } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const [cursor, setCursor] = useState('')
-  const [previous, setPrevious] = useState<string[]>([])
+  const province = expert ? new URLSearchParams(search).get('provinceCode') : null
+  const [paging, setPaging] = useState<{ province: string | null; cursor: string; previous: string[] }>({ province, cursor: '', previous: [] })
+  const cursor = paging.province === province ? paging.cursor : '', previous = paging.province === province ? paging.previous : []
   const options = [...new Map(catalog?.segments.filter(s => !s.withdrawn).flatMap(s => s.series.filter(s => ['waqi', 'api_ninjas'].includes(s.source_system)).map(series => {
     const value = { source: series.source_system, series_id: series.series_id, method_version: s.method_version, applicability_profile: series.applicability_profile, compatibility_id: s.compatibility_id }
     return [JSON.stringify(value), value] as const
   })) ?? []).entries()]
   const selected = options.some(([key]) => key === selection) ? selection : ''
-  const province = expert ? new URLSearchParams(search).get('provinceCode') : null
   const invalidRange = Boolean(start && end && (!Number.isFinite(Date.parse(start)) || !Number.isFinite(Date.parse(end)) || Date.parse(start) >= Date.parse(end)))
   const params = new URLSearchParams({ ...selected ? JSON.parse(selected) as Record<string, string> : {}, pollutant, limit: '250' })
   if (catalog) params.set('timeline_id', catalog.published_timeline_id)
   if (expert) { params.set('resolution', 'hourly'); if (province && province !== 'all' && /^[a-zA-Z0-9_-]+$/.test(province)) params.set('admin_code', province); if (start) params.set('start', start); if (end) params.set('end', end) }
   if (cursor) params.set('cursor', cursor)
   const key = params.toString()
-  useEffect(() => { setCursor(''); setPrevious([]) }, [province])
-  const clearPage = () => { setCursor(''); setPrevious([]) }
+  const clearPage = () => setPaging({ province, cursor: '', previous: [] })
+  useEffect(() => { if (!expert) return; const restore = () => { const p = new URLSearchParams(location.search); setSelection(scopeSelection(p.get('provider_scope') ?? '')); setPollutant(['pm25', 'pm10', 'o3', 'no2', 'so2', 'co'].includes(p.get('provider_metric') ?? '') ? p.get('provider_metric')! : 'pm25'); setStart(validBound(p.get('provider_start'))); setEnd(validBound(p.get('provider_end'))); setPaging({ province: p.get('provinceCode'), cursor: '', previous: [] }) }; window.addEventListener('popstate', restore); return () => window.removeEventListener('popstate', restore) }, [expert])
   useEffect(() => {
     if (!open) return
     const controller = new AbortController()
@@ -116,9 +116,9 @@ export function ProviderHistory({ expert = false }: { expert?: boolean }) {
           </table>
         </div>{!data.rows.length && <p className="p-3 text-xs text-muted">Không có dữ liệu trong phạm vi đã chọn.</p>}<div className="mt-2 flex flex-wrap gap-3">{expert && <>
           <button className="min-h-9 rounded border border-border px-3 text-xs text-accent" onClick={download}>CSV trang hiện tại ({data.rows.length} dòng)</button>
-          <button disabled={!previous.length} className="min-h-9 rounded border border-border px-3 text-xs text-accent" onClick={() => { setCursor(previous.at(-1) ?? ''); setPrevious(p => p.slice(0, -1)) }}>Trang trước</button>
+          <button disabled={!previous.length} className="min-h-9 rounded border border-border px-3 text-xs text-accent" onClick={() => { setPaging({ province, cursor: previous.at(-1) ?? '', previous: previous.slice(0, -1) }) }}>Trang trước</button>
         </>}
-          {data.next_cursor && <button className="min-h-9 rounded border border-border px-3 text-xs text-accent" onClick={() => { setPrevious(p => [...p, cursor]); setCursor(data.next_cursor!) }}>Trang tiếp theo</button>}</div>
+          {data.next_cursor && <button className="min-h-9 rounded border border-border px-3 text-xs text-accent" onClick={() => { setPaging({ province, cursor: data.next_cursor!, previous: [...previous, cursor] }) }}>Trang tiếp theo</button>}</div>
       </>}
     </div>}
   </section>

@@ -25,7 +25,7 @@ export function historySearch(filters: DashboardFiltersValue, metadata?: Dashboa
   const p = new URLSearchParams(previous)
   // Keep only explicit, non-secret cross-workspace context.
   const next = new URLSearchParams()
-  for (const key of ['config', 'live_source', 'live_province', 'live_freshness', 'provider_scope', 'provider_metric', 'provider_start', 'provider_end']) { const v = p.get(key); if (v) next.set(key, v) }
+  for (const key of ['config', 'history_view', 'live_source', 'live_province', 'live_freshness', 'provider_scope', 'provider_metric', 'provider_start', 'provider_end']) { const v = p.get(key); if (v) next.set(key, v) }
   next.set('source', 'cams'); next.set('resolution', filters.resolution)
   next.set('provinceCode', filters.provinceCode); next.set('metric', filters.pollutant)
   for (const [key, value] of Object.entries({ start: filters.startDate, end: filters.endDate, timeline_id: filters.timelineId ?? metadata?.publishedTimelineId, compatibility_id: filters.compatibilityId ?? metadata?.compatibilityId, series_id: filters.seriesId, method_version: filters.methodVersion })) if (value) next.set(key, value)
@@ -58,7 +58,7 @@ export function expertNavigation(slug: string, search: string) {
   let config: Partial<Config> | null = null
   try { const parsed = JSON.parse(p.get('config') ?? 'null'); if (parsed?.source === 'cams') config = parsed } catch {/* Invalid shared input is ignored. */ }
   const next = new URLSearchParams()
-  for (const key of ['config', 'live_source', 'live_province', 'live_freshness', 'from_history', 'origin_resolution', 'origin_start', 'origin_end']) { const v = p.get(key); if (v) next.set(key, v) }
+  for (const key of ['config', 'history_view', 'provider_scope', 'provider_metric', 'provider_start', 'provider_end', 'live_source', 'live_province', 'live_freshness', 'from_history', 'origin_resolution', 'origin_start', 'origin_end']) { const v = p.get(key); if (v) next.set(key, v) }
   if (slug === 'live') {
     const province = code(p.get('provinceCode')) ?? (config?.locations?.length === 1 ? config.locations[0] : undefined)
     if (province && province !== 'all') next.set('live_province', province)

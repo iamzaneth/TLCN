@@ -120,7 +120,7 @@ export default function StationDetail({ role }: { role: string }) {
     }).catch(() => { if (!controller.signal.aborted) setSyncedCatalogError('Chưa tải được danh sách lịch sử WAQI.') })
     return () => controller.abort()
   }, [])
-  const matched = useMemo(() => catalog ? stationMatch(catalog.stations, sourceKey, liveName) : null, [catalog, sourceKey, liveName])
+  const matched = (catalog ? stationMatch(catalog.stations, sourceKey, liveName) : null)
   const stationId = manualStationId || matched?.station_id || ''
   const station = catalog?.stations.find(item => item.station_id === stationId) ?? null
   const queryKey = `${catalog?.release_id}/${stationId}/${pollutant}/${start}/${end}`
@@ -140,7 +140,7 @@ export default function StationDetail({ role }: { role: string }) {
   const points = useMemo(() => chartPoints(rows), [rows])
   const values = points.map(point => point.value)
   const currentHistoryError = historyError?.key === queryKey ? historyError.message : ''
-  const matchedSynced = useMemo(() => syncedCatalog ? syncedMatch(syncedCatalog.stations, liveName) : null, [syncedCatalog, liveName])
+  const matchedSynced = (syncedCatalog ? syncedMatch(syncedCatalog.stations, liveName) : null)
   const syncedSeriesId = manualSyncedSeries || matchedSynced?.series_id || ''
   const syncedStation = syncedCatalog?.stations.find(item => item.series_id === syncedSeriesId) ?? null
   const syncedEndValue = syncedEnd || (syncedStation && syncedStation.end < dateOffset(0) ? syncedStation.end : dateOffset(0))

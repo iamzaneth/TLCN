@@ -46,3 +46,24 @@
   .ex-browse .dashboard-filters { top: 72px; }
 }
 @media(prefers-reduced-motion:reduce) { .ex-sidebar nav a { transition: none; } }
+/* Compact desktop navigation; labels remain available to assistive technology. */
+@media(min-width:901px) {
+  .ex-layout { grid-template-columns:220px minmax(0,1fr); }
+  .ex-sidebar { height:calc(100dvh - 32px); max-height:850px; min-height:0; padding:18px 10px 12px; background:#f8fafc; border-color:#dbe5ec; }
+  .ex-navigation-heading { padding:0 10px 16px; }
+  .ex-navigation-heading strong { font-size:13px; }
+  .ex-sidebar nav a { min-height:36px; padding:8px 10px; font-size:12px; border-radius:5px; color:#496576; }
+  .ex-sidebar nav a[aria-current=page] { background:#e1f0f5; border-color:#b8d6e2; color:#126783; }
+  .ex-sidebar nav a[aria-current=page] > svg { color:#126783; }
+  .ex-nav-group { margin-top:18px; }
+  .ex-nav-group h2 { font-size:9px; letter-spacing:.5px; }
+  .ex-navigation-footer { margin:10px 8px 0; padding-top:12px; }
+  .ex-navigation-footer p { font-size:10px; }
+  [data-collapsed=true] .ex-layout { grid-template-columns:64px minmax(0,1fr); }
+  [data-collapsed=true] .ex-sidebar { padding-inline:6px; }
+  [data-collapsed=true] .ex-sidebar nav a { justify-content:center; min-height:40px; }
+  [data-collapsed=true] .ex-sidebar nav a > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  [data-collapsed=true] .ex-navigation-heading, [data-collapsed=true] .ex-navigation-footer, [data-collapsed=true] .ex-nav-group h2, [data-collapsed=true] .ex-sidebar nav a > i { display:none; }
+  [data-collapsed=true] .ex-nav-group { border-top:1px solid #dce6eb; margin-top:12px; padding-top:12px; }
+}
+@media(max-width:900px) { .ex-collapse-sidebar { display:none; } .ex-header-context { margin-left:auto; } .ex-header-context b { display:none; } }

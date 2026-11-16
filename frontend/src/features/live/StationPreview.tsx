@@ -10,12 +10,12 @@ import type { LiveLocation } from './types'
 const pollutants: Record<string, string> = { pm25: 'PM2.5', pm10: 'PM10', co: 'CO', no2: 'NO₂', so2: 'SO₂', o3: 'O₃' }
 
 /** Public snapshot fields only. Opening this card never starts a request. */
-export function StationPreview({ location, onEnter, onLeave, onClose, provinceName, pointerAnchor, followPointer }: {
-  pointerAnchor?: PreviewPointer | null; followPointer?: boolean; provinceName?: string; location: LiveLocation; onEnter: () => void; onLeave: () => void; onClose: () => void
+export function StationPreview({ neutral = false, location, onEnter, onLeave, onClose, provinceName, pointerAnchor, followPointer }: {
+  neutral?: boolean; pointerAnchor?: PreviewPointer | null; followPointer?: boolean; provinceName?: string; location: LiveLocation; onEnter: () => void; onLeave: () => void; onClose: () => void
 }) {
   const historyNavigation = useContext(HistoryNavigation)
   const waqi = location.source === 'waqi'
-  const colors = liveAqiColor(location.overall_aqi) ?? MISSING_AQI_COLOR
+  const colors = neutral ? { background: '#d8eaf2', foreground: '#234d62' } : liveAqiColor(location.overall_aqi) ?? MISSING_AQI_COLOR
   const measurements = (location.measurements ?? []).filter(m => m.aqi !== null || m.concentration_native !== null)
   return <LivePreviewCard label={`Thông tin ${locationLabel(location)}`} locationId={location.id}
     anchor={location.latitude !== null && location.longitude !== null ? [location.latitude, location.longitude] : undefined}

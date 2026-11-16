@@ -31,7 +31,7 @@ export default function UserDashboard({ expert = false }: { expert?: boolean }) 
   const dataReady = Boolean(data) && !loading && !error
   const [mapLayerVisible, setMapLayerVisible] = useState(true)
   const options = useMemo(() => metricOptions(data), [data])
-  const selectedPollutant = selection.pollutant ?? DEFAULT_FILTERS.pollutant
+  const selectedPollutant = selection.pollutant ?? (expert ? 'pm25' : DEFAULT_FILTERS.pollutant)
   const pollutant = options.some((option) => option.value === selectedPollutant) ? selectedPollutant : options[0]?.value ?? 'pm25'
   const group = metricCategory(pollutant)
   const metricHeading = group === 'weather' ? 'Khí tượng' : group === 'columns' ? 'Khí tổng cột / AOD' : 'Chất ô nhiễm chính'
@@ -67,6 +67,7 @@ export default function UserDashboard({ expert = false }: { expert?: boolean }) 
     window.history.replaceState(null, '', `${window.location.pathname}?${next}`)
     window.dispatchEvent(new Event('expert:scope'))
   }, [expert, dataReady, filters, data?.metadata])
+  useEffect(() => { if (!expert) return; const restore = () => setFilters(historySelection(location.search)); window.addEventListener('popstate', restore); return () => window.removeEventListener('popstate', restore) }, [expert])
   const analysisHref = dataReady ? analysisFromHistory(filters, data?.metadata) : null
 
   return <main className={`${expert ? 'expert-history-dashboard ' : ''}mx-auto w-full max-w-[1800px] px-8 pt-6 pb-8 wrap-anywhere max-md:px-4 max-md:pt-4`}>
@@ -89,7 +90,7 @@ export default function UserDashboard({ expert = false }: { expert?: boolean }) 
     <DashboardFilters variant="user" value={filters} years={years} pollutantOptions={options} dataReady={dataReady} loading={loading} metadata={data?.metadata} provinces={data?.provinceSnapshots ?? []} onChange={selectFilters} onReset={() => setFilters(expert ? { source: 'cams' } : {})} onRetry={retry} />
     <div className="grid grid-cols-[minmax(0,2.2fr)_minmax(270px,1fr)] items-start gap-4 max-lg:grid-cols-1">
       <VietnamProvinceMap metadata={dataReady ? data?.metadata : null} variant="user" provinceSnapshots={dataReady ? data?.provinceSnapshots ?? [] : []} snapshotDate={data?.metadata?.snapshotDate} metricMetadata={data?.metadata?.metrics} selectedProvinceCode={filters.provinceCode} metric={expert ? pollutant : 'aqi'} periodLabel={expert ? `${view.metric.label} · mốc dữ liệu của bản đồ` : 'Chất lượng không khí các tỉnh tại cùng thời điểm'} layerVisible={mapLayerVisible} onLayerVisibilityChange={setMapLayerVisible} onProvinceSelect={selectProvince} onClearProvince={clearProvince} />
-      <aside className="grid min-w-0 gap-4 max-lg:grid-cols-2 max-[640px]:grid-cols-1">{dataReady && data?.provinceSnapshots.filter(p => p.provinceCode === filters.provinceCode).map(p => <div key={p.provinceCode} className="selected-province-panel"><button className="mb-2 min-h-10 text-xs text-accent underline" onClick={() => setFilters(current => ({ ...current, provinceCode: 'all' }))}>Đóng thông tin tỉnh</button><ProvinceInformation province={p} metadata={data.metadata} detailHref={`${expert ? '/expert' : ''}/province/${p.provinceCode}?${new URLSearchParams({source: data.metadata?.source ?? '', timeline_id: data.metadata?.publishedTimelineId ?? '', compatibility_id: data.metadata?.compatibilityId ?? ''})}`} /></div>)}
+      <aside className="grid min-w-0 gap-4 max-lg:grid-cols-2 max-[640px]:grid-cols-1">{dataReady && data?.provinceSnapshots.filter(p => p.provinceCode === filters.provinceCode).map(p => <div key={p.provinceCode} className="selected-province-panel"><button className="mb-2 min-h-10 text-xs text-accent underline" onClick={() => setFilters(current => ({ ...current, provinceCode: 'all' }))}>Đóng thông tin tỉnh</button><ProvinceInformation aggregate={expert && ['monthly', 'yearly'].includes(resolution)} openInNewTab={!expert} province={p} metadata={data.metadata} detailHref={expert ? `/expert/province/${p.provinceCode}?${historySearch({ ...filters, provinceCode: p.provinceCode }, data.metadata)}` : `/province/${p.provinceCode}?${new URLSearchParams({source: data.metadata?.source ?? '', timeline_id: data.metadata?.publishedTimelineId ?? '', compatibility_id: data.metadata?.compatibilityId ?? ''})}`} /></div>)}
         {group !== 'pollutants' || data?.metadata?.cadenceHours && view.aqi === null ? <ConcentrationSummary label={view.metric.label} unit={view.metric.unit} value={view.metrics[pollutant]} pollutant={pollutant} records={view.records} scope={view.scopeLabel} period={period} loading={loading} /> : <AQISummaryCard modelEstimated={data?.metadata?.source === 'cams'} calendarTimezone={data?.metadata?.timezone} aqi={view.aqi} scopeLabel={view.scopeLabel} period={period} snapshotDate={null} loading={loading} />}
         <section className="min-w-0" aria-label={metricHeading}><h2 className="mb-3 text-sm font-semibold text-heading">{metricHeading}</h2><PollutantMetrics metrics={view.metrics} metadata={data?.metadata?.metrics} pollutants={pollutants} label={metricHeading} selected={pollutant} onSelect={selectPollutant} /></section>
 

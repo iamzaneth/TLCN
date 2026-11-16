@@ -41,7 +41,7 @@ export function calendarPeriod(filters: DashboardFiltersValue, years: number[], 
 }
 
 export function trendDescription(resolution: DashboardFiltersValue['resolution']) {
-  if (resolution === 'yearly') return 'AQI năm là trung bình các AQI tháng hợp lệ; mỗi tháng có trọng số bằng nhau. Kỳ thiếu dữ liệu chỉ phản ánh các tháng có dữ liệu trong khoảng chọn.'
+  if (resolution === 'yearly') return 'AQI năm là trung bình AQI ngày hợp lệ, trọng số theo số ngày hợp lệ; đây là thống kê AQI, không phải một AQI pháp quy mới. Kỳ thiếu dữ liệu chỉ phản ánh các tháng có dữ liệu trong khoảng chọn.'
   if (resolution === 'monthly') return 'Nồng độ trung bình tháng; AQI tháng là trung bình các AQI ngày hợp lệ trong khoảng chọn.'
   if (resolution === 'hourly') return 'Ước tính mô hình · giờ Việt Nam (UTC+7) · khoảng trống thể hiện dữ liệu thiếu'
   return resolution === '3h' ? 'Số liệu mỗi 3 giờ theo giờ quốc tế (UTC). Giá trị toàn quốc là trung bình các tỉnh, thành phố có dữ liệu tại cùng thời điểm.'

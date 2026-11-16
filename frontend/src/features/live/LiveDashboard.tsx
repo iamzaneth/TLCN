@@ -15,7 +15,7 @@ import { displayValue, filteredLocations, hasGeographicIssue, spatialStatusLabel
 const connectionLabels = { connecting: 'Đang kết nối', connected: 'Đã kết nối', reconnecting: 'Đang kết nối lại', polling: 'Cập nhật tự động', paused: 'Tạm dừng khi ẩn trang' }
 function initialFilters() { const p = new URLSearchParams(window.location.search); return { source: p.get('live_source') ?? '', province: p.get('live_province') ?? '', freshness: p.get('live_freshness') ?? '' } }
 
-export function LiveDashboard({ admin, active, showAccount = true }: { admin: boolean; active: boolean; showAccount?: boolean }) {
+export function LiveDashboard({ admin, active, showAccount = true, expert = false }: { admin: boolean; active: boolean; showAccount?: boolean; expert?: boolean }) {
   const state = useLiveData(active)
   const [filters, setFilters] = useState(initialFilters)
   const [search, setSearch] = useState('')
@@ -50,7 +50,7 @@ export function LiveDashboard({ admin, active, showAccount = true }: { admin: bo
   return <main className="live-dashboard mx-auto max-w-[1800px] px-8 pb-6 max-md:px-4">
     <InitialPageLoading loading={state.loading} />
     <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold text-heading">{admin ? 'Giám sát vận hành' : 'Không khí quanh bạn'}</h1>
+      {!expert && <h1 className="text-xl font-semibold text-heading">{admin ? 'Giám sát vận hành' : 'Không khí quanh bạn'}</h1>}
       <div className="flex items-center gap-3"><p className="live-connection text-xs text-muted" role="status" data-status={state.connection}>{connectionLabels[state.connection]}</p>{showAccount && <AccountBar />}</div>
     </header>
     {admin && <AdminNavigation active={window.location.pathname.replace(/\/+$/, '') === '/admin/operations' ? 'operations' : 'air'} />}
@@ -65,7 +65,7 @@ export function LiveDashboard({ admin, active, showAccount = true }: { admin: bo
       <div className="live-filter-actions">{hasFilters && <button className="live-reset" onClick={resetFilters}>Đặt lại</button>}<button className="live-refresh" onClick={() => liveStore.refresh()} disabled={state.loading}>{state.loading ? 'Đang tải…' : 'Cập nhật'}</button></div>
     </section>
     <div className="live-monitoring-status"><ProviderAges locations={state.locations} />{(hasFilters || state.loading) && <p className="text-xs text-muted" role="status">{state.loading ? 'Đang tải dữ liệu…' : `${visible.length} địa điểm`}</p>}</div>
-    <LiveWorkspace admin={admin} active={active} locations={visible} allLocations={state.locations} provinces={provinces} province={filters.province} selected={selectedLocation} selectedProvince={admin ? null : selectedProvince}
+    <LiveWorkspace expert={expert} admin={admin} active={active} locations={visible} allLocations={state.locations} provinces={provinces} province={filters.province} selected={selectedLocation} selectedProvince={admin ? null : selectedProvince}
       onSelect={setSelected} onProvince={selectProvince} onClearProvince={clearProvince} onClose={close} />
     {admin && <details className="live-diagnostics mt-4 rounded-card border border-border bg-surface p-3">
       <summary className="cursor-pointer text-sm font-semibold text-heading">Chẩn đoán vận hành</summary>

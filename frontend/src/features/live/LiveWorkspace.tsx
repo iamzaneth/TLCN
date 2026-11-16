@@ -11,8 +11,8 @@ import { AirQualityInsight } from './AirQualityInsight'
 import { EmissionContextPanel, type ClimateTraceSource } from './EmissionContextPanel'
 
 /** One mounted map and detail reader in both layouts; fullscreen is viewport-sized. */
-export function LiveWorkspace({ admin, active, locations, allLocations, provinces, province, selected, selectedProvince, onSelect, onProvince, onClearProvince, onClose }: {
-  admin: boolean; active: boolean; locations: LiveLocation[]; allLocations: LiveLocation[]; province: string; selected: LiveLocation | null; selectedProvince: ExplorerProvince | null
+export function LiveWorkspace({ expert = false, admin, active, locations, allLocations, provinces, province, selected, selectedProvince, onSelect, onProvince, onClearProvince, onClose }: {
+  expert?: boolean; admin: boolean; active: boolean; locations: LiveLocation[]; allLocations: LiveLocation[]; province: string; selected: LiveLocation | null; selectedProvince: ExplorerProvince | null
   provinces: ExplorerProvince[]
   onSelect: (id: string) => void; onProvince: (code: string) => void; onClearProvince: () => void; onClose: () => void
 }) {
@@ -127,7 +127,7 @@ export function LiveWorkspace({ admin, active, locations, allLocations, province
         <div className="live-fullscreen-title"><span className="live-fullscreen-icon"><DashboardIcon name="location" /></span><div><h2>Không khí Việt Nam</h2><p><i />Live Monitoring <span>· {locations.length} địa điểm</span></p></div></div>
         <Button onClick={drawerOpen ? closeDrawer : openDrawer} aria-controls={drawerId} aria-expanded={drawerOpen} className="live-fullscreen-browse"><DashboardIcon name="layers" /><span>Địa điểm</span></Button>
       </header>}
-      <LiveMap active={active && !(fullscreen && drawerOpen)} locations={locations} province={province} selected={selected?.id ?? null}
+      <LiveMap expert={expert} active={active && !(fullscreen && drawerOpen)} locations={locations} province={province} selected={selected?.id ?? null}
         onSelect={select} onProvince={selectProvince} onClearProvince={onClearProvince} emissionSources={admin || !emissionLayer.enabled ? [] : emissionLayer.rows} emissionCenter={emissionLayer.center} emissionRadius={emissionLayer.radius} fullscreen={fullscreen} onToggleFullscreen={toggle} controlsRef={controls} />
       {fullscreen && <button type="button" className="live-drawer-scrim" hidden={!drawerOpen} tabIndex={-1} aria-hidden="true" onClick={closeDrawer} />}
       <div id={drawerId} className="live-detail-container" data-open={fullscreen && drawerOpen}
@@ -135,10 +135,10 @@ export function LiveWorkspace({ admin, active, locations, allLocations, province
         role={fullscreen ? 'region' : undefined} aria-label={fullscreen ? 'Cửa sổ thông tin địa điểm' : undefined}>
         {fullscreen && <header className="live-drawer-header"><h2>Thông tin địa điểm</h2><Button variant="icon" data-drawer-close aria-label="Đóng cửa sổ chi tiết" title="Đóng cửa sổ chi tiết" onClick={closeDrawer}><DashboardIcon name="close" /></Button></header>}
         <div className="live-detail-stack">
-          <LiveDetailPanel selected={selected} locations={locations} provinces={provinces} onSelect={select} onClose={onClose} active={active} publicMode={!admin} />
-          {!admin && selected && <AirQualityInsight location={selected} />}
-          {selectedProvince && <ProvinceHistoryPanel province={selectedProvince} locations={allLocations} />}
-          {!admin && <EmissionContextPanel location={selected} province={selectedProvince} onLayer={updateEmissionLayer} />}
+          <LiveDetailPanel neutral={expert} selected={selected} locations={locations} provinces={provinces} onSelect={select} onClose={onClose} active={active} publicMode={!admin && !expert} />
+          {!admin && !expert && selected && <AirQualityInsight location={selected} />}
+          {selectedProvince && !expert && <ProvinceHistoryPanel province={selectedProvince} locations={allLocations} />}
+          {!admin && !expert && <EmissionContextPanel location={selected} province={selectedProvince} onLayer={updateEmissionLayer} />}
         </div>
       </div>
     </section>

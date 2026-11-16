@@ -1,12 +1,13 @@
-import { ExpertNavIcon } from './ExpertNavIcon'
+import { ExpertFilters } from './ExpertFilters'
+import { ExpertOverview } from './ExpertOverview'
+import { ExpertStandards } from './ExpertStandards'
+import { restoreConfig, configSearch, provinceLink } from './config'
 import { PageLoading } from '../../components/ui/PageLoading'
 import { ExpertShell } from './ExpertShell'
 import { expertNavigation } from './navigation'
-import { num } from './formatting'
-import { useEffect, useRef, useState } from 'react'
+import { num, metricName as label } from './formatting'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { authenticatedFetch } from '../../auth/client'
-import { METRIC_META } from '../../services/metricMetadata'
-import type { Pollutant } from '../dashboard/types'
 import type { Analysis, Catalog, Config } from './types'
 import { CorrelationMatrix, DifferenceMap, Distribution, LineChart, Scatter, Seasonality } from './ExpertCharts'
 import './expert.css'
@@ -20,25 +21,51 @@ const modules = [
   ['availability', 'Độ phủ dữ liệu', 'Kiểm tra khả dụng', 'Tìm các tháng thiếu và kiểm tra điều kiện sử dụng từng chuỗi.'],
   ['standards', 'Điều kiện QCVN', 'Hiểu giới hạn đánh giá', 'Kiểm tra vì sao dữ liệu hiện tại chưa đủ điều kiện đối chiếu.'],
 ] as const
-const label = (m: string) => METRIC_META[m as Pollutant]?.label ?? m
 function download(name: string, body: string, type: string) { const url = URL.createObjectURL(new Blob([body], { type })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) }
 function csvCell(v: unknown) { let s = v == null ? '' : String(v); if (/^[-=+@]/.test(s) && typeof v !== 'number') s = "'" + s; return '"' + s.replaceAll('"', '""') + '"' }
 async function read<T>(path: string, signal: AbortSignal, body?: Config): Promise<T> { const response = await authenticatedFetch(`/api/expert/${path}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]), ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }); if (!response.ok) { const json = await response.json().catch(() => null); throw new Error(response.status === 401 ? 'Phiên đã hết hạn. Vui lòng đăng nhập lại.' : response.status === 403 ? 'Bạn không có quyền phân tích chuyên gia.' : typeof json?.detail === 'string' ? json.detail : 'Không tải được dữ liệu đã công bố. Kiểm tra nguồn và thử lại.') } return response.json() }
-function initial(c: Catalog): Config { const end = new Date(c.end), endYear = end.getUTCFullYear(), endMonth = Number(c.end.slice(5, 7)), startYear = Math.max(Number(c.start.slice(0, 4)), endYear - 4); return { source: 'cams', locations: c.locations.slice(0, 3).map(p => p.code), metrics: ['pm25', 't2m'].filter(m => m in c.metrics).length ? ['pm25', 't2m'].filter(m => m in c.metrics) : Object.keys(c.metrics).slice(0, 2), start: `${startYear}-${startYear === Number(c.start.slice(0, 4)) ? c.start.slice(5, 7) : '01'}-01`, end: `${endYear}-${String(endMonth).padStart(2, '0')}-${new Date(Date.UTC(endYear, endMonth, 0)).getUTCDate()}`, min_coverage: .8, min_pairs: 6, rolling_window: 3, comparison_year: endYear, timeline_id: c.timeline } }
-function restored(c: Catalog): Config { try { const raw = JSON.parse(new URLSearchParams(location.search).get('config') ?? 'null') as Config | null; if (raw && raw.source === 'cams' && Array.isArray(raw.locations) && raw.locations.length <= 8 && raw.locations.every(x => c.locations.some(p => p.code === x)) && Array.isArray(raw.metrics) && raw.metrics.length > 0 && raw.metrics.length <= 4 && raw.metrics.every(x => x in c.metrics) && /^\d{4}-\d{2}-01$/.test(raw.start) && /^\d{4}-\d{2}-\d{2}$/.test(raw.end) && Number.isFinite(raw.min_coverage) && raw.min_coverage >= 0 && raw.min_coverage <= 1 && Number.isInteger(raw.min_pairs) && raw.min_pairs >= 3 && raw.min_pairs <= 120 && Number.isInteger(raw.rolling_window) && raw.rolling_window >= 2 && raw.rolling_window <= 12) return { source: 'cams', locations: raw.locations, metrics: raw.metrics, start: raw.start, end: raw.end, min_coverage: raw.min_coverage, min_pairs: raw.min_pairs, rolling_window: raw.rolling_window, comparison_year: Number.isInteger(raw.comparison_year) ? raw.comparison_year : null, timeline_id: typeof raw.timeline_id === 'string' ? raw.timeline_id : c.timeline } } catch {/* Ignore malformed shared configurations. */ } return initial(c) }
+const subscribe = (listener: () => void) => { window.addEventListener('popstate', listener); return () => window.removeEventListener('popstate', listener) }
 export default function ExpertWorkspace() {
+  const url = useSyncExternalStore(subscribe, () => location.pathname + location.search, () => '/expert')
   const module = location.pathname.replace(/\/+$/, '').split('/')[2] ?? '', current = modules.find(m => m[0] === module)
+  const needsCatalog = module !== 'standards'
+  const cache = useRef(new Map<string, Analysis>())
+  const [method, setMethod] = useState<'pearson' | 'spearman'>('pearson'), [sort, setSort] = useState<'date' | 'value' | 'name'>('date'), [descending, setDescending] = useState(false)
   const [catalog, setCatalog] = useState<Catalog | null>(null), [draft, setDraft] = useState<Config | null>(null), [result, setResult] = useState<Analysis | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [attempt, setAttempt] = useState(0), [displayMetric, setDisplayMetric] = useState(''), [selectedPair, setSelectedPair] = useState(''), [rolling, setRolling] = useState(false), [page, setPage] = useState(0), [notice, setNotice] = useState('')
   const request = useRef<AbortController | null>(null), chart = useRef<HTMLDivElement>(null)
-  useEffect(() => { const controller = new AbortController(); read<Catalog>('catalog', controller.signal).then(c => { setCatalog(c); setDraft(restored(c)); setError('') }).catch(e => { if (!controller.signal.aborted) setError(String(e.message)) }); return () => controller.abort() }, [attempt])
+  useEffect(() => { if (!needsCatalog) return; const controller = new AbortController(); read<Catalog>('catalog', controller.signal).then(c => { setCatalog(c); setDraft(restoreConfig(c, location.search)); setError('') }).catch(e => { if (!controller.signal.aborted) setError(String(e.message)) }); return () => controller.abort() }, [attempt, needsCatalog])
   useEffect(() => () => request.current?.abort(), [])
+  const previousSearch = useRef(location.search)
+  useEffect(() => {
+    const search = new URL(url, location.origin).search
+    if (!catalog || previousSearch.current === search) return
+    previousSearch.current = search
+    request.current?.abort(); setLoading(false); setError('')
+    const restored = restoreConfig(catalog, search)
+    setDraft(restored); setResult(cache.current.get(JSON.stringify(restored)) ?? null); setPage(0)
+  }, [url, catalog])
+
   const dirty = !!(draft && result && JSON.stringify(draft) !== JSON.stringify(result.query)), all = result?.series ?? [], metric = all.some(s => s.metric === displayMetric) ? displayMetric : result?.query.metrics[0] ?? '', series = all.filter(s => s.metric === metric), pairs = result?.correlations ?? [], pair = pairs.find(p => `${p.location}:${p.x}:${p.y}` === selectedPair) ?? pairs[0]
-  const update = (patch: Partial<Config>) => { if (draft) setDraft({ ...draft, ...patch }) }
-  const apply = async () => { if (!draft) return; request.current?.abort(); const controller = new AbortController(); request.current = controller; setLoading(true); setError(''); try { const data = await read<Analysis>('analysis', controller.signal, draft); if (controller.signal.aborted) return; setResult(data); setPage(0); setDisplayMetric(data.query.metrics[0]); setNotice(''); history.replaceState(null, '', `${location.pathname}?config=${encodeURIComponent(JSON.stringify(data.query))}`) } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Không tải được phân tích.') } finally { if (!controller.signal.aborted) setLoading(false) } }
+  const apply = async () => {
+    if (!draft) return
+    const applied = structuredClone(draft)
+    request.current?.abort(); const controller = new AbortController(); request.current = controller; setLoading(true); setError('')
+    try {
+      const data = await read<Analysis>('analysis', controller.signal, applied)
+      if (controller.signal.aborted) return
+      setResult(data); setPage(0); setDisplayMetric(data.query.metrics[0]); setNotice('')
+      const key = JSON.stringify(data.query); cache.current.set(key, data)
+      if (cache.current.size > 8) cache.current.delete(cache.current.keys().next().value!)
+      const next = configSearch(data.query)
+      if (location.search !== next) { previousSearch.current = next; history.pushState(null, '', location.pathname + next); window.dispatchEvent(new PopStateEvent('popstate')) }
+      window.dispatchEvent(new Event('expert:scope'))
+    } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Không tải được phân tích.') }
+    finally { if (!controller.signal.aborted) setLoading(false) }
+  }
   const href = (slug: string) => expertNavigation(slug, location.search)
   const csv = () => { if (!result) return; const rows: unknown[][] = [['metadata', JSON.stringify(result.metadata)], ['configuration', JSON.stringify(result.query)], ['limitations', result.limitations.join(' ')], ['location', 'name', 'metric', 'unit', 'month', 'value', 'rolling', 'eligible', 'timezone', 'source', 'timeline', 'method']]; for (const s of all) for (const p of s.points) rows.push([s.location, s.name, s.metric, s.unit, p.date, p.value, p.rolling, s.eligible, result.metadata.timezone, result.metadata.source, result.metadata.timeline, result.metadata.method]); download(`expert-${new Date().toISOString().replaceAll(':', '-')}.csv`, '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8') }
   const svg = () => { const source = chart.current?.querySelector('svg'); if (!source || !result) return; const clone = source.cloneNode(true) as SVGElement; clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata'); metadata.textContent = JSON.stringify({ metadata: result.metadata, query: result.query, limitations: result.limitations }); clone.prepend(metadata); download(`expert-${module || 'workspace'}-${Date.now()}.svg`, new XMLSerializer().serializeToString(clone), 'image/svg+xml') }
-  const records = series.flatMap(s => s.points.map(p => ({ ...p, series: s })))
+  const records = useMemo(() => series.flatMap(s => s.points.map(p => ({ ...p, series: s }))).sort((a, b) => { const delta = sort === 'date' ? a.date.localeCompare(b.date) : sort === 'name' ? a.series.name.localeCompare(b.series.name, 'vi') : a.value === null ? b.value === null ? 0 : 1 : b.value === null ? -1 : a.value - b.value; return descending ? -delta : delta }), [series, sort, descending])
   if (!current) return <main className="ex-workspace">
     <h1>Không tìm thấy module chuyên gia</h1>
     <a href="/expert">Về workspace</a>
@@ -51,95 +78,22 @@ export default function ExpertWorkspace() {
           <h1>{module ? current[2] : 'Khám phá dữ liệu. Hiểu rõ biến động.'}</h1>
           <p>{current[3]}</p>
         </div>
-        <button type="button" onClick={() => document.getElementById('expert-filters')?.scrollIntoView({ behavior: 'smooth' })}>Cấu hình phân tích ↓</button>
+        {module !== 'standards' && <button type="button" onClick={() => document.getElementById('expert-filters')?.scrollIntoView({ behavior: 'smooth' })}>Cấu hình phân tích ↓</button>}
       </div>
-      {!module && <div className="ex-module-grid">{modules.slice(1, 7).map(([slug, name, title, description]) =>
-        <a key={slug} href={href(slug)} onClick={e => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); history.pushState(null, '', href(slug)); window.dispatchEvent(new PopStateEvent('popstate')) }}>
-          <div className="ex-card-head" aria-hidden="true"><span><ExpertNavIcon name={slug} /></span><ExpertNavIcon name="arrow" /></div>
-          <h2>{name}</h2>
-          <strong>{title}</strong>
-          <p>{description}</p>
-        </a>)}</div>}
+      {!module && catalog && <ExpertOverview catalog={catalog} />}
       {new URLSearchParams(location.search).get('from_history') === '1' && <p className="ex-notice">Đã chuyển bộ lọc lịch sử CAMS sang phân tích tháng. Khoảng tra cứu được mở rộng ra đầy đủ các tháng liên quan; đây là cấu hình chờ áp dụng, không phải kết quả giờ/ngày. Nếu tra cứu toàn quốc, hãy chọn 1–8 tỉnh để phân tích. Chọn thêm biến nếu cần và bấm “Phân tích dữ liệu”.</p>}
-      {error && <div className="ex-error" role="alert">
+      {needsCatalog && error && <div className="ex-error" role="alert">
         <p>{error}</p>{!catalog ? <button onClick={() => setAttempt(a => a + 1)}>Thử tải catalog lại</button> : <button onClick={() => void apply()}>Thử phân tích lại</button>}</div>}
-      {!catalog && !error && <PageLoading overlay message="Đang tải danh mục dữ liệu đã công bố…" />}
-      {catalog && draft && <section id="expert-filters" className="ex-panel">
-        <div className="ex-section-heading">
-          <div>
-            <p className="ex-eyebrow">THIẾT LẬP DỮ LIỆU</p>
-            <h2>Dữ liệu & điều kiện phân tích</h2>
-          </div>
-          <span className="ex-badge">CAMS · MÔ HÌNH</span>
-        </div>
-        <p className="ex-note">{catalog.limitations.join(' ')} Phạm vi nguồn: {catalog.start.slice(0, 10)} → {catalog.end.slice(0, 10)}. Ngưỡng 80% ban đầu là tham số khám phá, không phải điều kiện quy chuẩn.</p>
-        {draft.timeline_id !== catalog.timeline && <p className="ex-notice">Cấu hình chia sẻ đang dùng phiên công bố {draft.timeline_id}. Kết quả sẽ được tính lại trên phiên đó, không phải snapshot đã lưu. Bấm “Đặt lại” nếu muốn chuyển sang phiên mới nhất.</p>}
-        <form onSubmit={e => { e.preventDefault(); void apply() }}>
-          <div className="ex-filter-grid">
-            <label>Nguồn<select value="cams" disabled>
-              <option value="cams">CAMS · đã công bố</option>
-            </select>
-            </label>
-            <label>Độ phân giải<select disabled value="monthly">
-              <option value="monthly">Tháng</option>
-            </select>
-            </label>
-            <label>Từ tháng<input type="month" required value={draft.start.slice(0, 7)} onChange={e => update({ start: e.target.value + '-01' })} />
-            </label>
-            <label>Đến tháng<input type="month" required value={draft.end.slice(0, 7)} min={draft.start.slice(0, 7)} onChange={e => { const [y, m] = e.target.value.split('-').map(Number); if (y && m) update({ end: `${e.target.value}-${new Date(Date.UTC(y, m, 0)).getUTCDate()}` }) }} />
-            </label>
-            <label>Độ phủ tháng tối thiểu (%)<input type="number" min="0" max="100" required value={Math.round(draft.min_coverage * 100)} onChange={e => update({ min_coverage: Number(e.target.value) / 100 })} />
-            </label>
-            <label>Số cặp tối thiểu<input type="number" min="3" max="120" required value={draft.min_pairs} onChange={e => update({ min_pairs: Number(e.target.value) })} />
-            </label>
-            <label>Cửa sổ trượt (tháng)<input type="number" min="2" max="12" required value={draft.rolling_window} onChange={e => update({ rolling_window: Number(e.target.value) })} />
-            </label>
-            <label>Năm so sánh với năm liền trước<input type="number" min="1900" max="2200" required value={draft.comparison_year ?? ''} onChange={e => update({ comparison_year: Number(e.target.value) || null })} />
-            </label>
-          </div>
-          <div className="ex-choice-grid">
-            <fieldset>
-              <legend>Địa điểm <small>{draft.locations.length}/8 tỉnh</small>
-              </legend>
-              <div className="ex-options">{catalog.locations.map(p =>
-                <label key={p.code}>
-                  <input type="checkbox" checked={draft.locations.includes(p.code)} disabled={!draft.locations.includes(p.code) && draft.locations.length >= 8} onChange={e => update({ locations: e.target.checked ? [...draft.locations, p.code] : draft.locations.filter(x => x !== p.code) })} />{p.name}</label>)}</div>
-            </fieldset>
-            <fieldset>
-              <legend>Chỉ số <small>{draft.metrics.length}/4 biến</small>
-              </legend>
-              <div className="ex-options">{Object.entries(catalog.metrics).map(([m, meta]) =>
-                <label key={m}>
-                  <input type="checkbox" checked={draft.metrics.includes(m)} disabled={!draft.metrics.includes(m) && draft.metrics.length >= 4} onChange={e => update({ metrics: e.target.checked ? [...draft.metrics, m] : draft.metrics.filter(x => x !== m) })} />{label(m)} <small>{meta.unit}</small>
-                </label>)}</div>
-            </fieldset>
-          </div>
-          <div className="ex-form-footer">
-            <p>Thiếu dữ liệu: loại khỏi phép tính, giữ khoảng trống. Độ phủ đo khả dụng tháng, không phải mẫu giờ.</p>
-            <button type="button" onClick={() => setDraft(initial(catalog))}>Đặt lại</button>
-            <button className="ex-primary" disabled={loading || !draft.locations.length || !draft.metrics.length}>{loading ? 'Đang phân tích…' : 'Phân tích dữ liệu →'}</button>
-          </div>
-        </form>
-      </section>}
-      {module === 'standards' && <section className="ex-panel">
-        <p className="ex-eyebrow">ĐIỀU KIỆN PHƯƠNG PHÁP</p>
-        <h2>Chưa đủ điều kiện kết luận vượt QCVN</h2>
-        <p>Giá trị tổng hợp tháng trong workspace này chưa chứng minh đủ kỳ trung bình, điều kiện thể tích tham chiếu và độ phủ mẫu để đối chiếu quy chuẩn.</p>
-        <ul>
-          <li>Cần xác minh đại lượng nồng độ và đơn vị của từng chuỗi.</li>
-          <li>Cần kỳ trung bình đúng theo chất và phiên bản chuẩn áp dụng.</li>
-          <li>Cần số mẫu hợp lệ/kỳ vọng và phương pháp tổng hợp được kiểm chứng.</li>
-          <li>Cần xác minh phạm vi đại diện và điều kiện áp dụng cho nguồn mô hình.</li>
-        </ul>
-        <p className="ex-notice">Trạng thái: Chưa xác định. Không có cơ sở hiển thị “0 cửa sổ vượt” hoặc “đạt chuẩn”. Đây là hướng dẫn điều kiện, chưa phải kết quả chẩn đoán từng bản ghi.</p>
-      </section>}
-      {dirty && <p role="status" className="ex-notice">Bạn đang chỉnh cấu hình. Các kết quả bên dưới vẫn thuộc bộ lọc đã áp dụng; bấm “Phân tích dữ liệu” để cập nhật.</p>}
+      {needsCatalog && !catalog && !error && <PageLoading overlay message="Đang tải danh mục dữ liệu đã công bố…" />}
+      {catalog && draft && module !== 'standards' && <ExpertFilters catalog={catalog} draft={draft} module={module} loading={loading} dirty={dirty} onChange={setDraft} onRun={() => void apply()} />}
+      {module === 'standards' && <ExpertStandards />}
       {loading && <p role="status" className="ex-notice">Đang truy vấn dữ liệu đã công bố và tính thống kê…</p>}
       {!result && catalog && !loading && module !== 'standards' && <section className="ex-panel ex-empty">
         <h2>Sẵn sàng cho câu hỏi của bạn</h2>
         <p>Chọn tỉnh, chỉ số, khoảng tháng và bấm “Phân tích dữ liệu”. Kết quả chỉ xuất hiện khi truy vấn dữ liệu thực thành công.</p>
       </section>}
       {result && module !== 'standards' && <>
+        <nav className="ex-workflow" aria-label="Tiếp tục phân tích">{modules.slice(1, 7).filter(([slug]) => slug !== module).map(([slug, name]) => <a key={slug} href={href(slug)} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); history.pushState(null, '', href(slug)); window.dispatchEvent(new PopStateEvent('popstate')) }}>{name} →</a>)}</nav>
         <section className="ex-result-bar">
           <div>
             <p className="ex-eyebrow">KẾT QUẢ ĐÃ ÁP DỤNG</p>
@@ -148,7 +102,7 @@ export default function ExpertWorkspace() {
           <div className="ex-actions">
             <button disabled={loading} onClick={csv}>CSV toàn bộ ({all.reduce((n, s) => n + s.points.length, 0)} dòng)</button>
             <button disabled={loading} onClick={() => download(`expert-config-${Date.now()}.json`, JSON.stringify({ query: result.query, metadata: result.metadata, limitations: result.limitations }, null, 2), 'application/json')}>Cấu hình JSON</button>
-            <button onClick={() => { if (!navigator.clipboard) { setNotice('Trình duyệt không hỗ trợ sao chép. Có thể sao chép URL trên thanh địa chỉ.'); return } void navigator.clipboard.writeText(location.origin + href(module)).then(() => setNotice('Đã sao chép liên kết cấu hình. Người nhận cần quyền Expert để xem.')).catch(() => setNotice('Không sao chép được. Hãy sao chép URL trên thanh địa chỉ.')) }}>Chia sẻ cấu hình</button>
+            <button onClick={() => { if (!navigator.clipboard) { setNotice('Trình duyệt không hỗ trợ sao chép. Có thể sao chép URL trên thanh địa chỉ.'); return } void navigator.clipboard.writeText(location.origin + location.pathname + configSearch(result.query)).then(() => setNotice('Đã sao chép liên kết cấu hình. Người nhận cần quyền Expert để xem.')).catch(() => setNotice('Không sao chép được. Hãy sao chép URL trên thanh địa chỉ.')) }}>Chia sẻ cấu hình</button>
           </div>
         </section>
         {notice && <p className="ex-notice" role="status">{notice}</p>}
@@ -170,16 +124,16 @@ export default function ExpertWorkspace() {
           </div>
           {(!module || module === 'timeseries') && <label className="ex-toggle">
             <input type="checkbox" checked={rolling} onChange={e => setRolling(e.target.checked)} />Trung bình trượt {result.query.rolling_window} tháng</label>}
-          <div ref={chart}>{(!module || module === 'timeseries') && <LineChart series={series} rolling={rolling} />}
+          <div ref={chart}>{(!module || module === 'timeseries') && <div className="ex-small-multiples">{result.query.metrics.map(m => <div key={m}><h3>{label(m)} · {result.metadata.metrics[m]?.unit}</h3><LineChart key={JSON.stringify(result.query) + m} series={all.filter(s => s.metric === m)} rolling={rolling} /></div>)}</div>}
             {module === 'distribution' && <Distribution series={series} />}
-            {module === 'seasonality' && <Seasonality series={series} />}
-            {module === 'availability' && <Seasonality series={series} coverage />}
+            {module === 'seasonality' && <Seasonality series={series} config={result.query} />}
+            {module === 'availability' && <Seasonality series={series} config={result.query} coverage />}
             {module === 'spatial' && <>
-              <DifferenceMap series={series} />
+              <DifferenceMap series={series} config={result.query} />
               <p className="ex-note">Năm {result.query.comparison_year} so với {Number(result.query.comparison_year) - 1}; chỉ so cùng các tháng lịch. Cả hai năm phải nằm trong khoảng truy vấn.</p>
             </>}
             {module === 'correlation' && <>
-              <CorrelationMatrix result={result} onSelect={setSelectedPair} />
+              <div className="ex-chart-toolbar"><label>Hệ số<select aria-label="Hệ số" value={method} onChange={e => setMethod(e.target.value as typeof method)}><option value="pearson">Pearson r</option><option value="spearman">Spearman ρ</option></select></label><span>Ngưỡng ≥ {result.query.min_pairs} cặp tháng hợp lệ</span></div><CorrelationMatrix result={result} onSelect={setSelectedPair} method={method} selected={pair ? `${pair.location}:${pair.x}:${pair.y}` : ''} />
               <div className="ex-scroll">
                 <table>
                   <caption>Ma trận theo cặp biến, tách theo tỉnh · bấm một cặp để xem scatter</caption>
@@ -206,7 +160,7 @@ export default function ExpertWorkspace() {
                     </tr>)}</tbody>
                 </table>
               </div>{!pairs.length && <p className="ex-empty">Chọn ít nhất hai biến để ghép cặp.</p>}
-              {pair && <h3>{catalog?.locations.find(p => p.code === pair.location)?.name} · X: {label(pair.x)} ({result.metadata.metrics[pair.x].unit}) · Y: {label(pair.y)} ({result.metadata.metrics[pair.y].unit}) · n={pair.n}</h3>}<Scatter pair={pair} />
+              {pair && <a className="ex-context-link" href={'/expert/timeseries' + configSearch({ ...result.query, locations: [pair.location], metrics: [pair.x, pair.y] })}>Chuỗi thời gian cặp biến này →</a>}{pair && <h3>{catalog?.locations.find(p => p.code === pair.location)?.name} · X: {label(pair.x)} ({result.metadata.metrics[pair.x].unit}) · Y: {label(pair.y)} ({result.metadata.metrics[pair.y].unit}) · n={pair.n}</h3>}<Scatter key={pair ? `${pair.location}:${pair.x}:${pair.y}` : 'empty'} pair={pair} units={result.metadata.metrics} />{pair && <p className="ex-note">{method === 'pearson' ? 'Pearson r' : 'Spearman ρ'}: {num(pair[method])} · n={pair.n} · {pair.reason ?? 'Đủ điều kiện'}</p>}
               <p className="ex-note">Ghép chính xác cùng tỉnh và tháng, loại cặp thiếu. Tương quan không chứng minh quan hệ nhân quả; mùa vụ có thể ảnh hưởng hệ số.</p>
             </>}</div>
         </section>
@@ -220,7 +174,7 @@ export default function ExpertWorkspace() {
             </thead>
             <tbody>{series.map(s =>
               <tr key={s.location}>
-                <th scope="row">{s.name}</th>{module === 'spatial' ? <>
+                <th scope="row"><a href={provinceLink(s.location, result.query)}>{s.name}</a></th>{module === 'spatial' ? <>
                   <td>{num(s.comparison?.a.mean)}</td>
                   <td>{num(s.comparison?.b.mean)}</td>
                   <td>{num(s.comparison?.a.coverage == null ? null : s.comparison.a.coverage * 100)}%</td>
@@ -235,9 +189,9 @@ export default function ExpertWorkspace() {
                 </>}</tr>)}</tbody>
           </table>
         </section>
-        <section className="ex-panel ex-scroll">
-          <h2>Thống kê theo năm · {label(metric)}</h2>
-          <p className="ex-note">Mean năm là trung bình các giá trị tháng hợp lệ, mỗi tháng có trọng số bằng nhau. n/kỳ vọng tính theo số tháng trong khoảng chọn; năm chưa đầy đủ chỉ phản ánh phần dữ liệu đó.</p>
+        <details className="ex-panel ex-scroll">
+          <summary>Thống kê theo năm · {label(metric)}</summary>
+          <p className="ex-note">{metric === 'aqi' ? 'AQI năm là trung bình AQI ngày hợp lệ, trọng số theo số ngày hợp lệ của mỗi tháng; đây là thống kê AQI, không phải AQI pháp quy mới.' : 'Mean năm là trung bình các giá trị tháng hợp lệ, mỗi tháng có trọng số bằng nhau.'} n/kỳ vọng tính theo số tháng trong khoảng chọn; năm chưa đầy đủ chỉ phản ánh phần dữ liệu đó.</p>
           <table>
             <thead><tr>{['Tỉnh', 'Năm', 'Tháng hợp lệ / kỳ vọng', 'Độ phủ', 'Mean năm', 'Median tháng', 'Std mẫu', 'Min tháng', 'Max tháng', 'Điều kiện'].map(x => <th key={x}>{x}</th>)}</tr></thead>
             <tbody>{series.flatMap(s => s.annual.map(a => <tr key={`${s.location}:${a.year}`}>
@@ -245,9 +199,10 @@ export default function ExpertWorkspace() {
               {[a.mean, a.median, a.std, a.minimum, a.maximum].map((v, i) => <td key={i}>{num(v)}</td>)}<td>{a.eligible ? 'Đủ điều kiện' : 'Chưa đủ độ phủ/mẫu'}</td>
             </tr>))}</tbody>
           </table>
-        </section>
-        <section className="ex-panel ex-scroll">
-          <h2>Bảng giá trị tháng</h2>
+        </details>
+        <details className="ex-panel ex-scroll">
+          <summary>Bảng giá trị tháng & sắp xếp</summary>
+          <div className="ex-chart-toolbar"><label>Sắp xếp<select value={sort} onChange={e => { setSort(e.target.value as typeof sort); setPage(0) }}><option value="date">Tháng</option><option value="name">Tỉnh</option><option value="value">Giá trị</option></select></label><button type="button" onClick={() => { setDescending(v => !v); setPage(0) }}>{descending ? 'Giảm dần ↓' : 'Tăng dần ↑'}</button></div>
           <p className="ex-note">Bảng thay thế cho biểu đồ · giữ cả tháng thiếu · CSV tải toàn bộ các biến đã áp dụng.</p>
           <table>
             <thead>
@@ -273,7 +228,7 @@ export default function ExpertWorkspace() {
             <span>Trang {page + 1} / {Math.max(1, Math.ceil(records.length / 50))} · {records.length} dòng</span>
             <button disabled={(page + 1) * 50 >= records.length} onClick={() => setPage(p => p + 1)}>Sau →</button>
           </div>
-        </section>
+        </details>
         <details className="ex-panel">
           <summary>Nguồn, phương pháp & giới hạn</summary>
           <dl>

@@ -14,12 +14,15 @@ const subscribe = (listener: () => void) => { window.addEventListener('expert:sc
 export function ExpertShell({ active, children }: { active: string; children: ReactNode }) {
   const search = useSyncExternalStore(subscribe, () => location.search, () => '')
   const [open,setOpen]=useState(false)
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('clkk-expert-sidebar') === 'collapsed' } catch { return false } })
+  const collapse = () => setCollapsed(value => { try { localStorage.setItem('clkk-expert-sidebar', value ? 'expanded' : 'collapsed') } catch { /* Optional preference. */ } return !value })
   const panelId=useId(),panel=useRef<HTMLElement>(null),trigger=useRef<HTMLButtonElement>(null)
   const selected=['station','province'].includes(active)?'history':active
   const group=groups.find(group=>group.items.some(item=>item.slug===selected))
   const current=group?.items.find(item=>item.slug===selected)?.label??'Tổng quan'
   useEffect(()=>{
     if(!open)return
+    const returnTrigger = trigger.current, returnPanel = panel.current
     const previous=document.body.style.overflow
     document.body.style.overflow='hidden'
     const focus=requestAnimationFrame(()=>panel.current?.querySelector<HTMLButtonElement>('[data-close-navigation]')?.focus())
@@ -39,21 +42,22 @@ export function ExpertShell({ active, children }: { active: string; children: Re
     return()=>{
       cancelAnimationFrame(focus);document.body.style.overflow=previous
       document.removeEventListener('keydown',keyboard);window.removeEventListener('resize',resized)
-      if(window.matchMedia('(max-width: 900px)').matches)trigger.current?.focus({preventScroll:true})
-      else panel.current?.querySelector<HTMLElement>('[aria-current=page]')?.focus({preventScroll:true})
+      if(window.matchMedia('(max-width: 900px)').matches)returnTrigger?.focus({preventScroll:true})
+      else returnPanel?.querySelector<HTMLElement>('[aria-current=page]')?.focus({preventScroll:true})
     }
   },[open])
   const navigate = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
     setOpen(false)
     // Keep analysis state mounted while moving between analytical modules.
     if (['live', 'history', 'station', 'province'].includes(active) || ['live', 'history'].some(m => new URL(event.currentTarget.href).pathname === '/expert/' + m)) return
     event.preventDefault(); history.pushState(null, '', event.currentTarget.href); window.dispatchEvent(new PopStateEvent('popstate')); window.scrollTo({top:0,behavior:'auto'})
   }
-  return <div className="ex-workspace">
+  return <div className="ex-workspace" data-collapsed={collapsed}>
+    <a className="ex-skip" href="#expert-content">Đến nội dung phân tích</a>
     <header className="ex-header" inert={open}>
       <a href="/" className="ex-brand">CLKK<span>CHẤT LƯỢNG KHÔNG KHÍ VIỆT NAM</span></a>
-      <span className="ex-badge">EXPERT / ANALYTICS</span>
+      <div className="ex-header-context"><button className="ex-collapse-sidebar" type="button" aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'} aria-expanded={!collapsed} onClick={collapse}><ExpertNavIcon name="menu" /></button><span>Expert Analytics <b>/ {current}</b></span></div>
       <AccountBar />
     </header>
     <div className="ex-mobile-navigation" inert={open}>
@@ -65,12 +69,12 @@ export function ExpertShell({ active, children }: { active: string; children: Re
       <aside id={panelId} ref={panel} className="ex-sidebar" data-open={open} role={open?'dialog':undefined} aria-modal={open?true:undefined} aria-label="Điều hướng chuyên gia">
         <div className="ex-navigation-heading"><div><p>KHÔNG GIAN CHUYÊN GIA</p><strong>Khám phá không khí</strong></div><button type="button" data-close-navigation aria-label="Đóng menu chuyên gia" onClick={()=>setOpen(false)}><ExpertNavIcon name="close"/></button></div>
         <nav aria-label="Chuyên gia">
-          <a className="ex-nav-overview" href={expertNavigation('',search)} aria-current={selected===''?'page':undefined} onClick={navigate}><ExpertNavIcon name="overview"/><span>Tổng quan</span></a>
-          {groups.map((group,index)=><section className="ex-nav-group" key={group.label} aria-labelledby={`${panelId}-group-${index}`}><h2 id={`${panelId}-group-${index}`}>{group.label}</h2><ul>{group.items.map(item=><li key={item.slug}><a href={expertNavigation(item.slug,search)} aria-current={selected===item.slug?'page':undefined} onClick={navigate}><ExpertNavIcon name={item.slug}/><span>{item.label}</span>{selected===item.slug&&<i aria-hidden="true"/>}</a></li>)}</ul></section>)}
+          <a className="ex-nav-overview" href={expertNavigation('',search)} title="Tổng quan" aria-label="Tổng quan" aria-current={selected===''?'page':undefined} onClick={navigate}><ExpertNavIcon name="overview"/><span>Tổng quan</span></a>
+          {groups.map((group,index)=><section className="ex-nav-group" key={group.label} aria-labelledby={`${panelId}-group-${index}`}><h2 id={`${panelId}-group-${index}`}>{group.label}</h2><ul>{group.items.map(item=><li key={item.slug}><a href={expertNavigation(item.slug,search)} title={item.label} aria-label={item.label} aria-current={selected===item.slug?'page':undefined} onClick={navigate}><ExpertNavIcon name={item.slug}/><span>{item.label}</span>{selected===item.slug&&<i aria-hidden="true"/>}</a></li>)}</ul></section>)}
         </nav>
         <div className="ex-navigation-footer"><ExpertNavIcon name="availability"/><p><strong>Phân tích có căn cứ</strong><span>Kiểm tra nguồn và độ phủ trước khi sử dụng kết quả.</span></p></div>
       </aside>
-      <div className="ex-main" inert={open}>{children}</div>
+      <div id="expert-content" className="ex-main" tabIndex={-1} inert={open}>{children}</div>
     </div>
   </div>
 }

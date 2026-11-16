@@ -7,7 +7,9 @@ import { AQICalendarHeatmap } from '../features/dashboard/components/AQICalendar
 import { buildMonitoringView, DEFAULT_FILTERS, metricOptions } from '../features/dashboard/model/dashboardSelectors'
 import { TrendChart } from '../features/analytics/TrendChart'
 import { goldRead, type EnvironmentalMetric } from '../features/dashboard/api/goldApi'
-import type { Pollutant } from '../features/dashboard/types'
+import { historySelection, analysisFromHistory, expertNavigation } from '../features/expert/navigation'
+import { periodDefaults } from '../features/dashboard/model/temporal'
+import type { DashboardFiltersValue, Pollutant } from '../features/dashboard/types'
 import { aggregationLabel, aqiOriginLabel, metricLabel, qualityLabel, sourceLabel, unitLabel, verticalSupportLabel } from '../utils/labels'
 import { formatDate, formatDateTime } from '../utils/dates'
 
@@ -15,19 +17,21 @@ export default function ProvinceDetail({ code, role }: { code: string; role: str
   const initial = new URLSearchParams(window.location.search)
   const [day, setDay] = useState('')
   const [dayTimeline, setDayTimeline] = useState('')
-  const [metric, setMetric] = useState<Pollutant>('pm25')
-  const [resolution, setResolution] = useState<'hourly' | 'daily'>('hourly')
+  const [metric, setMetric] = useState<Pollutant>(() => role === 'expert' ? historySelection(location.search).pollutant ?? 'pm25' : 'pm25')
+  const [resolution, setResolution] = useState<DashboardFiltersValue['resolution']>(() => role === 'expert' ? historySelection(location.search).resolution ?? 'hourly' : 'hourly')
   const params = new URLSearchParams({ resolution: day ? 'daily' : resolution })
   for (const name of ['source','compatibility_id','timeline_id','series_id','method_version']) {
     const value = initial.get(name)
     if (value) params.set(name, value)
   }
+  if (role === 'expert' && ['monthly', 'yearly'].includes(resolution)) { for (const name of ['start', 'end']) { const value = initial.get(name); if (value) params.set(name, value) } }
   if (day) { params.set('start', day); params.set('end', day); if (dayTimeline) params.set('timeline_id', dayTimeline) }
   const { data, error, loading, retry } = useDashboardData(params.toString())
   const ready = !!data && !error && !loading
   const province = ready ? data.provinceSnapshots.find(p => p.provinceCode === code) : undefined
-  const filters = { ...DEFAULT_FILTERS, provinceCode: code, pollutant: metric, resolution: day ? 'daily' as const : resolution, startDate: day, endDate: day }
+  const filters = { ...DEFAULT_FILTERS, provinceCode: code, pollutant: metric, resolution: day ? 'daily' as const : resolution, ...periodDefaults(data?.metadata, resolution), ...(day ? { startDate: day, endDate: day } : {}) }
   const view = buildMonitoringView(ready ? data : null, filters, false)
+  const analysisHref = ready && role === 'expert' ? analysisFromHistory(filters, data?.metadata) : null
   const release = province?.publishedReleaseId, at = data?.metadata?.snapshotDate
   const [environment, setEnvironment] = useState<{ key: string; rows: EnvironmentalMetric[]; error?: string }>()
   const envKey = `${release}/${at}/${code}`
@@ -50,10 +54,12 @@ export default function ProvinceDetail({ code, role }: { code: string; role: str
     {error && <p role="alert">{error} <button onClick={retry} className="text-accent underline">Thử lại</button></p>}
     {ready && !province && <p>Chưa có dữ liệu cho tỉnh này.</p>}
     {province && <>
-      <ProvinceInformation province={province} metadata={data?.metadata} />
+      {analysisHref && <nav className="ex-workflow" aria-label="Phân tích tỉnh">{[['timeseries', 'Chuỗi thời gian'], ['distribution', 'Phân bố'], ['seasonality', 'Mùa vụ'], ['availability', 'Độ phủ']].map(([slug, name]) => <a key={slug} href={expertNavigation(slug, new URL(analysisHref, location.origin).search)}>{name} →</a>)}</nav>}
+      <p className="text-xs text-muted">{role === 'expert' ? `Tỉnh · CAMS mô hình · ${data?.metadata?.start ?? '—'} → ${data?.metadata?.end ?? '—'}` : ''}</p>
+      <ProvinceInformation aggregate={role === 'expert' && ['monthly', 'yearly'].includes(resolution) && !day} province={province} metadata={data?.metadata} />
       <div className="my-4 flex flex-wrap items-center gap-3">
         <label>Chỉ số <select className="filter-select" value={metric} onChange={e => setMetric(e.target.value as Pollutant)}>{metricOptions(data, true).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
-        <label>Độ phân giải <select className="filter-select" value={day ? 'daily' : resolution} onChange={e => { setDay(''); setResolution(e.target.value as 'hourly' | 'daily') }}><option value="hourly">Giờ</option><option value="daily">Ngày</option></select></label>
+        <label>Độ phân giải <select className="filter-select" value={day ? 'daily' : resolution} onChange={e => { setDay(''); setResolution(e.target.value as DashboardFiltersValue['resolution']) }}><option value="hourly">Giờ</option><option value="daily">Ngày</option>{role === 'expert' && <><option value="monthly">Tháng</option><option value="yearly">Năm</option></>}</select></label>
         {day && <button className="text-accent underline" onClick={() => setDay('')}>Xóa ngày {formatDate(day)}</button>}
       </div>
       <TrendChart dataReady={ready} loading={loading} title={`${view.metric.label} · ${province.provinceName}`} description="Dữ liệu lịch sử · khoảng trống thể hiện dữ liệu thiếu" points={view.chartPoints} resolution={filters.resolution} metricLabel={view.metric.label} unit={view.metric.unit} fileName={`province-${code}`} />
