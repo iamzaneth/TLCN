@@ -17,7 +17,7 @@ File dữ liệu lớn không nằm trong Git; checkout mới cần được c�
 
 Bố cục CAMS hiện tại có 460 tệp năm (20 biến × 23 năm). Khoảng nguồn có sẵn
 khác với khoảng đã xử lý/publish; xem catalog API để biết dữ liệu đang phục vụ.
-Checkpoint `reports/acceptance/landing-source-checkpoint-no-api.json` được lập
+Checkpoint `data/checkpoints/landing-source-checkpoint-no-api.json` được lập
 trước lần tách GRIB theo năm, nên số lượng/fingerprint cũ có thể không còn khớp.
 Không dùng con số 3.414 file trong checkpoint để mô tả inventory hiện tại.
 

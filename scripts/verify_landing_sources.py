@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-CHECKPOINT=ROOT/'reports/acceptance/landing-source-checkpoint-no-api.json'
+CHECKPOINT=ROOT/'data/checkpoints/landing-source-checkpoint-no-api.json'
 REQUIRED=('CAMS/EAC4','waqi/historical','climate_trace/climate_trace_vietnam',
           'reference/vietnam_administrative_divisions','reference/vietnamese-provinces-database')
 PROVIDER='providers/full-day-20261105'
@@ -115,7 +115,7 @@ def verify_checkpoint(checkpoint=CHECKPOINT):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--checkpoint',type=Path,default=CHECKPOINT)
-    p.add_argument('--output',type=Path,default=ROOT/'reports/acceptance/landing-source-verification.json')
+    p.add_argument('--output',type=Path,default=ROOT/'reports/landing-source-verification.json')
     p.add_argument('--seal',action='store_true');p.add_argument('--coverage-proof',type=Path)
     p.add_argument('--without-provider-history',action='store_true',help='Explicitly seal only retained static Landing sources; API collection remains pending')
     args=p.parse_args()

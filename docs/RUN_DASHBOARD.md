@@ -100,12 +100,18 @@ npm --prefix frontend run preview -- --host 127.0.0.1 --port 4173 --strictPort
 
 Output là `frontend/dist/app/`, preview tại http://127.0.0.1:4173. Preview cũng
 dùng proxy `/api` và vẫn cần backend; lệnh preview dùng để xem bản build local.
-Các lệnh kiểm tra khi phát triển:
+Kiểm tra mã frontend bằng `npm --prefix frontend run lint` và build ở trên.
 
-```bash
-npm --prefix frontend test
-npm --prefix frontend run build
-```
+Backend tự lưu projection Live đã xác minh tại `.local/live-cache/snapshot.json`.
+Đặt thư mục này trên volume bền khi triển khai; file chỉ chứa projection đã làm
+sạch, có kiểm tra identity/checksum và giới hạn tuổi restore mặc định 24 giờ.
+`LIVE_CACHE_PATH=` tắt persistence; `LIVE_CACHE_MAX_AGE_SECONDS` đổi giới hạn tuổi.
+Mỗi worker độc lập cần đường cache riêng. Các giá trị freshness của nguồn vẫn
+được tính từ thời điểm quan trắc/thu thập, không được thay bằng thời điểm restore.
+
+`/api/health` là liveness. Dùng `/api/health/ready?mode=history` hoặc `mode=live`
+để kiểm tra readiness tương ứng; `mode=all` kiểm cả Historical và Live được cấu
+hình. Live có thể phục vụ provider đã sẵn sàng trong khi provider khác đang tải.
 
 Dừng frontend/backend bằng `Ctrl+C` trong terminal tương ứng.
 Xem thêm [dữ liệu](DATA.md), [schema](LAKEHOUSE_SCHEMA.md) và [pipeline](PIPELINE.md).

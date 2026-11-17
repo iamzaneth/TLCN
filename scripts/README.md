@@ -18,4 +18,6 @@ Hướng dẫn: [Chạy từ đầu](../docs/RUN_FROM_SCRATCH.md) và [Chạy da
 | `preserve_bronze.py` | Bảo toàn dữ liệu Bronze phục vụ khôi phục |
 | `health-check.ps1` | Kiểm tra sức khỏe dịch vụ |
 
-Các file JSON/Parquet/checksum còn lại dưới `reports/acceptance/` là đầu vào của cơ chế xác minh và khôi phục nguồn. Giữ nguyên chúng khi vận hành hoặc reset stack.
+Các file JSON/Parquet/checksum còn lại dưới `data/checkpoints/` là đầu vào của cơ chế xác minh và khôi phục nguồn. Giữ nguyên chúng khi vận hành hoặc reset stack.
+
+Checkpoint được chuyển từ `reports/acceptance/` sang `data/checkpoints/`; khi chuyển dữ liệu từ checkout cũ, cập nhật đường dẫn evidence trong coverage proof và SHA256 của proof trong checkpoint. Thư mục dữ liệu này vẫn được giữ ngoài Git.
