@@ -10,10 +10,11 @@ from collections import OrderedDict
 from threading import Lock
 from time import monotonic
 from urllib.parse import parse_qs, quote, urlsplit
-from urllib.request import Request, urlopen
-from urllib.error import HTTPError
+from contextlib import contextmanager
+import httpx
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool, PoolTimeout, PoolClosed
 
 
 class LiveUnavailable(Exception):
@@ -52,14 +53,36 @@ class LiveRepository:
         self._raw_lock = Lock()
         self._manifest_locks = {source: Lock() for source in SOURCES}
         self._fail_until = {}
+        self._pool = None
+        self._pool_lock = Lock()
+        self._closed = False
+        self._http = httpx.Client(timeout=settings.live_timeout_seconds,
+            limits=httpx.Limits(max_connections=12,max_keepalive_connections=12,keepalive_expiry=60))
 
+    @contextmanager
     def connect(self):
         try:
-            return psycopg.connect(**connection_options(self.settings.live_database_url, self.settings.live_timeout_seconds), row_factory=dict_row)
+            with self._pool_lock:
+                if self._closed:raise LiveUnavailable(code='database_connection_failed')
+                if self._pool is None:
+                    opts=connection_options(self.settings.live_database_url,self.settings.live_timeout_seconds)
+                    self._pool=ConnectionPool(kwargs={**opts,'row_factory':dict_row,'prepare_threshold':None},
+                        min_size=0,max_size=4,max_waiting=32,open=False,
+                        timeout=self.settings.live_timeout_seconds,max_idle=300,
+                        reconnect_timeout=self.settings.live_timeout_seconds)
+                    self._pool.open()
+            with self._pool.connection() as conn:
+                yield conn
         except LiveUnavailable:
             raise
-        except (psycopg.Error, ValueError, TypeError) as exc:
+        except (PoolTimeout,PoolClosed,ValueError,TypeError) as exc:
             raise LiveUnavailable('Operational database unavailable', 'database_connection_failed') from exc
+
+    def close(self):
+        with self._pool_lock:
+            self._closed=True
+            if self._pool is not None:self._pool.close()
+        self._http.close()
 
     def revision(self, source):
         """Small committed revision/run token; no Storage reads or payload scan."""
@@ -209,18 +232,23 @@ class LiveRepository:
         # This path originates from the trusted DB, and never reaches the public response.
         url = base.rstrip('/') + '/storage/v1/object/authenticated/' + quote(self.settings.live_storage_bucket, safe='') + '/' + quote(path, safe='/')
         try:
-            req = Request(url, headers={'apikey': self.settings.live_service_key, 'Authorization': 'Bearer ' + self.settings.live_service_key})
-            with urlopen(req, timeout=self.settings.live_timeout_seconds) as response:
-                body = response.read(1_048_577)
+            with self._http.stream('GET',url,headers={'apikey':self.settings.live_service_key,'Authorization':'Bearer '+self.settings.live_service_key,'Cookie':''}) as response:
+                response.raise_for_status()
+                chunks=[];size=0
+                for chunk in response.iter_bytes(65536):
+                    size+=len(chunk)
+                    if size>1_048_576:raise LiveUnavailable('Snapshot size exceeded','integrity_failed')
+                    chunks.append(chunk)
+                body=b''.join(chunks)
             if len(body) > 1_048_576 or hashlib.sha256(body).hexdigest() != digest:
                 raise LiveUnavailable('Snapshot checksum mismatch', 'integrity_failed')
             payload = json.loads(body)
             if not isinstance(payload, dict):
                 raise LiveUnavailable('Invalid provider payload', 'integrity_failed')
-        except (OSError, ValueError, LiveUnavailable) as exc:
+        except (httpx.HTTPError,OSError, ValueError, LiveUnavailable) as exc:
             code = (exc.code if isinstance(exc, LiveUnavailable) else
-                    'storage_authentication_failed' if isinstance(exc, HTTPError) and exc.code in (401, 403) else
-                    'storage_object_missing' if isinstance(exc, HTTPError) and exc.code == 404 else
+                    'storage_authentication_failed' if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (401, 403) else
+                    'storage_object_missing' if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == 404 else
                     'integrity_failed' if isinstance(exc, ValueError) else 'storage_unavailable')
             with self._raw_lock:
                 self._fail_until[cache_key] = (monotonic() + 15, code)

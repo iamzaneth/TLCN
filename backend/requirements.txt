@@ -4,6 +4,8 @@ uvicorn
 pyarrow
 tzdata
 psycopg[binary]>=3.2,<4
+psycopg_pool>=3.2,<4
+httpx>=0.28,<1
 shapely>=2,<3
 python-dotenv>=1,<2
 websockets>=15,<18

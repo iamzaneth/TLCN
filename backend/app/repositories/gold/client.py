@@ -1,10 +1,13 @@
 """Minimal Trino statement protocol client, bounded queries; no data fallback."""
 import json
 import time
+import re
+from threading import local
 from urllib.error import URLError,HTTPError
 from urllib.parse import urlsplit
 from urllib.request import Request,urlopen
 from app.repositories.base import DataSourceUnavailable
+from app.core.result_cache import ResultCache
 
 
 class TrinoClient:
@@ -12,8 +15,38 @@ class TrinoClient:
         self.uri=uri.rstrip('/')
         self.user=user
         self.timeout=timeout
+        self.cache=ResultCache()
+        self._local=local()
+
+    @property
+    def last_stats(self):return getattr(self._local,'stats',{})
+    @last_stats.setter
+    def last_stats(self,value):self._local.stats=value
+    @property
+    def last_query_id(self):return getattr(self._local,'query_id',None)
+    @last_query_id.setter
+    def last_query_id(self,value):self._local.query_id=value
 
     def query(self,sql):
+        # Only known publication reads and fully snapshot-pinned statements may
+        # be reused. Unpinned mutable reads and failures always go to Trino.
+        tables=re.findall(r'\b(?:FROM|JOIN)\s+(iceberg\.\w+\.\w+)(\s+FOR VERSION AS OF\s+\d+)?',sql,re.I)
+        pinned=bool(tables) and all(version for _,version in tables)
+        registry=bool(tables) and all(table in ('iceberg.aq_gold.current','iceberg.aq_gold.publication') for table,_ in tables)
+        if not sql.lstrip().upper().startswith('SELECT') or not (pinned or registry):
+            return self._execute(sql)
+        executed=False
+        def load():
+            nonlocal executed
+            executed=True
+            rows=self._execute(sql)
+            return rows,self.last_stats,self.last_query_id
+        rows,stats,query_id=self.cache.get(sql,load,ttl=3600 if pinned else 5)
+        self.last_stats={**stats,'cacheHit':not executed}
+        self.last_query_id=query_id
+        return rows
+
+    def _execute(self,sql):
         self.last_stats={}
         self.last_query_id=None
         deadline=time.monotonic()+self.timeout

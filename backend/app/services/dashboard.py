@@ -23,6 +23,15 @@ class DashboardService:
             return admin_reader(query) if query else admin_reader()
         return project_admin_dashboard(self.get_dashboard(query))
 
+    def get_dashboard_payload(self,query: DashboardQuery | None = None,admin=False):
+        reader=getattr(self._repository,'get_dashboard_payload',None)
+        if callable(reader):return reader(query,admin=admin)
+        data=self.get_admin_dashboard(query) if admin else self.get_dashboard(query)
+        return data.model_dump_json(by_alias=True,exclude_unset=True).encode()
+
+    def get_expert_catalog(self):
+        return self._repository.get_expert_catalog()
+
     def get_analytics(self, query: AnalyticsQuery, temporal_query: DashboardQuery | None = None) -> DashboardAnalytics:
         if temporal_query is not None:
             data = self._repository.get_dashboard(temporal_query)

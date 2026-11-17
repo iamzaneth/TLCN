@@ -31,6 +31,8 @@ class DashboardQuery:
     applicability_profile: str | None = None
     compatibility_id: str | None = None
     timeline_id: str | None = None
+    province_codes: tuple[str, ...] = ()
+    metrics: tuple[str, ...] = ()
 
     def bounds(self, latest: str) -> tuple[datetime, datetime]:
         end = utc_bound(self.end, end=True) if self.end else utc_bound(latest)

@@ -36,9 +36,12 @@ def province_sources(request: Request, province_code: Annotated[str, Path(patter
 def nearby(request: Request,
            latitude: Annotated[float, Query(ge=-90, le=90)],
            longitude: Annotated[float, Query(ge=-180, le=180)],
-           radius_km: Literal[5, 10, 20, 50] = 10,
+           radius_km: Annotated[int, Query(ge=5,le=50,json_schema_extra={'enum':[5,10,20,50]})] = 10,
            year: Annotated[int, Query(ge=2026, le=2026)] = 2026,
            pollutant: Pollutant = 'pm2_5', sector: Sector = None):
+    # Query strings arrive as text. Parse int before checking the allowed set;
+    # Literal[int] rejects valid browser requests such as radius_km=10.
+    if radius_km not in (5,10,20,50):raise HTTPException(422,'radius_km must be 5, 10, 20 or 50')
     # The queried origin must itself be inside the versioned Vietnam geometry.
     origin = geography(request).validate(latitude, longitude)
     if not origin['mapped']:

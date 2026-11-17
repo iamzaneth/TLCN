@@ -28,6 +28,7 @@ class Settings:
     live_revision_min_seconds: int = 2
     live_cache_retry_seconds: int = 5
     live_cache_load_timeout_seconds: int = 30
+    live_cache_max_age_seconds: int = 86400
     live_cache_path: Path | None = None
     live_waqi_fresh_seconds: int = 10800
     live_ninjas_fresh_seconds: int = 7200
@@ -36,7 +37,7 @@ class Settings:
     environment_file_loaded: bool = False
 
     def __post_init__(self):
-        if min(self.live_cache_seconds, self.live_cache_retry_seconds, self.live_cache_load_timeout_seconds, self.live_timeout_seconds) <= 0 or self.live_revision_min_seconds < 0:
+        if min(self.live_cache_seconds, self.live_cache_retry_seconds, self.live_cache_load_timeout_seconds, self.live_timeout_seconds,self.live_cache_max_age_seconds) <= 0 or self.live_revision_min_seconds < 0:
             raise ValueError('Live cache and connection deadlines must be positive')
         if self.live_schema != 'public' and not re.fullmatch(r'tlcn_live_test_[a-z0-9_]{1,40}', self.live_schema):
             raise ValueError('Live schema must be public or an explicitly isolated tlcn_live_test_* schema')
@@ -72,7 +73,8 @@ class Settings:
             live_revision_min_seconds=int(env.get("LIVE_REVISION_MIN_SECONDS", "2")),
             live_cache_retry_seconds=int(env.get("LIVE_CACHE_RETRY_SECONDS", "5")),
             live_cache_load_timeout_seconds=int(env.get("LIVE_CACHE_LOAD_TIMEOUT_SECONDS", "30")),
-            live_cache_path=Path(env["LIVE_CACHE_PATH"]) if env.get("LIVE_CACHE_PATH") else None,
+            live_cache_path=Path(env.get("LIVE_CACHE_PATH",str(REPOSITORY_ROOT / '.local/live-cache/snapshot.json'))) if env.get("LIVE_CACHE_PATH",'default') else None,
+            live_cache_max_age_seconds=int(env.get('LIVE_CACHE_MAX_AGE_SECONDS','86400')),
             live_waqi_fresh_seconds=int(env.get("LIVE_WAQI_FRESH_SECONDS", "10800")),
             live_ninjas_fresh_seconds=int(env.get("LIVE_NINJAS_FRESH_SECONDS", "7200")),
             live_boundary_path=Path(env.get("LIVE_BOUNDARY_PATH", str(cls.live_boundary_path))),

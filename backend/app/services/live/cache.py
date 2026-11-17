@@ -126,6 +126,9 @@ class ValidatedCache:
                 verified_at = datetime.fromisoformat(data['last_success'])
                 if verified_at.tzinfo is None or len(details) > 1000:
                     raise ValueError('Invalid cache metadata')
+                age=(datetime.now(timezone.utc)-verified_at).total_seconds()
+                if age<0 or age>self.settings.live_cache_max_age_seconds:
+                    raise ValueError('Persisted cache expired')
                 restored[source] = Entry(details=details, run=data['run'], revision=data['revision'], generation=data['generation'],
                     realtime=data['realtime'], loaded=True, persisted=True, last_success=data['last_success'])
             self.entries.update(restored)
@@ -308,7 +311,7 @@ class ValidatedCache:
             if again:
                 self.schedule(source, hint=True)
 
-    def snapshot(self, hint=False, source=None, province_code=None, spatial_representation=None):
+    def snapshot(self, hint=False, source=None, province_code=None, spatial_representation=None, wait_seconds=None, allow_loading=False):
         futures = []
         for provider in SOURCES:
             future = self.schedule(provider, hint)
@@ -319,10 +322,11 @@ class ValidatedCache:
         if futures:
             # Requests never wait indefinitely on a cloud outage. Storage calls
             # and SQL also have their own configurable timeouts.
-            wait(futures, timeout=self.settings.live_cache_load_timeout_seconds)
+            wait(futures, timeout=self.settings.live_cache_load_timeout_seconds if wait_seconds is None else wait_seconds)
         with self.lock:
             available = [e for e in self.entries.values() if e.loaded]
-            if not available:
+            loading=any(e.future and not e.future.done() for e in self.entries.values())
+            if not available and not (allow_loading and loading):
                 raise LiveUnavailable(code=next((e.error for e in self.entries.values() if e.error), 'cache_loading'))
             for e in available:
                 e.hits += 1
@@ -337,7 +341,7 @@ class ValidatedCache:
                     detail = entry.details[identifier]
                     details.append(detail)
                     rows.append(entry.rows.get(detail.id))
-            runs = [{**e.run, 'source': source, **({'serving_error_code': e.error} if e.error else {})}
+            runs = [{**e.run, 'source': source, **({'serving_error_code': e.error or 'cache_loading'} if e.error or not e.loaded else {})}
                     for source, e in self.entries.items()]
             return CacheSnapshot(details, rows, runs, any(e.realtime for e in available), self.diagnostics())
 

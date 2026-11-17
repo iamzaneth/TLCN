@@ -40,9 +40,9 @@ class HistoryPresentation:
         if compatibility_id and compatibility_id not in (source,series_id):raise ValueError('Selected compatibility does not match source/series')
         metric=('aqi' if pollutant=='aqi' else 'iaqi_'+pollutant) if native or provider else pollutant
         bound=lambda v:v.isoformat() if resolution=='hourly' and isinstance(v,datetime) else local_bound(v)
-        options=dict(granularity=resolution,start=bound(start),end=bound(end),province_id=admin_code,source_system=source,series_id=series_id,method_version=method_version,publication_id=c['publication_id'],limit=limit,cursor=cursor,applicability_profile=applicability_profile,dataset_ids=['waqi/historical'] if native else ['waqi/live','api_ninjas/province_air_quality'] if provider else None)
+        options=dict(granularity=resolution,start=bound(start),end=bound(end),province_id=admin_code,source_system=source,series_id=series_id,method_version=method_version,publication_id=c['publication_id'],limit=limit,cursor=cursor,applicability_profile=applicability_profile,dataset_ids=['waqi/historical'] if native else ['waqi/live','api_ninjas/province_air_quality'] if provider else None,context=c)
         values=h.history(metric=metric,**options)
-        overall=h.history(metric='aqi',**dict(options,cursor=None,limit=25000))
+        overall=values if metric=='aqi' else h.history(metric='aqi',**dict(options,cursor=None,limit=25000))
         lookup={(r['series_id'],str(r['period_start'])):r for r in overall['rows']}
         rows=[]
         # Overall rows anchor provider missing/component-absent states, without
@@ -64,7 +64,7 @@ class HistoryPresentation:
             end=date.fromisoformat(str(found[0]['day']))
         from app.repositories.calendar import calendar_window
         lo,hi=calendar_window(end,months)
-        data=h.history(granularity='daily',start=str(lo),end=str(hi),province_id=code,source_system=source,series_id=series_id,method_version=method_version,publication_id=c['publication_id'],limit=25000)
+        data=h.history(granularity='daily',start=str(lo),end=str(hi),province_id=code,source_system=source,series_id=series_id,method_version=method_version,publication_id=c['publication_id'],limit=25000,context=c)
         by_date={}
         for r in data['rows']:
             day=str(r['period_start'])[:10]
@@ -84,8 +84,8 @@ class HistoryPresentation:
         h=self.history;c=h.resolve(timeline_id)
         filters=["f.granularity='hourly'"]
         if source:filters.append('s.source_system='+literal(source))
-        if start:filters.append("cast(f.period_start_utc AT TIME ZONE 'Asia/Ho_Chi_Minh' AS DATE)>=DATE "+literal(local_bound(start)))
-        if end:filters.append("cast(f.period_start_utc AT TIME ZONE 'Asia/Ho_Chi_Minh' AS DATE)<DATE "+literal(local_bound(end)))
+        if start:filters.append('f.period_start_utc>=TIMESTAMP '+literal(local_bound(start)+' 00:00:00 Asia/Ho_Chi_Minh'))
+        if end:filters.append('f.period_start_utc<TIMESTAMP '+literal(local_bound(end)+' 00:00:00 Asia/Ho_Chi_Minh'))
         where=' WHERE '+' AND '.join(filters) if filters else ''
         result=self.client.query("SELECT s.source_system source,regexp_replace(f.metric,'^iaqi_','') pollutant,sum(f.valid_samples) valid_measurements,sum(f.expected_samples) expected_hours,sum(f.expected_samples-f.valid_samples) missing_hours,cast(NULL AS BIGINT) absent_slots,sum(CASE WHEN f.value IS NULL THEN 1 ELSE 0 END) missing_value_slots,sum(CASE WHEN f.quality_status IN ('invalid','conflict','invalid_input') THEN 1 ELSE 0 END) invalid_measurements,cast(NULL AS BIGINT) collection_attempts,cast(NULL AS BIGINT) failed_ingestions,max(f.period_start_utc) latest_observation_time FROM "+h.pinned(c,'metric_period')+' f JOIN '+h.pinned(c,'series')+" s ON f.series_id=s.series_id"+where+' GROUP BY s.source_system,f.metric')
         return dict(published_timeline_id=c['publication_id'],rows=result,coverage_basis='persisted_hourly_component_slots; absent slots remain unverified; overall reporting coverage is in fact_data_quality')

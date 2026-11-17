@@ -53,6 +53,8 @@ def create_app(
                 except asyncio.CancelledError:
                     pass
             live.cache.close()
+            live.repository.close()
+            application.state.auth_http.close()
 
     application = FastAPI(title="Air Quality API", version="0.1.0", lifespan=lifespan)
     from app.repositories.live import LiveRepository, LiveUnavailable
@@ -63,12 +65,19 @@ def create_app(
     application.state.live_realtime = LiveRealtimeHub(settings, application.state.live_service.cache.notice)
     application.state.dashboard_data_source = settings.dashboard_data_source
     application.state.auth_settings = settings
+    import httpx
+    from app.core.result_cache import ResultCache
+    application.state.auth_http = httpx.Client(timeout=8, limits=httpx.Limits(max_connections=16,max_keepalive_connections=8,keepalive_expiry=60))
+    # Only simultaneous identity checks share work; completed authorization
+    # decisions are never retained between requests.
+    application.state.auth_flights = ResultCache()
     application.state.dashboard_service = DashboardService(repository)
     from app.repositories.gold.client import TrinoClient
     from app.repositories.history import HistoryRepository
-    application.state.gold_repository = HistoryRepository(
-        TrinoClient(settings.gold_trino_uri, settings.gold_trino_user)
-    )
+    history = getattr(repository,'history',None)
+    application.state.gold_repository = HistoryRepository(history.client if history is not None else TrinoClient(settings.gold_trino_uri, settings.gold_trino_user))
+    from app.services.expert_cache import ExpertAnalysisService
+    application.state.expert_analysis = ExpertAnalysisService(application.state.dashboard_service, application.state.gold_repository)
     application.add_middleware(GZipMiddleware, minimum_size=1000)
     application.include_router(api_router)
 

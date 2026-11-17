@@ -62,7 +62,7 @@ class HistoryRepository:
         return dict(publication_id=c['publication_id'],series=series,source_availability=c.get('source_availability',[]))
 
     def history(self,metric='aqi',granularity='daily',start=None,end=None,location_grain=None,province_id=None,station_id=None,
-                source_system=None,series_id=None,method_version=None,publication_id=None,cursor=None,limit=1000,applicability_profile=None,dataset_ids=None):
+                source_system=None,series_id=None,method_version=None,publication_id=None,cursor=None,limit=1000,applicability_profile=None,dataset_ids=None,context=None,province_ids=()):
         if granularity not in ('hourly','daily','monthly','yearly'):raise ValueError('Unsupported granularity')
         if location_grain not in (None,'province','station'):raise ValueError('Unsupported location grain')
         if not 1<=limit<=25000:raise ValueError('Limit must be 1..25000')
@@ -79,6 +79,7 @@ class HistoryRepository:
                         else datetime.combine(date.fromisoformat(str(bound)),time(),VN)).astimezone(timezone.utc)
             if normalized_bound(start)>=normalized_bound(end):raise ValueError('End must follow start, end exclusive')
         filters=[metric,granularity,str(start),str(end),location_grain,province_id,station_id,source_system,series_id,method_version,limit,applicability_profile,dataset_ids]
+        if province_ids:filters.append(sorted(province_ids))
         fingerprint=hashlib.sha256(json.dumps(filters).encode()).hexdigest();offset=0
         if cursor:
             try:
@@ -88,7 +89,9 @@ class HistoryRepository:
                 if type(page['offset']) is not int or not 0<=page['offset']<=1000000:raise ValueError()
                 publication_id=page['publication_id'];offset=page['offset']
             except (ValueError,TypeError,KeyError) as exc:raise ValueError('Invalid cursor or changed filters') from exc
-        c=self.resolve(publication_id);conditions=[]
+        if context is not None and publication_id and context['publication_id']!=publication_id:raise ValueError('Publication context mismatch')
+        c=context if context is not None else self.resolve(publication_id);conditions=[]
+        if province_ids:conditions.append('l.province_id IN ('+','.join(literal(code) for code in sorted(province_ids))+')')
         for field,value in [('s.location_grain',location_grain),('l.province_id',province_id),('s.location_id',station_id),
                 ('s.source_system',source_system),('s.series_id',series_id),('s.method_version',method_version),('s.applicability_profile',applicability_profile)]:
             if value is not None:conditions.append(field+'='+literal(value))

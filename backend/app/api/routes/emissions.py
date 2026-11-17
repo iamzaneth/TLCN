@@ -6,6 +6,7 @@ from app.repositories.gold.emissions import EmissionsRepository
 
 from app.api.auth import require_admin
 from app.repositories.live import LiveUnavailable
+from app.core.http_cache import conditional_model
 
 router = APIRouter(prefix='/admin/emissions', tags=['admin-emissions'], dependencies=[Depends(require_admin)])
 Pollutant = Literal['co2', 'pm2_5', 'so2']
@@ -21,14 +22,14 @@ def repository(request):
 
 @router.get('/catalog')
 def catalog(request: Request):
-    return checked(repository(request).catalog)
+    return conditional_model(request,checked(repository(request).catalog))
 
 
 @router.get('/overview')
 def overview(request: Request, pollutant: Pollutant = 'co2', period_type: Literal['month', 'year'] = 'month',
              year: Annotated[int, Query(ge=1900, le=2200)] = 2026,
              sector: Sector = None, release_id: Release = None):
-    return checked(repository(request).overview, pollutant, period_type, year, sector, release_id)
+    return conditional_model(request,checked(repository(request).overview, pollutant, period_type, year, sector, release_id))
 
 
 @router.get('/sources')
@@ -45,4 +46,4 @@ def sources(request: Request, pollutant: Pollutant = 'co2',
             geography = request.app.state.live_service.geography
         except LiveUnavailable:
             pass
-    return EmissionsRepository.annotate_provinces(data, geography)
+    return conditional_model(request,EmissionsRepository.annotate_provinces(data, geography))

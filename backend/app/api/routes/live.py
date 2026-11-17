@@ -1,7 +1,6 @@
 """Live data and operational diagnostics."""
 import math
 from hashlib import sha256
-from time import time
 from time import monotonic
 import asyncio
 import json
@@ -52,19 +51,23 @@ def locations(request: Request, response: Response, source: Source | None = None
             raise HTTPException(422, 'bbox must be west,south,east,north in EPSG:4326') from None
     if refresh:
         live.refresh()
-    snapshot = live.snapshot()
+    snapshot = live.snapshot(wait_seconds=0.05,allow_loading=True)
     rows = live.locations(source, province_code, bounds, freshness_status, spatial_representation, snapshot=snapshot)
     summary = live.summary(snapshot=snapshot)
     cache = snapshot.cache
-    # Private conditional responses avoid retransmitting unchanged public
-    # projections. Freshness still ages locally and is bounded to a 30s bucket.
-    token = repr(([(s, c['generation'], c['state'], c['error_code'], c['revalidation_pending']) for s, c in cache.items()],
-        [(r.id, r.freshness.status) for r in rows], int(time() // 30), source, province_code, bounds, freshness_status, spatial_representation, offset, limit))
-    etag = '"' + sha256(token.encode()).hexdigest() + '"'
+    # Stable measurements and freshness transitions drive the validator. Volatile
+    # refresh/age diagnostics travel in a header, also on a 304, so clients can
+    # reconcile loading without repeatedly downloading identical measurements.
+    token = repr(([(s,c['generation'],c['error_code']) for s,c in cache.items()],
+        [(r.id,r.freshness.status) for r in rows],summary.model_dump(exclude={'cache','generated_at_utc','diagnostics'}),
+        source,province_code,bounds,freshness_status,spatial_representation,offset,limit))
+    etag = 'W/"' + sha256(token.encode()).hexdigest() + '"'
     response.headers['ETag'] = etag
     response.headers['Cache-Control'] = 'private, no-cache'
-    if request.headers.get('if-none-match') == etag:
-        return Response(status_code=304, headers={'ETag': etag, 'Cache-Control': 'private, no-cache'})
+    response.headers['X-Live-Cache'] = json.dumps(cache,separators=(',',':'))
+    validators=[v.strip().removeprefix('W/') for v in request.headers.get('if-none-match','').split(',')]
+    if '*' in validators or etag.removeprefix('W/') in validators:
+        return Response(status_code=304,headers=dict(response.headers))
     return LiveLocations(cache=cache, summary=summary, generated_at_utc=datetime.now(timezone.utc), locations=rows[offset:offset + limit], providers=[ProviderState(source=p.source, status=p.serving_status, issues=p.verification_issues, latest_run_status=p.latest_run_status) for p in summary.providers], total=len(rows), limit=limit, offset=offset)
 
 
