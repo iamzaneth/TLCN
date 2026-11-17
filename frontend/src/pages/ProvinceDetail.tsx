@@ -1,3 +1,4 @@
+import { useWorkspaceSearch } from '../services/workspaceActivity'
 import { InitialPageLoading } from '../components/ui/PageLoading'
 import { AccountBar } from '../auth/AccountBar'
 import { useEffect, useState } from 'react'
@@ -14,12 +15,14 @@ import { aggregationLabel, aqiOriginLabel, metricLabel, qualityLabel, sourceLabe
 import { formatDate, formatDateTime } from '../utils/dates'
 
 export default function ProvinceDetail({ code, role }: { code: string; role: string }) {
-  const initial = new URLSearchParams(window.location.search)
+  const search = useWorkspaceSearch()
+  const initial = new URLSearchParams(search)
   const [day, setDay] = useState('')
   const [dayTimeline, setDayTimeline] = useState('')
-  const [metric, setMetric] = useState<Pollutant>(() => role === 'expert' ? historySelection(location.search).pollutant ?? 'pm25' : 'pm25')
-  const [resolution, setResolution] = useState<DashboardFiltersValue['resolution']>(() => role === 'expert' ? historySelection(location.search).resolution ?? 'hourly' : 'hourly')
+  const [metric, setMetric] = useState<Pollutant>(() => role === 'expert' ? historySelection(search).pollutant ?? 'pm25' : 'pm25')
+  const [resolution, setResolution] = useState<DashboardFiltersValue['resolution']>(() => role === 'expert' ? historySelection(search).resolution ?? 'hourly' : 'hourly')
   const params = new URLSearchParams({ resolution: day ? 'daily' : resolution })
+  params.set('province_code', code)
   for (const name of ['source','compatibility_id','timeline_id','series_id','method_version']) {
     const value = initial.get(name)
     if (value) params.set(name, value)

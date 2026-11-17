@@ -10,8 +10,8 @@ import type { LiveLocation, Source } from './types'
 
 const explorerTabs = [{ source: 'waqi', label: 'Trạm quan trắc' }, { source: 'api_ninjas', label: 'Đại diện địa phương' }] as const
 
-export function LiveLocationExplorer({ neutral = false, locations, provinces, source, onSourceChange, onSelect }: {
-  neutral?: boolean; locations: LiveLocation[]; provinces: ExplorerProvince[]; source: Source
+export function LiveLocationExplorer({ locations, provinces, source, onSourceChange, onSelect }: {
+  locations: LiveLocation[]; provinces: ExplorerProvince[]; source: Source
   onSourceChange: (source: Source) => void; onSelect: (id: string) => void
 }) {
   const { stations, proxies, groups } = useMemo(() => {
@@ -68,14 +68,14 @@ export function LiveLocationExplorer({ neutral = false, locations, provinces, so
             <DashboardIcon name={expanded ? 'chevronUp' : 'chevronDown'} size="small" />
           </button></h3>
           <div id={id} hidden={!expanded} className="live-province-content">
-            <ul className="live-location-list">{group.stations.map(location => <LocationRow neutral={neutral} key={location.id} location={location} onSelect={onSelect} />)}</ul>
+            <ul className="live-location-list">{group.stations.map(location => <LocationRow key={location.id} location={location} onSelect={onSelect} />)}</ul>
           </div>
         </section>
       })}</div>
       </> : <ExplorerEmpty />}
     </div>
     <div role="tabpanel" id={`${groupId}-panel-api_ninjas`} aria-labelledby={`${groupId}-tab-api_ninjas`} hidden={tab !== 'api_ninjas'} tabIndex={0}>
-      {proxies.length ? <ul className="live-location-list live-proxy-list" aria-label="Điểm đại diện địa phương">{proxies.map(location => <LocationRow neutral={neutral} key={location.id} location={location} onSelect={onSelect} />)}</ul> : <ExplorerEmpty />}
+      {proxies.length ? <ul className="live-location-list live-proxy-list" aria-label="Điểm đại diện địa phương">{proxies.map(location => <LocationRow key={location.id} location={location} onSelect={onSelect} />)}</ul> : <ExplorerEmpty />}
     </div>
   </aside>
 }
@@ -84,9 +84,9 @@ function ExplorerEmpty() {
   return <div className="live-explore-empty"><DashboardIcon name="location" size="brand" /><h3>Không có địa điểm phù hợp</h3><p>Thử đổi tỉnh, nguồn hoặc từ khóa tìm kiếm.</p></div>
 }
 
-function LocationRow({ neutral = false, location, onSelect }: { neutral?: boolean; location: LiveLocation; onSelect: (id: string) => void }) {
+function LocationRow({ location, onSelect }: { location: LiveLocation; onSelect: (id: string) => void }) {
   const proxy = location.source === 'api_ninjas'
-  const color = neutral ? '#c4e0eb' : proxy ? proxyAqiColor(location.overall_aqi) : (liveAqiColor(location.overall_aqi) ?? MISSING_AQI_COLOR).background
+  const color = proxy ? proxyAqiColor(location.overall_aqi) : (liveAqiColor(location.overall_aqi) ?? MISSING_AQI_COLOR).background
   return <li>
     <button type="button" onClick={() => onSelect(location.id)} className="live-location-row" data-source={location.source}
       style={{ '--location-aqi-color': color } as CSSProperties}>

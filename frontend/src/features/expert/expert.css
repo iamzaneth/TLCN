@@ -107,7 +107,7 @@
 .ex-analysis tbody tr:hover { background:#f7fafb; }
 .ex-analysis table a { text-decoration:underline; }
 .ex-heatmap td { border:3px solid #fff; text-align:center; min-width:51px; }
-.ex-analysis .ex-heatmap button { border:0; border-radius:0; background:transparent; padding:5px; min-height:30px; width:100%; font-size:11px; color:#103e4c; }
+.ex-analysis .ex-heatmap button { border:0; border-radius:0; background:transparent; padding:5px; min-height:30px; width:100%; font-size:11px; color:inherit; }
 .ex-heatmap [aria-pressed=true] { outline:2px solid #126d83; outline-offset:-2px; font-weight:700; }
 .ex-heatmap td[data-available=true] { background:#c0e3e6; }
 .ex-heatmap td[data-available=false] { background:repeating-linear-gradient(135deg,#eff2f5,#eff2f5 4px,#e3e9ed 4px,#e3e9ed 5px); }

@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session, User } from '@supabase/supabase-js'
 import { supabase } from './client'
 import { ProfileSessionCache, type Profile, type Role } from './profileSession'
+import { updateDataScope } from './dataScope'
 
 export type { Profile, Role } from './profileSession'
 type AuthState = { session: Session | null; user: User | null; profile: Profile | null; role: Role | null; loading: boolean; isAuthenticated: boolean; error: string | null }
@@ -28,6 +29,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearTimeout(verificationTimer)
       clearTimeout(expiryTimer)
       if (!session) {
+        updateDataScope()
         needsVerification = false
         profileCache.clear()
         setState({ ...initial, loading: false })
@@ -42,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       expiryTimer = setTimeout(() => {
         if (!active || version !== generation) return
         profileCache.clear()
+        updateDataScope()
         setState({ ...initial, loading: false, error: 'Phiên đã hết hạn. Vui lòng đăng nhập lại.' })
       }, Math.max(0, (session.expires_at ?? 0) * 1000 - Date.now()))
       try {
@@ -52,10 +55,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }, force || needsVerification)
         if (!active || version !== generation) return
         needsVerification = false
+        updateDataScope(session.user.id, verified.profile.role, session.access_token, (session.expires_at ?? 0) * 1000)
         setState({ session, user: session.user, profile: verified.profile, role: verified.profile.role, loading: false, isAuthenticated: true, error: null })
         verificationTimer = setTimeout(() => refresh(false), Math.max(100, verified.expiresAt - Date.now() + 1))
       } catch (error) {
         if (!active || version !== generation) return
+        updateDataScope()
         setState({ ...initial, loading: false, error: error instanceof Error ? error.message : 'Không thể khôi phục phiên.' })
       }
     }
@@ -69,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }).catch(() => {
         if (!active || version !== generation) return
         profileCache.clear()
+        updateDataScope()
         setState({ ...initial, loading: false, error: 'Không thể khôi phục phiên. Vui lòng đăng nhập lại.' })
       })
     }
@@ -76,16 +82,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // SIGNED_IN for the same access token share cache/in-flight profile requests.
     const { data: listener } = client.auth.onAuthStateChange((event, session) => {
       const version = ++generation
-      if (event === 'SIGNED_OUT') profileCache.clear()
+      if (event === 'SIGNED_OUT') { profileCache.clear(); updateDataScope() }
       setTimeout(() => { void apply(session, version) }, 0)
     })
     const visible = () => refresh(true)
-    const denied = () => refresh(true)
+    const denied = () => { updateDataScope(); refresh(true) }
     const rejected = () => {
       ++generation
       clearTimeout(verificationTimer)
       clearTimeout(expiryTimer)
       profileCache.clear()
+      updateDataScope()
       setState({ ...initial, loading: false, error: 'Phiên không còn hợp lệ. Vui lòng đăng nhập lại.' })
       void client.auth.signOut({ scope: 'local' })
     }

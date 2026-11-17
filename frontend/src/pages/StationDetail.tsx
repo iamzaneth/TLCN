@@ -1,3 +1,4 @@
+import { useWorkspaceSearch } from '../services/workspaceActivity'
 import { InitialPageLoading } from '../components/ui/PageLoading'
 import { AccountBar } from '../auth/AccountBar'
 import { useEffect, useMemo, useState } from 'react'
@@ -83,7 +84,8 @@ async function loadSyncedHistory(params: URLSearchParams, signal: AbortSignal): 
 }
 
 export default function StationDetail({ role }: { role: string }) {
-  const params = new URLSearchParams(window.location.search)
+  const search = useWorkspaceSearch()
+  const params = new URLSearchParams(search)
   const sourceKey = params.get('source_key') ?? ''
   const liveName = params.get('name') ?? ''
   const [catalog, setCatalog] = useState<Catalog | null>(null)

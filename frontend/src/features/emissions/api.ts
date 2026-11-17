@@ -1,5 +1,6 @@
-import { authenticatedFetch } from '../../auth/client'
-import { useEffect, useState } from 'react'
+import { readJSON } from '../../services/requests'
+import { useEffect, useRef, useState } from 'react'
+import { useWorkspaceActive } from '../../services/workspaceActivity'
 
 export type EmissionPollutant = 'co2' | 'pm2_5' | 'so2'
 export type EmissionPeriod = 'month' | 'year'
@@ -26,16 +27,18 @@ export interface EmissionSources {
 
 // Data from a different query is hidden immediately while the next scope loads.
 export function useEmissions<T>(path: string | null) {
+  const active = useWorkspaceActive()
   const [attempt, setAttempt] = useState(0)
+  const lastAttempt = useRef(0)
   const [state, setState] = useState<{ key: string; data?: T; error?: string }>()
   const key = `${path}|${attempt}`
   useEffect(() => {
-    if (!path) return
+    if (!path || !active) return
     const controller = new AbortController()
-    authenticatedFetch(`/api/admin/emissions/${path}`, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]) })
-      .then(async response => {
-        if (!response.ok) throw new Error('Không thể tải dữ liệu phát thải. Vui lòng thử lại.')
-        const data: unknown = await response.json()
+    const force = attempt > lastAttempt.current
+    lastAttempt.current = attempt
+    readJSON(`/api/admin/emissions/${path}`, { signal: controller.signal, timeout: 30_000, force })
+      .then(data => {
         if (!data || typeof data !== 'object' || !('release_id' in data) || typeof data.release_id !== 'string') throw new Error('Dữ liệu chưa hợp lệ.')
         const payload = data as Record<string, unknown>
         const arrays = path === 'catalog' ? ['periods', 'source_options', 'sectors'] : path.startsWith('overview?') ? ['sectors', 'subsectors', 'trend'] : ['rows']
@@ -44,7 +47,7 @@ export function useEmissions<T>(path: string | null) {
       })
       .catch(() => { if (!controller.signal.aborted) setState({ key, error: 'Chưa tải được dữ liệu phát thải. Vui lòng thử lại.' }) })
     return () => controller.abort()
-  }, [path, key])
+  }, [path, key, active, attempt])
   const current = state?.key === key
   return { data: current ? state.data : undefined, error: current ? state.error : undefined,
     loading: Boolean(path) && !current, retry: () => setAttempt(value => value + 1) }

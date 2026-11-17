@@ -94,7 +94,16 @@ async function loadSnapshot(signal: AbortSignal, refresh: boolean): Promise<Loca
     signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]), cache: 'no-cache',
     headers: snapshot && snapshotEtag ? { 'If-None-Match': snapshotEtag } : {},
   })
-  if (response.status === 304 && snapshot) return { ...snapshot, locations: [...snapshot.locations], generated_at_utc: new Date().toISOString() }
+  let diagnostics: LocationResponse['cache']
+  try {
+    const value = JSON.parse(response.headers.get('X-Live-Cache') ?? 'null')
+    if (value && typeof value === 'object' && Object.values(value).every(c => c && typeof c === 'object' && 'state' in c && typeof c.state === 'string')) diagnostics = value
+  } catch { /* Missing diagnostics never replace verified measurements. */ }
+  if (response.status === 304 && snapshot) {
+    snapshot = { ...snapshot, cache: diagnostics ?? snapshot.cache, generated_at_utc: new Date().toISOString(),
+      summary: snapshot.summary ? { ...snapshot.summary, cache: diagnostics ?? snapshot.summary.cache } : undefined }
+    return { ...snapshot, locations: [...snapshot.locations] }
+  }
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     throw new LiveRequestError(body?.code ?? 'unavailable', response.status)

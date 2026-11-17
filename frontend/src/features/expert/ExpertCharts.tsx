@@ -1,5 +1,7 @@
+import { AQI_BANDS, aqiBand, MISSING_AQI_COLOR } from '../../shared/aqiPalette'
 import { num, metricName } from './formatting'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { monthlyPath } from './seriesGeometry'
 import { configSearch } from './config'
 import { histogramBins } from './chartMath'
 import { ExpertProvinceMap } from './ExpertProvinceMap'
@@ -9,17 +11,36 @@ const colors = ['#087f8c', '#bd572d', '#7356a4', '#427c41', '#b44772', '#867324'
 export function LineChart({ series, rolling = false }: { series: Series[]; rolling?: boolean }) {
   const [hidden, setHidden] = useState<string[]>([]), [start, setStart] = useState(0), [end, setEnd] = useState<number | null>(null), [cursor, setCursor] = useState<number | null>(null)
   const count = series[0]?.points.length ?? 0, first = Math.min(start, Math.max(0, count - 1)), last = Math.max(first, Math.min(end ?? count - 1, count - 1))
-  const visible = series.filter(s => !hidden.includes(s.location)), values = visible.flatMap(s => s.points.slice(first, last + 1).flatMap(p => [p.value, ...rolling ? [p.rolling] : []])).filter((v): v is number => v !== null)
-  const lo = values.length ? Math.min(...values) : 0, hi = values.length ? Math.max(...values) : 1
-  const scale = (v: number) => 215 - (v - lo) / (hi - lo || 1) * 175, x = (i: number) => 75 + (i - first) / Math.max(last - first, 1) * 660
+  const geometry = useMemo(() => {
+    const visible = series.filter(s => !hidden.includes(s.location))
+    const values = visible.flatMap(s => s.points.slice(first, last + 1).flatMap(p => [p.value, ...rolling ? [p.rolling] : []])).filter((v): v is number => v !== null)
+    const lo = values.length ? Math.min(...values) : 0, hi = values.length ? Math.max(...values) : 1
+    const scale = (v: number) => 215 - (v - lo) / (hi - lo || 1) * 175, x = (i: number) => 75 + (i - first) / Math.max(last - first, 1) * 660
+    return { visible, hasValues: values.length > 0, lo, hi, scale, x, paths: visible.map(s => ({
+      key: s.location + s.metric, color: colors[series.indexOf(s) % 8],
+      value: monthlyPath(s.points, 'value', first, last, x, scale),
+      rolling: rolling ? monthlyPath(s.points, 'rolling', first, last, x, scale) : null,
+    })) }
+  }, [series, hidden, first, last, rolling])
+  const { visible, hasValues, lo, hi, scale, x, paths } = geometry
   const index = cursor === null ? null : Math.min(last, Math.max(first, cursor))
-  if (!values.length) return <div className="ex-line-chart"><p role="status" className="ex-empty">Không có giá trị hợp lệ hoặc tất cả chuỗi đang ẩn.</p><div className="ex-legend">{series.map((s, j) => <button type="button" key={s.location + s.metric} aria-pressed={!hidden.includes(s.location)} onClick={() => setHidden(old => old.includes(s.location) ? old.filter(k => k !== s.location) : [...old, s.location])}><i style={{ background: colors[j % 8] }} />{s.name}</button>)}</div><button type="button" onClick={() => { setStart(0); setEnd(null); setHidden([]); setCursor(null) }}>Đặt lại thu phóng</button></div>
+  if (!hasValues) return <div className="ex-line-chart"><p role="status" className="ex-empty">Không có giá trị hợp lệ hoặc tất cả chuỗi đang ẩn.</p><div className="ex-legend">{series.map((s, j) => <button type="button" key={s.location + s.metric} aria-pressed={!hidden.includes(s.location)} onClick={() => setHidden(old => old.includes(s.location) ? old.filter(k => k !== s.location) : [...old, s.location])}><i style={{ background: colors[j % 8] }} />{s.name}</button>)}</div><button type="button" onClick={() => { setStart(0); setEnd(null); setHidden([]); setCursor(null) }}>Đặt lại thu phóng</button></div>
   return <div className="ex-line-chart">
     <div className="ex-chart-toolbar"><span>{metricName(series[0]?.metric ?? '')} · {series[0]?.unit} · Tháng</span><button type="button" onClick={() => { setStart(0); setEnd(null); setHidden([]); setCursor(null) }}>Đặt lại thu phóng</button></div>
-    {!values.length && <p role="status" className="ex-note">Không có giá trị hợp lệ hoặc tất cả chuỗi đang ẩn.</p>}
     <div className="ex-chart-scroll"><svg viewBox="0 0 790 275" role="img" aria-label={`Chuỗi thời gian ${series.map(s => s.name).join(', ')}; ${series[0]?.unit}; tháng; khoảng trống là thiếu dữ liệu`}>
       {[0, .25, .5, .75, 1].map(t => <g key={t}><line x1="75" x2="735" y1={40 + t * 175} y2={40 + t * 175} stroke="#dce6eb" /><text x="68" y={44 + t * 175} textAnchor="end">{num(hi - t * (hi - lo))}</text></g>)}
-      {visible.map(s => { const j = series.indexOf(s); return <g key={s.location + s.metric}>{s.points.slice(first, last + 1).map((p, offset) => { const i = first + offset, previous = s.points[i - 1]; return <g key={p.date}>{p.value !== null && <>{i > first && previous?.value != null && <line x1={x(i - 1)} x2={x(i)} y1={scale(previous.value)} y2={scale(p.value)} stroke={colors[j % 8]} strokeWidth="2" />}<circle cx={x(i)} cy={scale(p.value)} r="3" fill={colors[j % 8]} onPointerEnter={() => setCursor(i)}><title>{s.name} · {p.date}: {num(p.value)} {s.unit}</title></circle></>}{rolling && p.rolling !== null && i > first && previous?.rolling != null && <line x1={x(i - 1)} x2={x(i)} y1={scale(previous.rolling)} y2={scale(p.rolling)} stroke={colors[j % 8]} strokeDasharray="6 4" strokeWidth="2" />}</g> })}</g> })}
+      {paths.map(p => <g key={p.key}>
+        <path d={p.value.path} fill="none" stroke={p.color} strokeWidth="2" />
+        {p.value.isolated.map((v, i) => <circle key={i} cx={v.x} cy={v.y} r="3" fill={p.color} />)}
+        {p.rolling && <path d={p.rolling.path} fill="none" stroke={p.color} strokeDasharray="6 4" strokeWidth="2" />}
+      </g>)}
+      {index !== null && visible.map((s, j) => { const value = s.points[index]?.value; return value == null ? null : <circle key={s.location} cx={x(index)} cy={scale(value)} r="4" fill={paths[j].color} /> })}
+      <rect x="75" y="30" width="660" height="190" fill="transparent" onPointerMove={event => {
+        const matrix = event.currentTarget.ownerSVGElement?.getScreenCTM()
+        if (!matrix) return
+        const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+        setCursor(Math.max(first, Math.min(last, Math.round(first + (point.x - 75) / 660 * (last - first)))))
+      }} />
       {index !== null && <line x1={x(index)} x2={x(index)} y1="30" y2="220" stroke="#526f85" strokeDasharray="3 3" />}
       {Array.from(new Set([first, Math.round((first + last) / 2), last])).map(i => <text key={i} x={x(i)} y="250" textAnchor={i === first ? 'start' : i === last ? 'end' : 'middle'}>{series[0]?.points[i]?.date}</text>)}
     </svg></div>
@@ -65,7 +86,7 @@ export function Seasonality({ series, coverage = false, config }: { series: Seri
   const [selected, setSelected] = useState('')
   const allValues = series.flatMap(s => s.points.map(p => p.value)).filter((v): v is number => v !== null), globalLo = Math.min(...allValues), globalHi = Math.max(...allValues)
   if (coverage) return <AvailabilityMatrix series={series} config={config} />
-  return <>{series.map(s => {
+  return <>{series[0]?.metric === 'aqi' && <div className="ex-legend" aria-label="Thang màu AQI">{AQI_BANDS.map(band => <span key={band.maximum}><i style={{ backgroundColor: band.background }} />{band.label} {band.range}</span>)}</div>}{series.map(s => {
     const years = [...new Set(s.points.map(p => p.date.slice(0, 4)))], lo = globalLo, hi = globalHi; return <section key={s.location + s.metric} className="ex-season">
       <h3>{s.name} · {s.unit}</h3>
       <div className="ex-scroll">
@@ -78,9 +99,9 @@ export function Seasonality({ series, coverage = false, config }: { series: Seri
           </thead>
           <tbody>{years.map(year =>
             <tr key={year}>
-              <th scope="row">{year}</th>{Array.from({ length: 12 }, (_, i) => { const date = `${year}-${String(i + 1).padStart(2, '0')}`, p = s.points.find(p => p.date === date), v = p?.value; return <td key={i} style={{ background: v == null ? '#edf1f0' : coverage ? '#d1ebe5' : `hsl(178 42% ${94 - (v - lo) / (hi - lo || 1) * 34}%)` }} title={`${year}-${i + 1}: ${num(v)} ${s.unit}`}><button type="button" disabled={!p} aria-pressed={selected === `${s.location}:${p?.date}`} aria-label={`${s.name} ${year}-${i + 1}: ${num(v)} ${s.unit}`} onClick={() => setSelected(`${s.location}:${p?.date}`)}>{!p ? '·' : v == null ? '—' : num(v)}</button></td> })}</tr>)}</tbody>
+              <th scope="row">{year}</th>{Array.from({ length: 12 }, (_, i) => { const date = `${year}-${String(i + 1).padStart(2, '0')}`, p = s.points.find(p => p.date === date), v = p?.value; return <td key={i} style={s.metric === 'aqi' ? { backgroundColor: (aqiBand(v) ?? MISSING_AQI_COLOR).background, color: (aqiBand(v) ?? MISSING_AQI_COLOR).foreground } : { background: v == null ? '#edf1f0' : `hsl(178 42% ${94 - (v - lo) / (hi - lo || 1) * 34}%)` }} title={`${year}-${i + 1}: ${num(v)} ${s.unit}`}><button type="button" disabled={!p} aria-pressed={selected === `${s.location}:${p?.date}`} aria-label={`${s.name} ${year}-${i + 1}: ${num(v)} ${s.unit}`} onClick={() => setSelected(`${s.location}:${p?.date}`)}>{!p ? '·' : v == null ? '—' : num(v)}</button></td> })}</tr>)}</tbody>
         </table>
-      </div><p className="ex-note">Thang chung: {num(lo)} → {num(hi)} {s.unit}. {selected.startsWith(s.location + ':') && `Tháng chọn: ${selected.split(':')[1]} · ${num(s.points.find(p => p.date === selected.split(':')[1])?.value)} ${s.unit}`}</p>{config && selected.startsWith(s.location + ':') && <a className="ex-context-link" href={'/expert/timeseries' + configSearch({ ...config, locations: [s.location], metrics: [s.metric] })}>Xem chuỗi thời gian tỉnh này →</a>}{!coverage && <details><summary>Phân bố và thống kê từng tháng</summary><Distribution histogram={false} series={s.seasonal.map(m => ({ ...s, name: `Tháng ${m.month}`, location: `${s.location}-${m.month}`, statistics: m }))} />
+      </div><p className="ex-note">{s.metric === 'aqi' ? 'Màu AQI dùng chung với Live và lịch sử; giá trị tháng là trung bình.' : `Thang chung: ${num(lo)} → ${num(hi)} ${s.unit}.`} {selected.startsWith(s.location + ':') && `Tháng chọn: ${selected.split(':')[1]} · ${num(s.points.find(p => p.date === selected.split(':')[1])?.value)} ${s.unit}`}</p>{config && selected.startsWith(s.location + ':') && <a className="ex-context-link" href={'/expert/timeseries' + configSearch({ ...config, locations: [s.location], metrics: [s.metric] })}>Xem chuỗi thời gian tỉnh này →</a>}{!coverage && <details><summary>Phân bố và thống kê từng tháng</summary><Distribution histogram={false} series={s.seasonal.map(m => ({ ...s, name: `Tháng ${m.month}`, location: `${s.location}-${m.month}`, statistics: m }))} />
       { <div className="ex-scroll">
         <table>
           <caption>Thống kê theo tháng qua các năm</caption>

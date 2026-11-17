@@ -1,4 +1,4 @@
-import { queryErrorMessage } from '../model/presentation'
+import { readJSON } from '../../../services/requests'
 
 export interface CalendarDay {
   date: string; aqi: number | null; category?: string | null; quality_status?: string | null
@@ -13,12 +13,7 @@ export interface EnvironmentalMetric {
   dataset_id: string; quality_status: string; vertical_support: string; temporal_support: string
 }
 export async function goldRead(path: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(`/api/gold/${path}`, { signal })
-  if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    throw new Error(response.status === 422 ? queryErrorMessage(body?.detail) : 'Chưa tải được dữ liệu. Vui lòng thử lại sau.')
-  }
-  return response.json()
+  return readJSON(`/api/gold/${path}`, { signal })
 }
 const calendars = new Map<string, AQICalendar>()
 export async function loadAQICalendar(code: string, params: URLSearchParams, signal: AbortSignal): Promise<AQICalendar> {

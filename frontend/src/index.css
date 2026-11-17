@@ -443,6 +443,9 @@
 
 /* Stream fullscreen reuses the existing Leaflet map and detail reader. */
 .live-detail-container { display: contents; }
+/* Keep one scroll container: later unlayered panel sizing must not let its
+   contents overlap the following insight panel and intercept history links. */
+.live-detail-stack > .live-detail { flex: 0 0 auto; max-height: none; overflow: visible; }
 .live-map-expand { position: absolute; top: 12px; right: 12px; z-index: 500; min-height: 42px; box-shadow: var(--shadow-control); }
 .live-workspace[data-fullscreen="true"] { position: fixed; inset: 0; z-index: 1400; display: grid; grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 0; width: 100%; height: 100dvh; overflow: hidden; background: var(--color-surface); }
 .live-fullscreen-header { grid-area: 1 / 1; display: flex; min-height: 68px; align-items: center; justify-content: space-between; gap: 12px; padding: max(12px,env(safe-area-inset-top)) 140px 12px max(18px,env(safe-area-inset-left)); border-bottom: 1px solid var(--color-border); background: var(--color-surface); z-index: 1000; }

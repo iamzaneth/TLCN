@@ -1,23 +1,19 @@
 import type { ConcentrationScale, Pollutant } from '../dashboard/types'
 import { METRIC_META } from '../dashboard/model/dashboardSelectors'
+import { AQI_BANDS, aqiBand } from '../../shared/aqiPalette'
 
 export type MapMetric = 'aqi' | Pollutant
 export const MAP_METRIC_LABELS: Record<MapMetric, string> = { aqi: 'AQI', ...Object.fromEntries(Object.entries(METRIC_META).map(([key, metric]) => [key, metric.label])) } as Record<MapMetric, string>
 export interface MapColorScale { breakpoints: number[]; colors: string[]; labels: string[]; ranges: string[] }
 const AQI_SCALE: MapColorScale = {
-  breakpoints: [50, 100, 150, 200, 300],
-  // VN_AQI 1459 table 1 RGB colors.
-  colors: ['#00e400', '#ffff00', '#ff7e00', '#ff0000', '#8f3f97', '#7e0023'],
-  labels: ['Tốt', 'Trung bình', 'Kém', 'Xấu', 'Rất xấu', 'Nguy hại'],
-  ranges: ['≤ 50', '> 50–100', '> 100–150', '> 150–200', '> 200–300', '> 300'],
+  breakpoints: AQI_BANDS.slice(0, -1).map(band => band.maximum),
+  colors: AQI_BANDS.map(band => band.background),
+  labels: AQI_BANDS.map(band => band.label),
+  ranges: AQI_BANDS.map(band => band.range),
 }
-// Darker companion colors keep AQI text readable on light cards and tooltips.
-const AQI_TEXT_COLORS = ['#15803d', '#526b0c', '#866000', '#b45309', '#c62828', '#991b1b']
 export function aqiLevel(value: number | null | undefined) {
-  if (value == null || !Number.isFinite(value) || value < 0) return null
-  const found = AQI_SCALE.breakpoints.findIndex((cut) => value <= cut)
-  const index = found < 0 ? AQI_SCALE.breakpoints.length : found
-  return { foreground: index >= 3 ? '#fff' : '#111', color: AQI_SCALE.colors[index], textColor: AQI_TEXT_COLORS[index], label: AQI_SCALE.labels[index] }
+  const band = aqiBand(value)
+  return band ? { foreground: band.foreground, color: band.background, textColor: band.textColor, label: band.label } : null
 }
 const format = (value: number, metric: MapMetric) => value.toLocaleString('vi-VN', { maximumFractionDigits: metric === 'co' ? 3 : 1 })
 export function getMapColorScale(metric: MapMetric, scale?: ConcentrationScale | null): MapColorScale | null {

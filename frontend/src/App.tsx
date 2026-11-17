@@ -1,26 +1,29 @@
-import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react'
+import { lazy, useEffect, useSyncExternalStore } from 'react'
 import { useAuth } from './auth/AuthProvider'
 import { AuthPage } from './auth/AuthPages'
 import { PageLoading } from './components/ui/PageLoading'
+import { installClientNavigation, navigateTo } from './services/navigation'
+import { RetainedRoutes } from './components/RetainedRoutes'
+import { subscribeWorkspaceRoute } from './services/workspaceActivity'
 
 const DashboardModes = lazy(() => import('./features/live/DashboardModes').then(m => ({ default: m.DashboardModes })))
 const ProvinceDetail = lazy(() => import('./pages/ProvinceDetail'))
 const StationDetail = lazy(() => import('./pages/StationDetail'))
-const AdminEmissions = lazy(() => import('./pages/admin/AdminEmissions'))
+const AdminWorkspace = lazy(() => import('./pages/admin/AdminWorkspace'))
 const ExpertBrowsing = lazy(() => import('./features/expert/ExpertBrowsing'))
 const ExpertWorkspace = lazy(() => import('./features/expert/ExpertWorkspace'))
-const AdminOperations = lazy(() => import('./pages/admin/AdminOperations'))
 
 const ExceedanceDashboard = lazy(() => import('./features/exceedances/ExceedanceDashboard'))
 
-function dashboardForPath(pathname: string) {
+function dashboardForPath(route: string, identity: string) {
+  const url = new URL(route, location.origin), pathname = url.pathname
   const path = pathname.replace(/\/+$/, '') || '/'
   const province = path.match(/^\/(?:(admin)\/)?province\/([a-zA-Z0-9_-]+)$/)
-  if (province) return <ProvinceDetail role={province[1] ?? 'user'} code={province[2]} />
+  if (province) return <ProvinceDetail key={path} role={province[1] ?? 'user'} code={province[2]} />
   const station = path.match(/^\/(?:(admin)\/)?station$/)
-  if (station) return <StationDetail role={station[1] ?? 'user'} />
+  if (station) return <StationDetail key={path} role={station[1] ?? 'user'} />
   if (path === '/admin/exceedances') return <ExceedanceDashboard admin />
-  if (path === '/admin') return <DashboardModes admin />
+  if (['/admin', '/admin/emissions', '/admin/operations'].includes(path)) return <AdminWorkspace key={identity} path={path} />
   if (path === '/') return <DashboardModes />
   if (path === '/expert/live') return <ExpertBrowsing mode="live" />
   if (path === '/expert/history') return <ExpertBrowsing mode="history" />
@@ -28,8 +31,6 @@ function dashboardForPath(pathname: string) {
   const expertProvince = path.match(/^\/expert\/province\/([a-zA-Z0-9_-]+)$/)
   if (expertProvince) return <ExpertBrowsing mode="province" code={expertProvince[1]} />
   if (path === '/expert' || path.startsWith('/expert/')) return <ExpertWorkspace />
-  if (path === '/admin/emissions') return <AdminEmissions />
-  if (path === '/admin/operations') return <AdminOperations />
   return (
     <main className="mx-auto grid min-h-screen max-w-xl place-content-center gap-4 px-6 text-center">
       <h1 className="text-2xl font-semibold text-heading">Không tìm thấy trang</h1>
@@ -43,13 +44,14 @@ function dashboardForPath(pathname: string) {
 }
 
 function LoginRedirect() {
-  useEffect(() => { window.location.replace('/login') }, [])
+  useEffect(() => { navigateTo('/login', true) }, [])
   return <PageLoading message="Đang chuyển đến trang đăng nhập…" />
 }
 
-const subscribe = (listener: () => void) => { window.addEventListener('popstate', listener); return () => window.removeEventListener('popstate', listener) }
 export default function App() {
-  const pathname = useSyncExternalStore(subscribe, () => window.location.pathname, () => '/')
+  const route = useSyncExternalStore(subscribeWorkspaceRoute, () => window.location.pathname + window.location.search, () => '/')
+  const pathname = route.split('?')[0]
+  useEffect(() => installClientNavigation(), [])
   const auth = useAuth()
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path === '/login') return <AuthPage />
@@ -57,13 +59,6 @@ export default function App() {
   if (required && auth.loading) return <PageLoading message="Đang khôi phục phiên đăng nhập…" />
   if (required && !auth.isAuthenticated) return <LoginRedirect />
   if (required && (auth.role === 'user' || (required === 'admin' && auth.role !== 'admin'))) return <main className="p-8"><h1>403 — Không có quyền truy cập</h1><a className="text-accent underline" href="/">Về trang chủ</a></main>
-  return (<>
-    <Suspense
-      fallback={
-        <PageLoading message="Đang tải dashboard…" />
-      }
-    >
-      {dashboardForPath(pathname)}
-    </Suspense></>
-  )
+  const identity = `${auth.user?.id ?? ''}:${auth.role ?? ''}`
+  return <RetainedRoutes key={identity} route={route} render={url => dashboardForPath(url, identity)} />
 }

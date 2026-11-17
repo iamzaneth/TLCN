@@ -113,8 +113,8 @@ export async function withComparison<T extends DashboardData>(
   return { ...data, comparisonTrendRecords: comparison.dashboardTrendRecords }
 }
 
-export function scopeFromURL(): Partial<DashboardFiltersValue> {
-  const p = new URLSearchParams(window.location.search)
+export function scopeFromURL(search = window.location.search): Partial<DashboardFiltersValue> {
+  const p = new URLSearchParams(search)
   return { source: p.get('source') || undefined, compatibilityId: p.get('compatibility_id') || undefined,
     timelineId: p.get('timeline_id') || undefined, methodVersion: p.get('method_version') || undefined }
 }

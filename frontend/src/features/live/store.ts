@@ -25,6 +25,7 @@ export class LiveStore {
   private retry?: ReturnType<typeof setTimeout>
   private reconcileAttempts = 0
   private trailing = false
+  private trailingForce = false
   private running = false
   private transport: LiveTransport
   private pollMs: number
@@ -42,18 +43,19 @@ export class LiveStore {
   }
   refresh = (force = true) => {
     if (!this.running || !this.transport.visible()) return
-    if (this.controller) { this.trailing = true; return }
+    if (this.controller) { this.trailing = true; this.trailingForce ||= force; return }
     if (this.state.locations.length) this.update({ locations: ageLocations(this.state.locations) })
     const controller = new AbortController()
     this.controller = controller
     this.transport.load(controller.signal, force).then(result => {
       if (!controller.signal.aborted && this.running) {
-        this.update({ locations: ageLocations(result.locations), cache: result.cache, summary: result.summary, providers: result.providers ?? [], generated: result.generated_at_utc, loading: false, error: null })
+        const loading = !result.locations.length && Object.values(result.cache ?? {}).some(c => c.state === 'loading' || c.state === 'cold')
+        this.update({ locations: ageLocations(result.locations), cache: result.cache, summary: result.summary, providers: result.providers ?? [], generated: result.generated_at_utc, loading, error: null })
         clearTimeout(this.retry)
         // A direct browser subscription may beat the worker refresh. Follow a
         // pending generation briefly; the relay also sends a post-publish hint.
-        if (Object.values(result.cache ?? {}).some(c => c.state === 'refreshing' || c.state === 'loading' || c.revalidation_pending) && this.reconcileAttempts++ < 15) {
-          this.retry = setTimeout(() => this.refresh(false), 1000)
+        if (Object.values(result.cache ?? {}).some(c => c.state === 'refreshing' || c.state === 'loading' || c.revalidation_pending) && this.reconcileAttempts++ < 30) {
+          this.retry = setTimeout(() => this.refresh(false), Math.min(1000 * 2 ** Math.floor((this.reconcileAttempts - 1) / 5), 5000))
         } else this.reconcileAttempts = 0
       }
     }).catch(error => {
@@ -61,7 +63,7 @@ export class LiveStore {
     }).finally(() => {
       if (this.controller === controller) {
         this.controller = undefined
-        if (this.trailing && this.running) { this.trailing = false; this.refresh() }
+        if (this.trailing && this.running) { const force = this.trailingForce; this.trailing = this.trailingForce = false; this.refresh(force) }
       }
     })
   }
@@ -90,11 +92,11 @@ export class LiveStore {
     if (this.transport.visible()) { this.refresh(false); this.open() }
     else this.update({ connection: 'paused' })
     // Anti-entropy reconciliation also covers missed/duplicated events and ages cached data.
-    this.poll = setInterval(() => this.refresh(), this.pollMs)
+    this.poll = setInterval(() => this.refresh(false), this.pollMs)
   }
   private stop() {
     this.running = false
-    this.controller?.abort(); this.controller = undefined; this.trailing = false
+    this.controller?.abort(); this.controller = undefined; this.trailing = this.trailingForce = false; this.reconcileAttempts = 0
     this.disconnect?.(); this.disconnect = undefined; this.unwatch?.(); this.unnetwork?.()
     clearInterval(this.poll); clearTimeout(this.retry); clearTimeout(this.debounce); this.debounce = undefined
   }

@@ -1,18 +1,20 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import { goldRead } from '../dashboard/api/goldApi'
+import { useWorkspaceActive, useWorkspaceRoute } from '../../services/workspaceActivity'
 import { displayValue, localTime } from './model'
 import { utcInput, vietnamInput } from '../../utils/dates'
 interface Scope { compatibility_id: string; method_version: string; start: string; end: string; withdrawn?: boolean; series: { source_system: string; series_id: string; applicability_profile: string }[] }
 interface Catalog { published_timeline_id: string; segments: Scope[] }
 interface History { published_timeline_id: string; published_release_ids: string[]; missing_scopes: unknown[]; next_cursor: string | null; rows: { series_id: string; location_id: string; source: string; provider_aqi: number | null; sub_index: number | null; provider_aqi_scheme: string; observation_time: string | null; hour_start_utc: string | null; aqi_date_local?: string; pollutant: string }[] }
-const subscribe = (listener: () => void) => { window.addEventListener('expert:scope', listener); window.addEventListener('popstate', listener); return () => { window.removeEventListener('expert:scope', listener); window.removeEventListener('popstate', listener) } }
 function scopeSelection(value: string) {
   try { const row = JSON.parse(value); if (row && ['waqi', 'api_ninjas'].includes(row.source) && ['series_id', 'method_version', 'applicability_profile', 'compatibility_id'].every(k => typeof row[k] === 'string')) return JSON.stringify({ source: row.source, series_id: row.series_id, method_version: row.method_version, applicability_profile: row.applicability_profile, compatibility_id: row.compatibility_id }) } catch {/* Invalid shared selection is ignored. */ }
   return ''
 }
 function validBound(value: string | null) { if (!value) return ''; const normalized = /[Zz]|[+-]\d{2}:\d{2}$/.test(value) ? value : value + 'Z'; return Number.isFinite(Date.parse(normalized)) ? new Date(normalized).toISOString() : '' }
 export function ProviderHistory({ expert = false }: { expert?: boolean }) {
-  const search = useSyncExternalStore(subscribe, () => window.location.search, () => ''), initial = new URLSearchParams(search)
+  const active = useWorkspaceActive()
+  const route = useWorkspaceRoute(), routeURL = new URL(route, location.origin), search = routeURL.search, initial = new URLSearchParams(search)
+  const pathname = routeURL.pathname
   const [open, setOpen] = useState(expert)
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [selection, setSelection] = useState(() => expert ? scopeSelection(initial.get('provider_scope') ?? '') : '')
@@ -37,25 +39,25 @@ export function ProviderHistory({ expert = false }: { expert?: boolean }) {
   if (cursor) params.set('cursor', cursor)
   const key = params.toString()
   const clearPage = () => setPaging({ province, cursor: '', previous: [] })
-  useEffect(() => { if (!expert) return; const restore = () => { const p = new URLSearchParams(location.search); setSelection(scopeSelection(p.get('provider_scope') ?? '')); setPollutant(['pm25', 'pm10', 'o3', 'no2', 'so2', 'co'].includes(p.get('provider_metric') ?? '') ? p.get('provider_metric')! : 'pm25'); setStart(validBound(p.get('provider_start'))); setEnd(validBound(p.get('provider_end'))); setPaging({ province: p.get('provinceCode'), cursor: '', previous: [] }) }; window.addEventListener('popstate', restore); return () => window.removeEventListener('popstate', restore) }, [expert])
+  useEffect(() => { if (!expert) return; const restore = () => { if (location.pathname !== pathname) return; const p = new URLSearchParams(location.search); setSelection(scopeSelection(p.get('provider_scope') ?? '')); setPollutant(['pm25', 'pm10', 'o3', 'no2', 'so2', 'co'].includes(p.get('provider_metric') ?? '') ? p.get('provider_metric')! : 'pm25'); setStart(validBound(p.get('provider_start'))); setEnd(validBound(p.get('provider_end'))); setPaging({ province: p.get('provinceCode'), cursor: '', previous: [] }) }; window.addEventListener('popstate', restore); return () => window.removeEventListener('popstate', restore) }, [expert, pathname])
   useEffect(() => {
-    if (!open) return
+    if (!open || !active) return
     const controller = new AbortController()
     goldRead('provider/history/catalog', controller.signal).then(data => { if (!controller.signal.aborted) { setCatalog(data as Catalog); setError(null) } }, () => { if (!controller.signal.aborted) setError('Chưa tải được danh sách lịch sử trạm.') })
     return () => controller.abort()
-  }, [open, attempt])
+  }, [open, attempt, active])
   useEffect(() => {
-    if (!open || !catalog || !selected || invalidRange) return
+    if (!open || !catalog || !selected || invalidRange || !active) return
     const controller = new AbortController()
     goldRead(`provider/history?${key}`, controller.signal).then(data => { if (!controller.signal.aborted) { setResult({ key, data: data as History }); setError(null) } }, () => { if (!controller.signal.aborted) { setResult(null); setError('Chưa tải được lịch sử đã chọn. Hãy thử lại hoặc thu hẹp khoảng thời gian.') } })
     return () => controller.abort()
-  }, [open, catalog, selected, key, invalidRange, attempt])
+  }, [open, catalog, selected, key, invalidRange, attempt, active])
   useEffect(() => {
-    if (!expert) return
+    if (!expert || !active) return
     const url = new URL(window.location.href)
     for (const [key, value] of Object.entries({ provider_scope: selection, provider_metric: pollutant, provider_start: start, provider_end: end })) { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key) }
     if (url.search !== window.location.search) { window.history.replaceState(null, '', url.pathname + url.search); window.dispatchEvent(new Event('expert:scope')) }
-  }, [expert, selection, pollutant, start, end])
+  }, [expert, selection, pollutant, start, end, active])
   const data = result?.key === key && !invalidRange ? result.data : null
   const download = () => {
     if (!data) return

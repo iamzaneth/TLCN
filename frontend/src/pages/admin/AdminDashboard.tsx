@@ -1,3 +1,4 @@
+import { useWorkspaceSearch } from '../../services/workspaceActivity'
 import { AccountBar } from '../../auth/AccountBar'
 import { InitialPageLoading } from '../../components/ui/PageLoading'
 import { ProvinceCalendarPreview } from '../../features/dashboard/components/ProvinceCalendarPreview'
@@ -26,7 +27,8 @@ import { GoldAnalyticsPanel } from '../../features/dashboard/components/GoldAnal
 import { AdminNavigation } from './AdminNavigation'
 
 export function AdminDashboard() {
-  const [selection, setFilters] = useState<Partial<DashboardFiltersValue>>(scopeFromURL)
+  const search = useWorkspaceSearch()
+  const [selection, setFilters] = useState<Partial<DashboardFiltersValue>>(() => scopeFromURL(search))
   const query = temporalQuery(selection)
   const { data, loading, error, retry, comparisonLoading, comparisonError } = useAdminDashboardData(query)
   const dataReady = Boolean(data) && !loading && !error

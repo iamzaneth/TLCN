@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { LiveLocation } from './types'
 import type { ExplorerProvince } from './locationGroups'
 import { sourceName } from '../emissions/presentation'
+import { readJSON } from '../../services/requests'
 
 export type ClimateTraceSource = { source_id: string; sector: string; subsector: string; quantity: number | null; unit: string | null; unit_status?: string; latitude: number; longitude: number; distance_km?: number; location_recorded_from_year: number; period_status: string; province_name?: string | null }
 type Result = { release_id: string; records: number; records_without_position_national?: number | null; national_records?: number; position_coverage: string; note: string; rows: ClimateTraceSource[] }
@@ -26,10 +27,7 @@ export function EmissionContextPanel({ location, province, onLayer }: Props) {
   const queryKey = useMemo(() => `${location?.id ?? ''}/${provinceCode ?? ''}/${pollutant}/${year}/${sector}/${radius}`, [location?.id, provinceCode, pollutant, year, sector, radius])
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/public/emissions/catalog', { signal: controller.signal }).then(response => {
-      if (!response.ok) throw new Error()
-      return response.json() as Promise<Catalog>
-    }).then(data => { if (!controller.signal.aborted) { setCatalog(data); setCatalogError(false) } }).catch(() => { if (!controller.signal.aborted) setCatalogError(true) })
+    readJSON<Catalog>('/api/public/emissions/catalog', { signal: controller.signal }).then(data => { if (!controller.signal.aborted) { setCatalog(data); setCatalogError(false) } }).catch(() => { if (!controller.signal.aborted) setCatalogError(true) })
     return () => controller.abort()
   }, [attempt])
   useEffect(() => {

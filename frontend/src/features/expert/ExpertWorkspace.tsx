@@ -6,9 +6,13 @@ import { PageLoading } from '../../components/ui/PageLoading'
 import { ExpertShell } from './ExpertShell'
 import { expertNavigation } from './navigation'
 import { num, metricName as label } from './formatting'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { authenticatedFetch } from '../../auth/client'
-import type { Analysis, Catalog, Config } from './types'
+import { readJSON } from '../../services/requests'
+import { onDataScopeChange, protectedDataScope } from '../../auth/dataScope'
+import { useWorkspaceActive, useWorkspaceRoute } from '../../services/workspaceActivity'
+import { scatterPoints } from './seriesGeometry'
+import type { Analysis, Catalog, Config, Series } from './types'
 import { CorrelationMatrix, DifferenceMap, Distribution, LineChart, Scatter, Seasonality } from './ExpertCharts'
 import './expert.css'
 const modules = [
@@ -23,19 +27,37 @@ const modules = [
 ] as const
 function download(name: string, body: string, type: string) { const url = URL.createObjectURL(new Blob([body], { type })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) }
 function csvCell(v: unknown) { let s = v == null ? '' : String(v); if (/^[-=+@]/.test(s) && typeof v !== 'number') s = "'" + s; return '"' + s.replaceAll('"', '""') + '"' }
-async function read<T>(path: string, signal: AbortSignal, body?: Config): Promise<T> { const response = await authenticatedFetch(`/api/expert/${path}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]), ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) }); if (!response.ok) { const json = await response.json().catch(() => null); throw new Error(response.status === 401 ? 'Phiên đã hết hạn. Vui lòng đăng nhập lại.' : response.status === 403 ? 'Bạn không có quyền phân tích chuyên gia.' : typeof json?.detail === 'string' ? json.detail : 'Không tải được dữ liệu đã công bố. Kiểm tra nguồn và thử lại.') } return response.json() }
-const subscribe = (listener: () => void) => { window.addEventListener('popstate', listener); return () => window.removeEventListener('popstate', listener) }
+async function read<T>(path: string, signal: AbortSignal, body?: Config): Promise<T> {
+  if (!body) return readJSON<T>(`/api/expert/${path}`, { signal })
+  const scope = protectedDataScope()
+  const response = await authenticatedFetch(`/api/expert/${path}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]), method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  if (!response.ok) { const json = await response.json().catch(() => null); throw new Error(response.status === 401 ? 'Phiên đã hết hạn. Vui lòng đăng nhập lại.' : response.status === 403 ? 'Bạn không có quyền phân tích chuyên gia.' : typeof json?.detail === 'string' ? json.detail : 'Không tải được dữ liệu đã công bố. Kiểm tra nguồn và thử lại.') }
+  const data = await response.json()
+  if (protectedDataScope() !== scope) throw new DOMException('Phiên đã thay đổi.', 'AbortError')
+  return data
+}
+const analysisResults = new Map<string, Analysis>()
+onDataScopeChange(() => analysisResults.clear())
+function remember(data: Analysis) {
+  const key = JSON.stringify(data.query)
+  analysisResults.delete(key); analysisResults.set(key, data)
+  if (analysisResults.size > 8) analysisResults.delete(analysisResults.keys().next().value!)
+}
 export default function ExpertWorkspace() {
-  const url = useSyncExternalStore(subscribe, () => location.pathname + location.search, () => '/expert')
-  const module = location.pathname.replace(/\/+$/, '').split('/')[2] ?? '', current = modules.find(m => m[0] === module)
+  const active = useWorkspaceActive(), url = useWorkspaceRoute()
+  const routeURL = new URL(url, location.origin), search = routeURL.search
+  const module = routeURL.pathname.replace(/\/+$/, '').split('/')[2] ?? '', current = modules.find(m => m[0] === module)
   const needsCatalog = module !== 'standards'
-  const cache = useRef(new Map<string, Analysis>())
+  const cache = useRef(analysisResults)
   const [method, setMethod] = useState<'pearson' | 'spearman'>('pearson'), [sort, setSort] = useState<'date' | 'value' | 'name'>('date'), [descending, setDescending] = useState(false)
   const [catalog, setCatalog] = useState<Catalog | null>(null), [draft, setDraft] = useState<Config | null>(null), [result, setResult] = useState<Analysis | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(false), [attempt, setAttempt] = useState(0), [displayMetric, setDisplayMetric] = useState(''), [selectedPair, setSelectedPair] = useState(''), [rolling, setRolling] = useState(false), [page, setPage] = useState(0), [notice, setNotice] = useState('')
+  const [correlationFailure, setCorrelationFailure] = useState<{ query: Config; attempt: number; message: string } | null>(null), [correlationAttempt, setCorrelationAttempt] = useState(0)
+  const routeRef = useRef(url)
+  useEffect(() => { routeRef.current = url }, [url])
   const request = useRef<AbortController | null>(null), chart = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (!needsCatalog) return; const controller = new AbortController(); read<Catalog>('catalog', controller.signal).then(c => { setCatalog(c); setDraft(restoreConfig(c, location.search)); setError('') }).catch(e => { if (!controller.signal.aborted) setError(String(e.message)) }); return () => controller.abort() }, [attempt, needsCatalog])
-  useEffect(() => () => request.current?.abort(), [])
-  const previousSearch = useRef(location.search)
+  useEffect(() => { if (!needsCatalog) return; const controller = new AbortController(); read<Catalog>('catalog', controller.signal).then(c => { if (controller.signal.aborted) return; const restored = restoreConfig(c, new URL(routeRef.current, location.origin).search); setCatalog(c); setDraft(restored); setResult(cache.current.get(JSON.stringify(restored)) ?? null); setError('') }).catch(e => { if (!controller.signal.aborted) setError(String(e.message)) }); return () => controller.abort() }, [attempt, needsCatalog])
+  useEffect(() => () => request.current?.abort(), [active])
+  const previousSearch = useRef(search)
   useEffect(() => {
     const search = new URL(url, location.origin).search
     if (!catalog || previousSearch.current === search) return
@@ -45,24 +67,45 @@ export default function ExpertWorkspace() {
     setDraft(restored); setResult(cache.current.get(JSON.stringify(restored)) ?? null); setPage(0)
   }, [url, catalog])
 
-  const dirty = !!(draft && result && JSON.stringify(draft) !== JSON.stringify(result.query)), all = result?.series ?? [], metric = all.some(s => s.metric === displayMetric) ? displayMetric : result?.query.metrics[0] ?? '', series = all.filter(s => s.metric === metric), pairs = result?.correlations ?? [], pair = pairs.find(p => `${p.location}:${p.x}:${p.y}` === selectedPair) ?? pairs[0]
+  const dirty = !!(draft && result && JSON.stringify(draft) !== JSON.stringify(result.query))
+  const all = useMemo(() => result?.series ?? [], [result])
+  const metric = all.some(s => s.metric === displayMetric) ? displayMetric : result?.query.metrics[0] ?? ''
+  const series = useMemo(() => all.filter(s => s.metric === metric), [all, metric])
+  const seriesByMetric = useMemo(() => all.reduce<Record<string, Series[]>>((groups, s) => { (groups[s.metric] ??= []).push(s); return groups }, {}), [all])
+  const pairs = result?.correlations ?? [], selected = pairs.find(p => `${p.location}:${p.x}:${p.y}` === selectedPair) ?? pairs[0]
+  const pair = useMemo(() => {
+    if (!selected || result?.view !== 'correlation') return selected
+    const a = all.find(s => s.location === selected.location && s.metric === selected.x)
+    const b = all.find(s => s.location === selected.location && s.metric === selected.y)
+    return { ...selected, pairs: a && b ? scatterPoints(a.points, b.points) : [] }
+  }, [selected, all, result?.view])
+  const correlationError = correlationFailure?.query === result?.query && correlationFailure?.attempt === correlationAttempt ? correlationFailure.message : ''
+  const correlationLoading = module === 'correlation' && result?.view === 'series' && !loading && !correlationError
+  useEffect(() => {
+    if (!active || module !== 'correlation' || !result || result.view !== 'series' || loading) return
+    const controller = new AbortController()
+    read<Analysis>('analysis?view=correlation', controller.signal, result.query).then(data => {
+      if (controller.signal.aborted) return
+      remember(data); setResult(data)
+    }).catch(e => { if (!controller.signal.aborted) setCorrelationFailure({ query: result.query, attempt: correlationAttempt, message: e instanceof Error ? e.message : 'Không tải được tương quan.' }) })
+    return () => controller.abort()
+  }, [module, result, loading, correlationAttempt, active])
   const apply = async () => {
     if (!draft) return
     const applied = structuredClone(draft)
     request.current?.abort(); const controller = new AbortController(); request.current = controller; setLoading(true); setError('')
     try {
-      const data = await read<Analysis>('analysis', controller.signal, applied)
+      const data = await read<Analysis>(`analysis?view=${module === 'correlation' ? 'correlation' : 'series'}`, controller.signal, applied)
       if (controller.signal.aborted) return
       setResult(data); setPage(0); setDisplayMetric(data.query.metrics[0]); setNotice('')
-      const key = JSON.stringify(data.query); cache.current.set(key, data)
-      if (cache.current.size > 8) cache.current.delete(cache.current.keys().next().value!)
+      remember(data)
       const next = configSearch(data.query)
       if (location.search !== next) { previousSearch.current = next; history.pushState(null, '', location.pathname + next); window.dispatchEvent(new PopStateEvent('popstate')) }
       window.dispatchEvent(new Event('expert:scope'))
     } catch (e) { if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'Không tải được phân tích.') }
-    finally { if (!controller.signal.aborted) setLoading(false) }
+    finally { if (request.current === controller) setLoading(false) }
   }
-  const href = (slug: string) => expertNavigation(slug, location.search)
+  const href = (slug: string) => expertNavigation(slug, search)
   const csv = () => { if (!result) return; const rows: unknown[][] = [['metadata', JSON.stringify(result.metadata)], ['configuration', JSON.stringify(result.query)], ['limitations', result.limitations.join(' ')], ['location', 'name', 'metric', 'unit', 'month', 'value', 'rolling', 'eligible', 'timezone', 'source', 'timeline', 'method']]; for (const s of all) for (const p of s.points) rows.push([s.location, s.name, s.metric, s.unit, p.date, p.value, p.rolling, s.eligible, result.metadata.timezone, result.metadata.source, result.metadata.timeline, result.metadata.method]); download(`expert-${new Date().toISOString().replaceAll(':', '-')}.csv`, '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8') }
   const svg = () => { const source = chart.current?.querySelector('svg'); if (!source || !result) return; const clone = source.cloneNode(true) as SVGElement; clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata'); metadata.textContent = JSON.stringify({ metadata: result.metadata, query: result.query, limitations: result.limitations }); clone.prepend(metadata); download(`expert-${module || 'workspace'}-${Date.now()}.svg`, new XMLSerializer().serializeToString(clone), 'image/svg+xml') }
   const records = useMemo(() => series.flatMap(s => s.points.map(p => ({ ...p, series: s }))).sort((a, b) => { const delta = sort === 'date' ? a.date.localeCompare(b.date) : sort === 'name' ? a.series.name.localeCompare(b.series.name, 'vi') : a.value === null ? b.value === null ? 0 : 1 : b.value === null ? -1 : a.value - b.value; return descending ? -delta : delta }), [series, sort, descending])
@@ -81,7 +124,7 @@ export default function ExpertWorkspace() {
         {module !== 'standards' && <button type="button" onClick={() => document.getElementById('expert-filters')?.scrollIntoView({ behavior: 'smooth' })}>Cấu hình phân tích ↓</button>}
       </div>
       {!module && catalog && <ExpertOverview catalog={catalog} />}
-      {new URLSearchParams(location.search).get('from_history') === '1' && <p className="ex-notice">Đã chuyển bộ lọc lịch sử CAMS sang phân tích tháng. Khoảng tra cứu được mở rộng ra đầy đủ các tháng liên quan; đây là cấu hình chờ áp dụng, không phải kết quả giờ/ngày. Nếu tra cứu toàn quốc, hãy chọn 1–8 tỉnh để phân tích. Chọn thêm biến nếu cần và bấm “Phân tích dữ liệu”.</p>}
+      {new URLSearchParams(search).get('from_history') === '1' && <p className="ex-notice">Đã chuyển bộ lọc lịch sử CAMS sang phân tích tháng. Khoảng tra cứu được mở rộng ra đầy đủ các tháng liên quan; đây là cấu hình chờ áp dụng, không phải kết quả giờ/ngày. Nếu tra cứu toàn quốc, hãy chọn 1–8 tỉnh để phân tích. Chọn thêm biến nếu cần và bấm “Phân tích dữ liệu”.</p>}
       {needsCatalog && error && <div className="ex-error" role="alert">
         <p>{error}</p>{!catalog ? <button onClick={() => setAttempt(a => a + 1)}>Thử tải catalog lại</button> : <button onClick={() => void apply()}>Thử phân tích lại</button>}</div>}
       {needsCatalog && !catalog && !error && <PageLoading overlay message="Đang tải danh mục dữ liệu đã công bố…" />}
@@ -93,7 +136,7 @@ export default function ExpertWorkspace() {
         <p>Chọn tỉnh, chỉ số, khoảng tháng và bấm “Phân tích dữ liệu”. Kết quả chỉ xuất hiện khi truy vấn dữ liệu thực thành công.</p>
       </section>}
       {result && module !== 'standards' && <>
-        <nav className="ex-workflow" aria-label="Tiếp tục phân tích">{modules.slice(1, 7).filter(([slug]) => slug !== module).map(([slug, name]) => <a key={slug} href={href(slug)} onClick={e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; e.preventDefault(); history.pushState(null, '', href(slug)); window.dispatchEvent(new PopStateEvent('popstate')) }}>{name} →</a>)}</nav>
+        <nav className="ex-workflow" aria-label="Tiếp tục phân tích">{modules.slice(1, 7).filter(([slug]) => slug !== module).map(([slug, name]) => <a key={slug} href={href(slug)}>{name} →</a>)}</nav>
         <section className="ex-result-bar">
           <div>
             <p className="ex-eyebrow">KẾT QUẢ ĐÃ ÁP DỤNG</p>
@@ -124,7 +167,7 @@ export default function ExpertWorkspace() {
           </div>
           {(!module || module === 'timeseries') && <label className="ex-toggle">
             <input type="checkbox" checked={rolling} onChange={e => setRolling(e.target.checked)} />Trung bình trượt {result.query.rolling_window} tháng</label>}
-          <div ref={chart}>{(!module || module === 'timeseries') && <div className="ex-small-multiples">{result.query.metrics.map(m => <div key={m}><h3>{label(m)} · {result.metadata.metrics[m]?.unit}</h3><LineChart key={JSON.stringify(result.query) + m} series={all.filter(s => s.metric === m)} rolling={rolling} /></div>)}</div>}
+          <div ref={chart}>{(!module || module === 'timeseries') && <div className="ex-small-multiples">{result.query.metrics.map(m => <div key={m}><h3>{label(m)} · {result.metadata.metrics[m]?.unit}</h3><LineChart key={JSON.stringify(result.query) + m} series={seriesByMetric[m] ?? []} rolling={rolling} /></div>)}</div>}
             {module === 'distribution' && <Distribution series={series} />}
             {module === 'seasonality' && <Seasonality series={series} config={result.query} />}
             {module === 'availability' && <Seasonality series={series} config={result.query} coverage />}
@@ -133,6 +176,8 @@ export default function ExpertWorkspace() {
               <p className="ex-note">Năm {result.query.comparison_year} so với {Number(result.query.comparison_year) - 1}; chỉ so cùng các tháng lịch. Cả hai năm phải nằm trong khoảng truy vấn.</p>
             </>}
             {module === 'correlation' && <>
+              {correlationLoading && <p role="status" className="ex-notice">Đang tính tương quan cho các chuỗi đã áp dụng…</p>}
+              {correlationError && <div role="alert" className="ex-error"><p>{correlationError}</p><button onClick={() => setCorrelationAttempt(n => n + 1)}>Thử tải tương quan lại</button></div>}
               <div className="ex-chart-toolbar"><label>Hệ số<select aria-label="Hệ số" value={method} onChange={e => setMethod(e.target.value as typeof method)}><option value="pearson">Pearson r</option><option value="spearman">Spearman ρ</option></select></label><span>Ngưỡng ≥ {result.query.min_pairs} cặp tháng hợp lệ</span></div><CorrelationMatrix result={result} onSelect={setSelectedPair} method={method} selected={pair ? `${pair.location}:${pair.x}:${pair.y}` : ''} />
               <div className="ex-scroll">
                 <table>
@@ -159,7 +204,7 @@ export default function ExpertWorkspace() {
                       <td>{p.reason ?? 'Đủ điều kiện'}</td>
                     </tr>)}</tbody>
                 </table>
-              </div>{!pairs.length && <p className="ex-empty">Chọn ít nhất hai biến để ghép cặp.</p>}
+              </div>{!pairs.length && !correlationLoading && !correlationError && <p className="ex-empty">Chọn ít nhất hai biến để ghép cặp.</p>}
               {pair && <a className="ex-context-link" href={'/expert/timeseries' + configSearch({ ...result.query, locations: [pair.location], metrics: [pair.x, pair.y] })}>Chuỗi thời gian cặp biến này →</a>}{pair && <h3>{catalog?.locations.find(p => p.code === pair.location)?.name} · X: {label(pair.x)} ({result.metadata.metrics[pair.x].unit}) · Y: {label(pair.y)} ({result.metadata.metrics[pair.y].unit}) · n={pair.n}</h3>}<Scatter key={pair ? `${pair.location}:${pair.x}:${pair.y}` : 'empty'} pair={pair} units={result.metadata.metrics} />{pair && <p className="ex-note">{method === 'pearson' ? 'Pearson r' : 'Spearman ρ'}: {num(pair[method])} · n={pair.n} · {pair.reason ?? 'Đủ điều kiện'}</p>}
               <p className="ex-note">Ghép chính xác cùng tỉnh và tháng, loại cặp thiếu. Tương quan không chứng minh quan hệ nhân quả; mùa vụ có thể ảnh hưởng hệ số.</p>
             </>}</div>

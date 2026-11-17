@@ -1,3 +1,4 @@
+import { useWorkspaceActive } from '../../../services/workspaceActivity'
 import { metricCategory } from '../model/dashboardSelectors'
 import { RESOLUTION_OPTIONS } from '../model/resolution'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -27,12 +28,14 @@ interface DashboardFiltersProps {
 }
 
 export function DashboardFilters({ variant = 'admin', years, pollutantOptions, dataReady = true, loading = false, metadata, value, provinces, sectors = [], onChange, onReset, onRetry }: DashboardFiltersProps) {
+  const active = useWorkspaceActive()
   const sentinel = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLElement>(null)
   const controlsId = useId()
   const [stuck, setStuck] = useState(false)
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
+    if (!active) return
     const observer = new IntersectionObserver(([entry]) => {
       const next = !entry.isIntersecting && entry.boundingClientRect.top < 12
       setStuck(next)
@@ -40,14 +43,15 @@ export function DashboardFilters({ variant = 'admin', years, pollutantOptions, d
     }, { rootMargin: '-12px 0px 0px 0px', threshold: 0 })
     if (sentinel.current) observer.observe(sentinel.current)
     return () => observer.disconnect()
-  }, [])
+  }, [active])
   useEffect(() => {
+    if (!active) return
     const resize = new ResizeObserver(([entry]) => {
       document.documentElement.style.setProperty('--filter-scroll-offset', `${entry.target.getBoundingClientRect().height + 28}px`)
     })
     if (panel.current) resize.observe(panel.current)
     return () => { resize.disconnect(); document.documentElement.style.removeProperty('--filter-scroll-offset') }
-  }, [])
+  }, [active])
   const province = value.provinceCode === 'all' ? 'Toàn quốc' : provinces.find((province) => province.provinceCode === value.provinceCode)?.provinceName ?? 'Khu vực đang chọn'
   const metric = pollutantOptions.find((option) => option.value === value.pollutant)?.label ?? 'Chỉ số đang chọn'
   const previous = shiftPeriod(value, -1, metadata)

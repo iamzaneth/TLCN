@@ -10,14 +10,18 @@ import { LiveWorkspace } from './LiveWorkspace'
 import { useLiveData } from './useLiveData'
 import { liveStore } from './transport'
 import { verificationLabels } from './errors'
+import { useWorkspaceActive, useWorkspaceRoute } from '../../services/workspaceActivity'
 import { displayValue, filteredLocations, hasGeographicIssue, spatialStatusLabel, freshnessLabels, localTime, sourceLabels } from './model'
 
 const connectionLabels = { connecting: 'Đang kết nối', connected: 'Đã kết nối', reconnecting: 'Đang kết nối lại', polling: 'Cập nhật tự động', paused: 'Tạm dừng khi ẩn trang' }
-function initialFilters() { const p = new URLSearchParams(window.location.search); return { source: p.get('live_source') ?? '', province: p.get('live_province') ?? '', freshness: p.get('live_freshness') ?? '' } }
+function initialFilters(search: string) { const p = new URLSearchParams(search); return { source: p.get('live_source') ?? '', province: p.get('live_province') ?? '', freshness: p.get('live_freshness') ?? '' } }
 
 export function LiveDashboard({ admin, active, showAccount = true, expert = false }: { admin: boolean; active: boolean; showAccount?: boolean; expert?: boolean }) {
-  const state = useLiveData(active)
-  const [filters, setFilters] = useState(initialFilters)
+  const workspaceActive = useWorkspaceActive()
+  const isActive = active && workspaceActive
+  const state = useLiveData(isActive)
+  const route = useWorkspaceRoute(), currentSearch = new URL(route, location.origin).search
+  const filters = useMemo(() => initialFilters(currentSearch), [currentSearch])
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [sort, setSort] = useState('name')
@@ -27,18 +31,15 @@ export function LiveDashboard({ admin, active, showAccount = true, expert = fals
     loadVietnamProvinceMapData().then(data => {
       if (current) setProvinces(data.features.filter(f => f.properties.regionKind !== 'archipelago').map(f => ({ code: f.properties.code, name: f.properties.name })).sort((a,b) => a.name.localeCompare(b.name, 'vi')))
     }).catch(() => {})
-    const navigate = () => setFilters(initialFilters())
-    window.addEventListener('popstate', navigate)
-    return () => { current = false; window.removeEventListener('popstate', navigate) }
+    return () => { current = false }
   }, [])
   const change = useCallback((key: keyof typeof filters, value: string) => {
-    setFilters(old => ({ ...old, [key]: value }))
     const url = new URL(window.location.href)
     const name = `live_${key}`
     if (value) url.searchParams.set(name, value); else url.searchParams.delete(name)
     window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`); window.dispatchEvent(new Event('expert:scope'))
   }, [])
-  const resetFilters = () => { setSearch(''); setFilters({ source: '', province: '', freshness: '' }); const url = new URL(window.location.href); ['source', 'province', 'freshness'].forEach(key => url.searchParams.delete(`live_${key}`)); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`); window.dispatchEvent(new Event('expert:scope')) }
+  const resetFilters = () => { setSearch(''); const url = new URL(window.location.href); ['source', 'province', 'freshness'].forEach(key => url.searchParams.delete(`live_${key}`)); window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`); window.dispatchEvent(new Event('expert:scope')) }
   const hasFilters = Boolean(search || filters.source || filters.province || filters.freshness)
   const selectProvince = useCallback((code: string) => { change('province', code); setSelected(null) }, [change])
   const clearProvince = useCallback(() => { change('province', ''); setSelected(null) }, [change])
@@ -48,15 +49,15 @@ export function LiveDashboard({ admin, active, showAccount = true, expert = fals
   const provinceCodes = useMemo(() => new Set(provinces.map(p => p.code)), [provinces])
   const close = () => { setSelected(null); setTimeout(() => document.querySelector<HTMLElement>('.live-explorer [role="tabpanel"]:not([hidden]) .live-location-row')?.focus(), 0) }
   return <main className="live-dashboard mx-auto max-w-[1800px] px-8 pb-6 max-md:px-4">
-    <InitialPageLoading loading={state.loading} />
+    <InitialPageLoading loading={state.loading && !state.cache} />
     <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
       {!expert && <h1 className="text-xl font-semibold text-heading">{admin ? 'Giám sát vận hành' : 'Không khí quanh bạn'}</h1>}
       <div className="flex items-center gap-3"><p className="live-connection text-xs text-muted" role="status" data-status={state.connection}>{connectionLabels[state.connection]}</p>{showAccount && <AccountBar />}</div>
     </header>
-    {admin && <AdminNavigation active={window.location.pathname.replace(/\/+$/, '') === '/admin/operations' ? 'operations' : 'air'} />}
+    {admin && <AdminNavigation active={new URL(route, location.origin).pathname.replace(/\/+$/, '') === '/admin/operations' ? 'operations' : 'air'} />}
     {state.error && <div role="alert" className="mb-3 flex items-center justify-between gap-3 rounded-lg border border-danger/25 bg-danger-soft p-3 text-sm text-danger"><span>{state.error}</span><button onClick={() => liveStore.refresh()} className="min-h-9 shrink-0 rounded border px-3">Thử lại</button></div>}
     {Object.values(state.cache ?? {}).some(c => c.state === 'degraded') && <p role="status" className="mb-2 rounded-lg border border-highlight-border bg-highlight-soft p-2 text-xs text-highlight">Kết nối nguồn đang gián đoạn. Đang hiển thị dữ liệu gần nhất.</p>}
-    {state.providers?.filter(p => p.status === 'unavailable').map(p => <p role="status" key={p.source} className="mb-2 text-xs text-highlight">{p.source === 'waqi' ? 'WAQI' : 'API Ninjas'} chưa khả dụng.</p>)}
+    {state.providers?.filter(p => p.status === 'unavailable' && !['loading','cold'].includes(state.cache?.[p.source]?.state ?? '')).map(p => <p role="status" key={p.source} className="mb-2 text-xs text-highlight">{p.source === 'waqi' ? 'WAQI' : 'API Ninjas'} chưa khả dụng.</p>)}
     <section data-filtered={hasFilters} className="live-toolbar" aria-label="Bộ lọc Live">
       <label>Nguồn<select aria-label="Nguồn" value={filters.source} onChange={e => change('source', e.target.value)}><option value="">Tất cả nguồn</option><option value="waqi">WAQI · Trạm</option><option value="api_ninjas">Điểm đại diện · API Ninjas</option></select></label>
       <label>Tỉnh / Thành phố<select aria-label="Tỉnh / Thành phố" value={filters.province} onChange={e => change('province', e.target.value)}><option value="">Toàn Việt Nam</option>{provinces.map(p => <option key={p.code} value={p.code}>{p.name}</option>)}</select></label>
@@ -65,7 +66,7 @@ export function LiveDashboard({ admin, active, showAccount = true, expert = fals
       <div className="live-filter-actions">{hasFilters && <button className="live-reset" onClick={resetFilters}>Đặt lại</button>}<button className="live-refresh" onClick={() => liveStore.refresh()} disabled={state.loading}>{state.loading ? 'Đang tải…' : 'Cập nhật'}</button></div>
     </section>
     <div className="live-monitoring-status"><ProviderAges locations={state.locations} />{(hasFilters || state.loading) && <p className="text-xs text-muted" role="status">{state.loading ? 'Đang tải dữ liệu…' : `${visible.length} địa điểm`}</p>}</div>
-    <LiveWorkspace expert={expert} admin={admin} active={active} locations={visible} allLocations={state.locations} provinces={provinces} province={filters.province} selected={selectedLocation} selectedProvince={admin ? null : selectedProvince}
+    <LiveWorkspace expert={expert} admin={admin} active={isActive} locations={visible} allLocations={state.locations} provinces={provinces} province={filters.province} selected={selectedLocation} selectedProvince={admin ? null : selectedProvince}
       onSelect={setSelected} onProvince={selectProvince} onClearProvince={clearProvince} onClose={close} />
     {admin && <details className="live-diagnostics mt-4 rounded-card border border-border bg-surface p-3">
       <summary className="cursor-pointer text-sm font-semibold text-heading">Chẩn đoán vận hành</summary>

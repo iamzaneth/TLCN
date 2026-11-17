@@ -13,7 +13,7 @@ import { displayValue, hasGeographicIssue, spatialStatusLabel } from './model'
 import { PollutantHelp } from './PollutantHelp'
 import { StationAirQualityBulletin } from './StationAirQualityBulletin'
 
-export function LiveDetailPanel({ neutral = false, selected, locations, provinces, onSelect, onClose, active, publicMode }: { neutral?: boolean; selected: LiveLocation | null; locations: LiveLocation[]; provinces: ExplorerProvince[]; onSelect: (id: string) => void; onClose: () => void; active: boolean; publicMode: boolean }) {
+export function LiveDetailPanel({ expert = false, selected, locations, provinces, onSelect, onClose, active, publicMode }: { expert?: boolean; selected: LiveLocation | null; locations: LiveLocation[]; provinces: ExplorerProvince[]; onSelect: (id: string) => void; onClose: () => void; active: boolean; publicMode: boolean }) {
   const historyNavigation = useContext(HistoryNavigation)
   const [state, setState] = useState<{ id: string; version: string; data?: LiveDetail; error?: string } | null>(null)
   const [explorerSource, setExplorerSource] = useState<Source>('waqi')
@@ -32,9 +32,9 @@ export function LiveDetailPanel({ neutral = false, selected, locations, province
     return () => controller.abort()
   }, [id, version, active])
   useEffect(() => { if (id) heading.current?.focus({ preventScroll: true }) }, [id])
-  if (!selected) return <LiveLocationExplorer neutral={neutral} locations={locations} provinces={provinces} source={explorerSource} onSourceChange={setExplorerSource} onSelect={onSelect} />
+  if (!selected) return <LiveLocationExplorer locations={locations} provinces={provinces} source={explorerSource} onSourceChange={setExplorerSource} onSelect={onSelect} />
   const ready = state?.id === id && state?.version === version
-  const colors = neutral ? { background: '#d8eaf2', foreground: '#234d62' } : liveAqiColor(selected.overall_aqi) ?? MISSING_AQI_COLOR
+  const colors = liveAqiColor(selected.overall_aqi) ?? MISSING_AQI_COLOR
   const detail = ready && state?.data ? state.data : selected.measurements ? { ...selected, measurements: selected.measurements, weather: selected.weather ?? {}, attribution: [], unit_contract_url: null, source_url: null } : null
   return <aside className="live-detail" aria-label="Chi tiết địa điểm">
     <button onClick={() => { setExplorerSource(selected.source); onClose() }} className="mb-3 min-h-9 rounded border border-border px-3 text-xs text-accent">← Danh sách địa điểm</button>
@@ -57,7 +57,7 @@ export function LiveDetailPanel({ neutral = false, selected, locations, province
       </div>}
     </>}
     {publicMode && selected.source === 'waqi' && <StationAirQualityBulletin location={selected} />}
-    {neutral && selected.source === 'api_ninjas' && <a className="mt-4 block text-accent underline" href={historyNavigation.station(selected)}>Chi tiết điểm đại diện →</a>}
+    {expert && selected.source === 'api_ninjas' && <a className="mt-4 block text-accent underline" href={historyNavigation.station(selected)}>Chi tiết điểm đại diện →</a>}
     {historyNavigation.preferStation && selected.source === 'api_ninjas' && selected.province_code && <a className="mt-4 block rounded-lg border border-border p-3 text-sm font-medium text-accent underline" href={historyNavigation.province(selected.province_code)}>Xem lịch sử mô hình CAMS của tỉnh →</a>}
     {selected.source === 'waqi' && <a className="mt-4 block rounded-lg border border-border p-3 text-sm font-medium text-accent underline" href={historyNavigation.station(selected)}>Xem lịch sử đầy đủ của trạm →</a>}
   </aside>

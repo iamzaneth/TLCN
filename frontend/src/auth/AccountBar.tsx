@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from './AuthProvider'
 import { supabase } from './client'
+import { navigateTo } from '../services/navigation'
 import './accountMenu.css'
 
 const roles = { user: 'Thành viên', expert: 'Chuyên gia', admin: 'Quản trị viên' }
@@ -23,7 +24,7 @@ export function AccountBar() {
     try {
       const { error } = await supabase.auth.signOut()
       if (error) { setError('Chưa đăng xuất được. Vui lòng thử lại.'); return }
-      window.location.assign('/')
+      navigateTo('/', true)
     } catch { setError('Chưa đăng xuất được. Vui lòng thử lại.') } finally { setBusy(false) }
   }
   if (auth.loading) return <span aria-label="Đang khôi phục phiên" className="account-placeholder" />
