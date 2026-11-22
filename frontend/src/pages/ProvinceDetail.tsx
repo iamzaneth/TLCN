@@ -49,7 +49,7 @@ export default function ProvinceDetail({ code, role }: { code: string; role: str
       }).catch(() => { if (!controller.signal.aborted) setEnvironment({ key: envKey, rows: [], error: 'Chưa tải được dữ liệu môi trường. Vui lòng thử lại sau.' }) })
     return () => controller.abort()
   }, [ready, release, at, code, envKey, day, resolution])
-  return <main className="mx-auto max-w-[1600px] p-4 md:p-8">
+  return <main className={role === 'expert' ? 'ex-detail-page' : 'mx-auto max-w-[1600px] p-4 md:p-8'}>
     <InitialPageLoading loading={loading} />
     <div className="flex items-center justify-between gap-3"><a className="inline-flex min-h-11 items-center text-accent underline" href={role === 'expert' ? '/expert/history' : role === 'admin' ? '/admin' : '/'}>← Về tổng quan</a>{role !== 'expert' && <AccountBar />}</div>
     <h1 className="my-3 text-2xl font-semibold text-heading">{province?.provinceName ?? 'Thông tin tỉnh'} · Chất lượng không khí</h1>

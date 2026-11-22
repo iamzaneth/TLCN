@@ -169,7 +169,7 @@ export default function StationDetail({ role }: { role: string }) {
   const syncedChart = useMemo(() => syncedPoints(syncedRows, syncedPollutant), [syncedRows, syncedPollutant])
   const syncedValues = syncedChart.map(point => point.value)
   const currentSyncedError = syncedHistoryError?.key === syncedKey ? syncedHistoryError.message : ''
-  return <main className="mx-auto max-w-[1600px] px-4 py-6 md:px-8">
+  return <main className={role === 'expert' ? 'ex-detail-page' : 'mx-auto max-w-[1600px] px-4 py-6 md:px-8'}>
     <InitialPageLoading loading={(!catalog && !catalogError) || (!syncedCatalog && !syncedCatalogError)} />
     <div className="flex items-center justify-between gap-3"><a className="inline-flex min-h-11 items-center text-accent underline" href={role === 'expert' ? '/expert/history' : role === 'admin' ? '/admin' : '/'}>← Về tổng quan</a>{role !== 'expert' && <AccountBar />}</div>
     <p className="mt-4 text-xs font-semibold text-accent">WAQI · LỊCH SỬ THEO TRẠM</p>
@@ -199,7 +199,7 @@ export default function StationDetail({ role }: { role: string }) {
             {points.length ? <>
               <div className="mb-3 flex flex-wrap gap-4 text-sm text-secondary"><span>Trung bình AQI: <b>{displayValue(values.reduce((sum, value) => sum + value, 0) / values.length)}</b></span><span>Thấp nhất: <b>{displayValue(Math.min(...values))}</b></span><span>Cao nhất: <b>{displayValue(Math.max(...values))}</b></span><span>{points.length} ngày hợp lệ</span></div>
               <TrendChart dataReady loading={false} title={`${labels[pollutant]} · ${station.station_name} · WAQI CSV`} description="Lịch sử AQI/IAQI theo trạm" points={points} resolution="daily" metricLabel={labels[pollutant]} unit="AQI" fileName={`waqi-${station.station_id}-${pollutant}`} />
-              <details className="mt-5 rounded-lg border border-border p-4"><summary className="cursor-pointer font-semibold">Chất lượng và các ngày thiếu dữ liệu</summary><p className="mt-3 text-sm text-muted">Ngày không có giá trị được ghi là thiếu dữ liệu.</p><div className="mt-3 max-h-96 overflow-auto"><table className="live-admin-table"><thead><tr><th>Ngày</th><th>AQI</th><th>Chất lượng</th><th>Lý do thiếu</th></tr></thead><tbody>{rows.slice(-100).reverse().map((row, index) => <tr key={`${row.observation_date}-${index}`}><td>{String(row.observation_date).slice(0, 10)}</td><td>{displayValue(row.provider_aqi)}</td><td>{row.quality_status}</td><td>{row.missing_reason ?? '—'}</td></tr>)}</tbody></table></div></details>
+              <details className="mt-5 rounded-lg border border-border p-4"><summary className="cursor-pointer font-semibold">Chất lượng và các ngày thiếu dữ liệu</summary><p className="mt-3 text-sm text-muted">Ngày không có giá trị được ghi là thiếu dữ liệu.</p><div className="mt-3 max-h-96 overflow-auto"><table className="live-admin-table"><thead><tr><th>Ngày</th><th data-align="right">AQI</th><th>Chất lượng</th><th>Lý do thiếu</th></tr></thead><tbody>{rows.slice(-100).reverse().map((row, index) => <tr key={`${row.observation_date}-${index}`}><td>{String(row.observation_date).slice(0, 10)}</td><td data-align="right">{displayValue(row.provider_aqi)}</td><td>{row.quality_status}</td><td>{row.missing_reason ?? '—'}</td></tr>)}</tbody></table></div></details>
             </> : <p role="status" className="rounded-lg border border-border p-5 text-sm text-muted">Không có dữ liệu {labels[pollutant]} trong khoảng thời gian đã chọn.</p>}
           </>}
         </section>

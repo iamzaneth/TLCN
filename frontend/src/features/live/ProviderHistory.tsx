@@ -92,7 +92,7 @@ export function ProviderHistory({ expert = false }: { expert?: boolean }) {
       {invalidRange && <p role="alert" className="my-3 text-xs text-danger">Mốc đến phải sau mốc bắt đầu.</p>}
       {selected && !data && !error && !invalidRange && <p role="status" className="my-3 text-xs text-muted">Đang tải dữ liệu lịch sử…</p>}
       {data && <>
-        <p className="my-2 text-xs text-muted">{data.rows.length} bản ghi{expert && province && province !== 'all' ? ` · lọc tỉnh ${province}` : ''} · Phiên {data.published_timeline_id}</p>{!!data.missing_scopes?.length && <p className="my-2 text-xs text-highlight">Có {data.missing_scopes.length} khoảng chưa công bố trong phạm vi truy vấn; bảng không đại diện độ phủ đầy đủ.</p>}<div className="max-h-72 overflow-auto">
+        <p className="my-2 text-xs text-muted">{data.rows.length} bản ghi{expert && province && province !== 'all' ? ` · lọc tỉnh ${province}` : ''} · Phiên {data.published_timeline_id}</p>{!!data.missing_scopes?.length && <p className="my-2 text-xs text-highlight">Có {data.missing_scopes.length} khoảng chưa công bố trong phạm vi truy vấn; bảng không đại diện độ phủ đầy đủ.</p>}<div className="max-h-72 overflow-auto" tabIndex={0} role="region" aria-label="Lịch sử AQI nhà cung cấp">
           <table className="live-admin-table">
             <thead>
               <tr>
@@ -100,8 +100,8 @@ export function ProviderHistory({ expert = false }: { expert?: boolean }) {
                 <th>Nguồn</th>
                 <th>Thời gian dữ liệu · UTC+7</th>
                 <th>Giờ quan trắc · UTC+7</th>
-                <th>AQI nguồn</th>
-                <th>AQI chất</th>
+                <th data-align="right">AQI nguồn</th>
+                <th data-align="right">AQI chất</th>
                 <th>Phương pháp nguồn</th>
               </tr>
             </thead>
@@ -111,8 +111,8 @@ export function ProviderHistory({ expert = false }: { expert?: boolean }) {
                 <td>{r.source}</td>
                 <td>{localTime(r.hour_start_utc)}</td>
                 <td>{localTime(r.observation_time)}</td>
-                <td>{displayValue(r.provider_aqi)}</td>
-                <td>{displayValue(r.sub_index)}</td>
+                <td data-align="right">{displayValue(r.provider_aqi)}</td>
+                <td data-align="right">{displayValue(r.sub_index)}</td>
                 <td>{r.provider_aqi_scheme}</td>
               </tr>)}</tbody>
           </table>
