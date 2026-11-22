@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc -b --pretty false",
+    "test": "node --import ./tests/register-typescript.mjs --test tests/*.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
