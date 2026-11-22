@@ -3,6 +3,7 @@ import { FilterPopover } from '../../components/ui/FilterPopover'
 import { initialConfig, monthEnd, periodPreset } from './config'
 import type { Catalog, Config } from './types'
 import { metricName } from './formatting'
+import { monthLabel } from './temporal'
 
 function MultiSelect({ label, selected, options, limit, onChange }: { label: string; selected: string[]; options: { value: string; label: string }[]; limit: number; onChange: (values: string[]) => void }) {
   const [open, setOpen] = useState(false), [search, setSearch] = useState('')
@@ -23,6 +24,7 @@ function MultiSelect({ label, selected, options, limit, onChange }: { label: str
 }
 export function ExpertFilters({ catalog, draft, module, loading, dirty, onChange, onRun }: { catalog: Catalog; draft: Config; module: string; loading: boolean; dirty: boolean; onChange: (config: Config) => void; onRun: () => void }) {
   const [expanded, setExpanded] = useState(false)
+  const catalogBounds = draft.timeline_id === catalog.timeline
   const update = (patch: Partial<Config>) => onChange({ ...draft, ...patch })
   return <section id="expert-filters" className="ex-panel ex-filters" data-expanded={expanded} data-filter-container>
     <div className="ex-filter-heading"><h2>Dữ liệu & điều kiện phân tích</h2><span>CAMS · Tháng</span><button type="button" className="ex-mobile-filter" data-filter-toggle aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>Bộ lọc {expanded ? '−' : '+'}</button></div>
@@ -30,12 +32,12 @@ export function ExpertFilters({ catalog, draft, module, loading, dirty, onChange
       <div className="ex-primary-filters">
         <MultiSelect label="Tỉnh" selected={draft.locations} limit={8} options={catalog.locations.map(p => ({ value: p.code, label: p.name }))} onChange={locations => update({ locations })} />
         <MultiSelect label="Biến" selected={draft.metrics} limit={4} options={Object.entries(catalog.metrics).map(([value, meta]) => ({ value, label: `${metricName(value)} · ${meta.unit}` }))} onChange={metrics => update({ metrics })} />
-        <label>Từ tháng<input type="month" required value={draft.start.slice(0, 7)} max={draft.end.slice(0, 7)} onChange={e => update({ start: e.target.value + '-01' })} /></label>
-        <label>Đến tháng<input type="month" required value={draft.end.slice(0, 7)} min={draft.start.slice(0, 7)} onChange={e => e.target.value && update({ end: monthEnd(e.target.value) })} /></label>
-        <button className="ex-primary" disabled={loading || !draft.locations.length || !draft.metrics.length}>{loading ? 'Đang phân tích…' : 'Phân tích dữ liệu →'}</button>
+        <label>Khoảng phân tích · từ<input type="month" required value={draft.start.slice(0, 7)} min={catalogBounds ? catalog.start.slice(0, 7) : undefined} max={catalogBounds ? [draft.end.slice(0, 7), catalog.end.slice(0, 7)].sort()[0] : draft.end.slice(0, 7)} onChange={e => { if (e.target.value && e.target.value <= draft.end.slice(0, 7)) update({ start: e.target.value + '-01' }) }} /></label>
+        <label>Đến tháng<input type="month" required value={draft.end.slice(0, 7)} min={catalogBounds ? [draft.start.slice(0, 7), catalog.start.slice(0, 7)].sort().at(-1) : draft.start.slice(0, 7)} max={catalogBounds ? catalog.end.slice(0, 7) : undefined} onChange={e => { if (e.target.value >= draft.start.slice(0, 7)) update({ end: monthEnd(e.target.value) }) }} /></label>
+        <div className="ex-filter-actions"><button className="ex-primary" disabled={loading || !draft.locations.length || !draft.metrics.length}>{loading ? 'Đang phân tích…' : 'Phân tích dữ liệu →'}</button><button type="button" onClick={() => onChange(initialConfig(catalog))}>Đặt lại</button></div>
       </div>
-      <div className="ex-filter-secondary"><div className="ex-presets"><span>Khoảng nhanh</span>{[12, 36, 60].map(months => <button type="button" key={months} onClick={() => update(periodPreset(catalog, months))}>{months / 12} năm</button>)}<button type="button" onClick={() => update({ start: catalog.start.slice(0, 7) + '-01', end: monthEnd(catalog.end.slice(0, 7)) })}>Toàn kỳ</button></div><button type="button" onClick={() => onChange(initialConfig(catalog))}>Đặt lại</button></div>
       <details className="ex-advanced"><summary>Điều kiện nâng cao <span>{Math.round(draft.min_coverage * 100)}% độ phủ{module === 'correlation' ? ` · ≥${draft.min_pairs} cặp` : module === 'timeseries' ? ` · trượt ${draft.rolling_window} tháng` : ''}</span></summary>
+      <div className="ex-filter-secondary"><div className="ex-presets"><span>Khoảng nhanh</span>{[12, 36, 60].map(months => <button type="button" key={months} onClick={() => update(periodPreset(catalog, months))}>{months / 12} năm</button>)}<button type="button" onClick={() => update({ start: catalog.start.slice(0, 7) + '-01', end: monthEnd(catalog.end.slice(0, 7)) })}>Toàn kỳ</button></div></div>
         <div className="ex-filter-grid">
           <label>Độ phủ tháng tối thiểu (%)<input type="number" min="0" max="100" required value={Math.round(draft.min_coverage * 100)} onChange={e => update({ min_coverage: Number(e.target.value) / 100 })} /></label>
           {module === 'correlation' && <label>Số cặp tối thiểu<input type="number" min="3" max="120" required value={draft.min_pairs} onChange={e => update({ min_pairs: Number(e.target.value) })} /></label>}
@@ -44,7 +46,7 @@ export function ExpertFilters({ catalog, draft, module, loading, dirty, onChange
         </div><p className="ex-note">Độ phủ = số tháng có giá trị / số tháng được chọn; không đo độ đầy đủ mẫu giờ/ngày. Ngưỡng là điều kiện khám phá, không phải quy chuẩn.</p>
       </details>
     </form>
-    <p className={`ex-filter-summary ${dirty ? 'is-dirty' : ''}`} role="status">{dirty ? 'Bạn đang chỉnh cấu hình. Kết quả và xuất dữ liệu vẫn theo bộ lọc đã áp dụng.' : `${draft.locations.length} tỉnh · ${draft.metrics.map(metricName).join(', ')} · ${draft.start.slice(0, 7)} → ${draft.end.slice(0, 7)}`}</p>
+    <p className={`ex-filter-summary ${dirty ? 'is-dirty' : ''}`} role="status">{dirty ? 'Bạn đang chỉnh cấu hình. Kết quả và xuất dữ liệu vẫn theo bộ lọc đã áp dụng.' : `${draft.locations.length} tỉnh · ${draft.metrics.map(metricName).join(', ')} · ${monthLabel(draft.start.slice(0, 7))} – ${monthLabel(draft.end.slice(0, 7))}`}</p>
     {draft.timeline_id !== catalog.timeline && <p className="ex-notice">Liên kết dùng phiên {draft.timeline_id}. Đặt lại để dùng phiên mới nhất: {catalog.timeline}.</p>}
   </section>
 }

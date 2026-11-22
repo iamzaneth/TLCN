@@ -55,7 +55,7 @@ export function ExpertShell({ active, children }: { active: string; children: Re
     <a className="ex-skip" href="#expert-content">Đến nội dung phân tích</a>
     <header className="ex-header" inert={open}>
       <a href="/" className="ex-brand">CLKK<span>CHẤT LƯỢNG KHÔNG KHÍ VIỆT NAM</span></a>
-      <div className="ex-header-context"><button className="ex-collapse-sidebar" type="button" aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'} aria-expanded={!collapsed} onClick={collapse}><ExpertNavIcon name="menu" /></button><span>Expert Analytics <b>/ {current}</b></span></div>
+      <div className="ex-header-context"><button className="ex-collapse-sidebar" type="button" aria-controls={panelId} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'} aria-expanded={!collapsed} onClick={collapse}><ExpertNavIcon name="menu" /></button><span>Expert Analytics <b>/ {current}</b></span></div>
       <AccountBar />
     </header>
     <div className="ex-mobile-navigation" inert={open}>

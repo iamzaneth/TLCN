@@ -1,23 +1,23 @@
-.ex-layout { display: grid; grid-template-columns: 252px minmax(0,1fr); align-items: start; max-width: 1800px; margin-inline: auto; }
-.ex-sidebar { position: sticky; top: 16px; display: flex; flex-direction: column; height: calc(100dvh - 112px); min-height: 360px; padding: 24px 16px 16px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-.ex-navigation-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 12px 20px; }
+.ex-layout { display: grid; grid-template-columns: 220px minmax(0,1fr); align-items: start; max-width: 1800px; margin-inline: auto; }
+.ex-sidebar { position: sticky; top: 12px; display: flex; flex-direction: column; height: calc(100dvh - 76px); min-height: 0; padding: 18px 10px 12px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.ex-navigation-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 10px 16px; }
 .ex-navigation-heading p { margin: 0 0 6px; font-size: 9px; font-weight: 700; letter-spacing: 1.35px; color: var(--color-muted); }
-.ex-navigation-heading strong { display: block; font-size: 15px; font-weight: 650; letter-spacing: -.3px; color: var(--color-heading); }
+.ex-navigation-heading strong { display: block; font-size: 13px; font-weight: 650; letter-spacing: -.3px; color: var(--color-heading); }
 .ex-navigation-heading button { display: none; }
 .ex-sidebar nav { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 2px 4px 10px; }
-.ex-sidebar nav a { display: flex; min-height: 42px; align-items: center; gap: 11px; padding: 10px 12px; border: 1px solid transparent; border-radius: 8px; color: var(--color-secondary); font-size: 13px; font-weight: 500; text-decoration: none; transition: background .15s, color .15s; }
+.ex-sidebar nav a { display: flex; min-height: 36px; align-items: center; gap: 11px; padding: 8px 10px; border: 1px solid transparent; border-radius: 8px; color: var(--color-secondary); font-size: 12px; font-weight: 500; text-decoration: none; transition: background .15s, color .15s; }
 .ex-sidebar nav a > svg { width: 19px; height: 19px; flex-shrink: 0; color: var(--color-muted); }
 .ex-sidebar nav a > span { display: block; }
 .ex-sidebar nav a:hover { background: var(--color-surface-subtle); color: var(--color-heading); }
 .ex-sidebar nav a[aria-current="page"] { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-surface); font-weight: 650; }
 .ex-sidebar nav a[aria-current="page"] > svg { color: var(--color-surface); }
 .ex-sidebar nav a > i { width: 5px; height: 5px; margin-left: auto; border-radius: 50%; background: currentColor; flex-shrink: 0; }
-.ex-nav-group { margin-top: 22px; }
-.ex-nav-group h2 { padding: 0 12px; margin: 0 0 8px; color: var(--color-muted); font-size: 10px; font-weight: 650; letter-spacing: .9px; text-transform: uppercase; }
+.ex-nav-group { margin-top: 18px; }
+.ex-nav-group h2 { padding: 0 12px; margin: 0 0 8px; color: var(--color-muted); font-size: 9px; font-weight: 650; letter-spacing: .5px; text-transform: uppercase; }
 .ex-nav-group ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 3px; }
-.ex-navigation-footer { display: flex; align-items: flex-start; gap: 9px; margin: 12px 8px 0; padding: 16px 4px 0; border-top: 1px solid var(--color-border); }
+.ex-navigation-footer { display: flex; align-items: flex-start; gap: 9px; margin: 10px 8px 0; padding: 12px 4px 0; border-top: 1px solid var(--color-border); }
 .ex-navigation-footer > svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--color-muted); margin-top: 2px; }
-.ex-navigation-footer p { margin: 0; font-size: 11px; line-height: 1.65; color: var(--color-muted); }
+.ex-navigation-footer p { margin: 0; font-size: 10px; line-height: 1.65; color: var(--color-muted); }
 .ex-navigation-footer strong { display: block; font-size: 11px; font-weight: 600; color: var(--color-secondary); margin-bottom: 3px; }
 .ex-navigation-footer span { display: block; }
 .ex-sidebar :is(a,button):focus-visible, .ex-mobile-navigation button:focus-visible { outline: 3px solid var(--color-accent-border); outline-offset: 1px; }
@@ -26,7 +26,6 @@
 .ex-card-head > span { display: grid; width: 35px; height: 35px; place-items: center; background: var(--color-accent-soft); border: 1px solid var(--color-border); border-radius: 9px; }
 .ex-card-head svg { width: 20px; height: 20px; }
 .ex-card-head > svg { width: 16px; height: 16px; opacity: .65; }
-@media(max-width:1100px) and (min-width:901px) { .ex-layout { grid-template-columns: 232px minmax(0,1fr); } .ex-sidebar { padding-inline: 10px; } }
 @media(max-width:900px) {
   .ex-layout { display: block; }
   .ex-mobile-navigation { position: sticky; top: 0; z-index: 1100; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 60px; padding: 10px 16px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
@@ -48,17 +47,6 @@
 @media(prefers-reduced-motion:reduce) { .ex-sidebar nav a { transition: none; } }
 /* Compact desktop navigation; labels remain available to assistive technology. */
 @media(min-width:901px) {
-  .ex-layout { grid-template-columns:220px minmax(0,1fr); }
-  .ex-sidebar { height:calc(100dvh - 32px); max-height:850px; min-height:0; padding:18px 10px 12px; background:var(--color-surface); border-color:var(--color-border); }
-  .ex-navigation-heading { padding:0 10px 16px; }
-  .ex-navigation-heading strong { font-size:13px; }
-  .ex-sidebar nav a { min-height:40px; padding:8px 10px; font-size:12px; border-radius:8px; color:var(--color-secondary); }
-  .ex-sidebar nav a[aria-current=page] { background:var(--color-accent); border-color:var(--color-accent); color:var(--color-surface); }
-  .ex-sidebar nav a[aria-current=page] > svg { color:var(--color-surface); }
-  .ex-nav-group { margin-top:18px; }
-  .ex-nav-group h2 { font-size:9px; letter-spacing:.5px; }
-  .ex-navigation-footer { margin:10px 8px 0; padding-top:12px; }
-  .ex-navigation-footer p { font-size:10px; }
   [data-collapsed=true] .ex-layout { grid-template-columns:64px minmax(0,1fr); }
   [data-collapsed=true] .ex-sidebar { padding-inline:6px; }
   [data-collapsed=true] .ex-sidebar nav a { justify-content:center; min-height:40px; }
