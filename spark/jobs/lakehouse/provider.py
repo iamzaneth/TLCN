@@ -169,9 +169,12 @@ def prepare(spark,root,batch,start,end,policies,source_filter='all'):
                 if source=='api_ninjas':
                     rejected_native=pollutant in errors or native_key in errors or pollutant+'_concentration' in errors
                     native=number(item.get('concentration')) if not rejected_native else None
-                    part=observation(s['series_id'],'concentration_'+pollutant,at,at.astimezone(VN).date(),'hourly',None,None,file_id,key,batch,
-                        observed_at_utc=None,scheduled_at_utc=scheduled,collected_at_utc=collected,run_id=run_id,native_value=native,native_unit=item.get('unit'),
-                        quality_status='native_unit_unverified',missing_reason='unit_contract_unapproved')
+                    if item.get('unit') not in (None,'µg/m³','μg/m³','µg/m3','ug/m3'):
+                        raise ValueError('API Ninjas concentration unit conflicts with source contract')
+                    # /v1/airquality documents all six concentrations in µg/m³.
+                    part=observation(s['series_id'],'concentration_'+pollutant,at,at.astimezone(VN).date(),'hourly',native,'µg/m³',file_id,key,batch,
+                        observed_at_utc=None,scheduled_at_utc=scheduled,collected_at_utc=collected,run_id=run_id,native_value=native,native_unit='µg/m³',
+                        quality_status='ok' if native is not None else 'missing')
                     part['revision_id']=identity(row['revision_id'],part['metric'])
                     component_obs.append(part)
             if source=='waqi':

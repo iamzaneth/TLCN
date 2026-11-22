@@ -23,6 +23,17 @@ import { displayValue, sourceLabels } from './model'
 import type { ClimateTraceSource } from './EmissionContextPanel'
 import { sourceName, emissionSectorLabel, emissionSubsectorLabel } from '../emissions/presentation'
 
+const AQI_GUIDANCE = [
+  'Không khí trong lành, an toàn cho sức khỏe hầu hết mọi người.',
+  'Không khí ở mức chấp nhận được, một số nhóm nhạy cảm có thể bị ảnh hưởng nhẹ.',
+  'Không khí ô nhiễm vừa phải, nhóm nhạy cảm cần hạn chế ra ngoài.',
+  'Không khí ô nhiễm nghiêm trọng, mọi người nên hạn chế các hoạt động ngoài trời.',
+  'Nguy cơ sức khỏe cao, cần có biện pháp bảo vệ đặc biệt, hạn chế ra ngoài.',
+  'Không khí rất độc hại, có thể ảnh hưởng nghiêm trọng đến sức khỏe, mọi người nên ở trong nhà và sử dụng các thiết bị lọc không khí.',
+] as const
+
+type AqiInspection = { name: string; aqi: number | null } | null
+
 const StationMarker = memo(function StationMarker({ location, selected, onHover, onLeave, onPin }: { location: LiveLocation; selected: boolean; onHover: (id: string, pointer?: PreviewPointer) => void; onLeave: () => void; onPin: (id: string) => void }) {
   const marker = useRef<LeafletMarker>(null)
   useEffect(() => {
@@ -58,7 +69,7 @@ const emissionSourceIcon = divIcon({ className: 'emission-marker-wrapper', iconS
 
 export interface LiveMapControls { closePreview: () => void }
 
-function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geography, province, onProvince, onClearProvince, emissionSources, emissionCenter, emissionRadius }: { controlsRef?: Ref<LiveMapControls>; active: boolean; locations: LiveLocation[]; selected: string | null; onSelect: (id: string) => void; geography: ProvinceFeatureCollection | null; province: string; onProvince: (code: string) => void; onClearProvince: () => void; emissionSources: ClimateTraceSource[]; emissionCenter?: [number, number]; emissionRadius?: number }) {
+function LiveMarkers({ controlsRef, active, locations, selected, onSelect, onInspect, geography, province, onProvince, onClearProvince, emissionSources, emissionCenter, emissionRadius }: { controlsRef?: Ref<LiveMapControls>; showGuidance?: boolean; active: boolean; locations: LiveLocation[]; selected: string | null; onSelect: (id: string) => void; onInspect: (value: AqiInspection) => void; geography: ProvinceFeatureCollection | null; province: string; onProvince: (code: string) => void; onClearProvince: () => void; emissionSources: ClimateTraceSource[]; emissionCenter?: [number, number]; emissionRadius?: number }) {
   const historyNavigation = useContext(HistoryNavigation)
   const map = useMap()
   const [zoom, setZoom] = useState(() => map.getZoom())
@@ -99,6 +110,7 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geogr
   const provinceCode = inspected?.startsWith('province:') ? inspected.slice(9) : null
   const provinceInfo = provinceCode ? provinces.get(provinceCode) : null
   const preview = provinceCode ? proxies.get(provinceCode) : locations.find(l => l.id === inspected && l.mapped)
+  useEffect(() => { onInspect(inspected ? { name: provinceInfo?.provinceName ?? preview?.display_name ?? '', aqi: preview?.overall_aqi ?? null } : null) }, [inspected, provinceInfo?.provinceName, preview?.display_name, preview?.overall_aqi, onInspect])
   const provincePin = useCallback((code: string) => {
     if (province === code) {
       cancel(); setHovered(null); setPinned(null); setHoverAnchor(null); setPinnedAnchor(null)
@@ -144,9 +156,12 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, geogr
   </>
 }
 
-export const LiveMap = memo(function LiveMap({ fullscreen = false, onToggleFullscreen, controlsRef, active, locations, province, selected, onSelect, onProvince, onClearProvince, emissionSources = [], emissionCenter, emissionRadius }: { fullscreen?: boolean; onToggleFullscreen?: () => void; controlsRef?: Ref<LiveMapControls>; active: boolean; locations: LiveLocation[]; province: string; selected: string | null; onSelect: (id: string) => void; onProvince: (code: string) => void; onClearProvince: () => void; emissionSources?: ClimateTraceSource[]; emissionCenter?: [number, number]; emissionRadius?: number }) {
+export const LiveMap = memo(function LiveMap({ fullscreen = false, onToggleFullscreen, controlsRef, showGuidance = false, active, locations, province, selected, onSelect, onProvince, onClearProvince, emissionSources = [], emissionCenter, emissionRadius }: { fullscreen?: boolean; onToggleFullscreen?: () => void; controlsRef?: Ref<LiveMapControls>; showGuidance?: boolean; active: boolean; locations: LiveLocation[]; province: string; selected: string | null; onSelect: (id: string) => void; onProvince: (code: string) => void; onClearProvince: () => void; emissionSources?: ClimateTraceSource[]; emissionCenter?: [number, number]; emissionRadius?: number }) {
   const [geography, setGeography] = useState<ProvinceFeatureCollection | null>(null)
   const [error, setError] = useState(false)
+  const [inspection, setInspection] = useState<AqiInspection>(null)
+  const band = liveAqiColor(inspection?.aqi)
+  const guidance = band ? AQI_GUIDANCE[LIVE_AQI_BANDS.indexOf(band)] : null
   useEffect(() => { let active = true; loadVietnamProvinceMapData().then(data => { if (active) setGeography(data) }, () => { if (active) setError(true) }); return () => { active = false } }, [])
   return <section className="live-map-panel" aria-label="Bản đồ địa điểm quan trắc">
     {onToggleFullscreen && <Button className="live-map-expand" data-fullscreen-toggle aria-label={fullscreen ? 'Thoát bản đồ toàn màn hình' : 'Mở bản đồ toàn màn hình'}
@@ -160,8 +175,14 @@ export const LiveMap = memo(function LiveMap({ fullscreen = false, onToggleFulls
       <MapBackgroundReset onReset={onClearProvince} />
       <WorldBasemap tone="neutral" /><AttributionControl position={fullscreen ? 'bottomleft' : 'bottomright'} prefix={false} />
       <Pane name="province-selection" className="pointer-events-none z-[450]" />
-      <LiveMarkers controlsRef={controlsRef} active={active} geography={geography} province={province} onProvince={onProvince} onClearProvince={onClearProvince} locations={locations} selected={selected} onSelect={onSelect} emissionSources={emissionSources} emissionCenter={emissionCenter} emissionRadius={emissionRadius} />
+      <LiveMarkers controlsRef={controlsRef} onInspect={setInspection} active={active} geography={geography} province={province} onProvince={onProvince} onClearProvince={onClearProvince} locations={locations} selected={selected} onSelect={onSelect} emissionSources={emissionSources} emissionCenter={emissionCenter} emissionRadius={emissionRadius} />
     </MapContainer>
+    {showGuidance && <aside className="live-aqi-guidance" aria-label="Ý nghĩa mức AQI tại địa điểm">
+      <span className="live-aqi-guidance-swatch" style={{ backgroundColor: band?.background ?? MISSING_AQI_COLOR.background }} aria-hidden="true" />
+      <div><strong>{inspection?.name ? `${inspection.name} · ` : ''}{band ? `AQI ${displayValue(inspection?.aqi)} · ${band.label}` : inspection ? 'Chưa có dữ liệu AQI' : 'Ý nghĩa chỉ số AQI'}</strong>
+        <p>{guidance ?? (inspection ? 'Địa điểm này chưa có giá trị AQI để xác định mức ảnh hưởng sức khỏe.' : 'Di chuột hoặc chọn tỉnh, trạm trên bản đồ để xem mức chất lượng không khí và khuyến nghị sức khỏe.')}</p>
+      </div>
+    </aside>}
     <div className="live-map-legend">
       <div className="live-source-legend"><span><i className="legend-province" /> Điểm đại diện · API Ninjas</span><span><i className="legend-station" /> Trạm · WAQI</span><span><i style={{ background: PROXY_NO_DATA }} />Chưa có dữ liệu</span><span>Viền đứt: dữ liệu cũ</span></div>
       {<div className="live-aqi-legend" aria-label="Thang màu AQI chung"><span className="font-medium">AQI</span>{LIVE_AQI_BANDS.map(band => <span key={band.range}><i style={{ backgroundColor: band.background }} />{band.range}</span>)}<details className="live-map-info"><summary>Về dữ liệu</summary><p>Màu thể hiện các khoảng AQI; số liệu và cách tính tùy nguồn. AQI API Ninjas là giá trị tại điểm đại diện địa phương. Cụm trạm hiển thị số địa điểm; — là chưa có dữ liệu.</p></details></div>}

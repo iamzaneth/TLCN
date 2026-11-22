@@ -183,6 +183,10 @@
   .live-map-panel { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-map-background); }
   .live-map { height: clamp(480px, 64dvh, 760px); width: 100%; background: var(--color-map-background); font-family: var(--font-sans); z-index: 0; }
   .live-workspace-admin .live-map { height: clamp(420px, 54dvh, 620px); }
+  .live-aqi-guidance { display: flex; align-items: flex-start; gap: 10px; width: min(calc(100% - 24px), 560px); margin: 12px 12px 0; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); box-shadow: var(--shadow-card); color: var(--color-ink); font-size: .75rem; line-height: 1.5; }
+  .live-aqi-guidance-swatch { flex: 0 0 16px; width: 16px; height: 16px; margin-top: 2px; border-radius: 5px; }
+  .live-aqi-guidance strong { display: block; color: var(--color-heading); font-size: .8rem; }
+  .live-aqi-guidance p { margin-top: 3px; color: var(--color-secondary); }
   .live-map-legend { display: flex; min-height: 64px; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 9px 12px; background: var(--color-surface); color: var(--color-secondary); font-size: .68rem; }
   .live-source-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; width: 100%; }
   .live-map-legend span { display: inline-flex; align-items: center; gap: 6px; }

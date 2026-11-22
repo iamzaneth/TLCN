@@ -42,7 +42,11 @@ const SUBSECTORS: Record<string, string> = {
 export const emissionSectorLabel = (value: string) => SECTORS[value] ?? 'Ngành khác'
 export const emissionSubsectorLabel = (value: string) => SUBSECTORS[value] ?? 'Phân ngành khác'
 export const emissionNumber = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString('vi-VN', { maximumFractionDigits: 2 })
-export const emissionUnit = (unit: string | null | undefined) => unit ?? 'Giá trị theo nguồn'
+export const emissionUnit = (unit: string | null | undefined, pollutant?: keyof typeof EMISSION_POLLUTANTS) => {
+  const declared = unit?.trim()
+  if (declared) return declared === 't' && pollutant ? `t ${EMISSION_POLLUTANTS[pollutant]}` : declared
+  return pollutant ? `t ${EMISSION_POLLUTANTS[pollutant]} (tham chiếu)` : 'Chưa xác minh đơn vị'
+}
 export const sourceName = (id: string, regional: boolean, subsector?: string | null, province?: string | null) => {
   const category = subsector ? ` ${emissionSubsectorLabel(subsector).toLocaleLowerCase('vi-VN')}` : ''
   const place = province ? ` tại ${province}` : ''

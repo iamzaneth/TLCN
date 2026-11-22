@@ -6,7 +6,7 @@ import { configSearch } from './config'
 import { histogramBins } from './chartMath'
 import { ExpertProvinceMap } from './ExpertProvinceMap'
 import type { Correlation, Series } from './types'
-const colors = ['#087f8c', '#bd572d', '#7356a4', '#427c41', '#b44772', '#867324', '#2867ab', '#595e66']
+const colors = ['#077782', '#956007', '#7356a4', '#15803d', '#b44772', '#867324', '#2867ab', '#595e66']
 
 export function LineChart({ series, rolling = false }: { series: Series[]; rolling?: boolean }) {
   const [hidden, setHidden] = useState<string[]>([]), [start, setStart] = useState(0), [end, setEnd] = useState<number | null>(null), [cursor, setCursor] = useState<number | null>(null)
@@ -28,7 +28,7 @@ export function LineChart({ series, rolling = false }: { series: Series[]; rolli
   return <div className="ex-line-chart">
     <div className="ex-chart-toolbar"><span>{metricName(series[0]?.metric ?? '')} · {series[0]?.unit} · Tháng</span><button type="button" onClick={() => { setStart(0); setEnd(null); setHidden([]); setCursor(null) }}>Đặt lại thu phóng</button></div>
     <div className="ex-chart-scroll"><svg viewBox="0 0 790 275" role="img" aria-label={`Chuỗi thời gian ${series.map(s => s.name).join(', ')}; ${series[0]?.unit}; tháng; khoảng trống là thiếu dữ liệu`}>
-      {[0, .25, .5, .75, 1].map(t => <g key={t}><line x1="75" x2="735" y1={40 + t * 175} y2={40 + t * 175} stroke="#dce6eb" /><text x="68" y={44 + t * 175} textAnchor="end">{num(hi - t * (hi - lo))}</text></g>)}
+      {[0, .25, .5, .75, 1].map(t => <g key={t}><line x1="75" x2="735" y1={40 + t * 175} y2={40 + t * 175} stroke="var(--color-border)" /><text x="68" y={44 + t * 175} textAnchor="end">{num(hi - t * (hi - lo))}</text></g>)}
       {paths.map(p => <g key={p.key}>
         <path d={p.value.path} fill="none" stroke={p.color} strokeWidth="2" />
         {p.value.isolated.map((v, i) => <circle key={i} cx={v.x} cy={v.y} r="3" fill={p.color} />)}
@@ -41,7 +41,7 @@ export function LineChart({ series, rolling = false }: { series: Series[]; rolli
         const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
         setCursor(Math.max(first, Math.min(last, Math.round(first + (point.x - 75) / 660 * (last - first)))))
       }} />
-      {index !== null && <line x1={x(index)} x2={x(index)} y1="30" y2="220" stroke="#526f85" strokeDasharray="3 3" />}
+      {index !== null && <line x1={x(index)} x2={x(index)} y1="30" y2="220" stroke="var(--color-muted)" strokeDasharray="3 3" />}
       {Array.from(new Set([first, Math.round((first + last) / 2), last])).map(i => <text key={i} x={x(i)} y="250" textAnchor={i === first ? 'start' : i === last ? 'end' : 'middle'}>{series[0]?.points[i]?.date}</text>)}
     </svg></div>
     <div className="ex-legend">{series.map((s, j) => <button type="button" key={s.location + s.metric} aria-pressed={!hidden.includes(s.location)} onClick={() => setHidden(old => old.includes(s.location) ? old.filter(k => k !== s.location) : [...old, s.location])}><i style={{ background: colors[j % 8] }} />{s.name}</button>)}</div>
@@ -99,7 +99,7 @@ export function Seasonality({ series, coverage = false, config }: { series: Seri
           </thead>
           <tbody>{years.map(year =>
             <tr key={year}>
-              <th scope="row">{year}</th>{Array.from({ length: 12 }, (_, i) => { const date = `${year}-${String(i + 1).padStart(2, '0')}`, p = s.points.find(p => p.date === date), v = p?.value; return <td key={i} style={s.metric === 'aqi' ? { backgroundColor: (aqiBand(v) ?? MISSING_AQI_COLOR).background, color: (aqiBand(v) ?? MISSING_AQI_COLOR).foreground } : { background: v == null ? '#edf1f0' : `hsl(178 42% ${94 - (v - lo) / (hi - lo || 1) * 34}%)` }} title={`${year}-${i + 1}: ${num(v)} ${s.unit}`}><button type="button" disabled={!p} aria-pressed={selected === `${s.location}:${p?.date}`} aria-label={`${s.name} ${year}-${i + 1}: ${num(v)} ${s.unit}`} onClick={() => setSelected(`${s.location}:${p?.date}`)}>{!p ? '·' : v == null ? '—' : num(v)}</button></td> })}</tr>)}</tbody>
+              <th scope="row">{year}</th>{Array.from({ length: 12 }, (_, i) => { const date = `${year}-${String(i + 1).padStart(2, '0')}`, p = s.points.find(p => p.date === date), v = p?.value; return <td key={i} style={s.metric === 'aqi' ? { backgroundColor: (aqiBand(v) ?? MISSING_AQI_COLOR).background, color: (aqiBand(v) ?? MISSING_AQI_COLOR).foreground } : { background: v == null ? 'var(--color-surface-subtle)' : `hsl(172 42% ${94 - (v - lo) / (hi - lo || 1) * 34}%)` }} title={`${year}-${i + 1}: ${num(v)} ${s.unit}`}><button type="button" disabled={!p} aria-pressed={selected === `${s.location}:${p?.date}`} aria-label={`${s.name} ${year}-${i + 1}: ${num(v)} ${s.unit}`} onClick={() => setSelected(`${s.location}:${p?.date}`)}>{!p ? '·' : v == null ? '—' : num(v)}</button></td> })}</tr>)}</tbody>
         </table>
       </div><p className="ex-note">{s.metric === 'aqi' ? 'Màu AQI dùng chung với Live và lịch sử; giá trị tháng là trung bình.' : `Thang chung: ${num(lo)} → ${num(hi)} ${s.unit}.`} {selected.startsWith(s.location + ':') && `Tháng chọn: ${selected.split(':')[1]} · ${num(s.points.find(p => p.date === selected.split(':')[1])?.value)} ${s.unit}`}</p>{config && selected.startsWith(s.location + ':') && <a className="ex-context-link" href={'/expert/timeseries' + configSearch({ ...config, locations: [s.location], metrics: [s.metric] })}>Xem chuỗi thời gian tỉnh này →</a>}{!coverage && <details><summary>Phân bố và thống kê từng tháng</summary><Distribution histogram={false} series={s.seasonal.map(m => ({ ...s, name: `Tháng ${m.month}`, location: `${s.location}-${m.month}`, statistics: m }))} />
       { <div className="ex-scroll">
@@ -131,7 +131,7 @@ export function Scatter({ pair, units }: { pair: Correlation | undefined; units?
   const xs = pair.pairs.map(p => p.x), ys = pair.pairs.map(p => p.y), loX = Math.min(...xs), loY = Math.min(...ys), dx = Math.max(...xs) - loX || 1, dy = Math.max(...ys) - loY || 1
   const point = pair.pairs[Math.min(index, pair.pairs.length - 1)], xLabel = `${metricName(pair.x)} (${units?.[pair.x]?.unit ?? '—'})`, yLabel = `${metricName(pair.y)} (${units?.[pair.y]?.unit ?? '—'})`
   return <><div className="ex-chart-scroll"><svg viewBox="0 0 790 320" role="img" aria-label={`Scatter ${pair.x} và ${pair.y}, ${pair.n} cặp`}>
-    <path d="M70 25V255H745" fill="none" stroke="#a4bcb6" />{pair.pairs.map((p, i) => <circle key={p.date} cx={70 + (p.x - loX) / dx * 650} cy={240 - (p.y - loY) / dy * 195} r={p === point ? 6 : 4} fill={p === point ? '#b65d23' : '#087f8c'} opacity=".8" onPointerEnter={() => setIndex(i)} onClick={() => setIndex(i)}><title>{p.date}: {xLabel}={num(p.x)}, {yLabel}={num(p.y)}</title></circle>)}
+    <path d="M70 25V255H745" fill="none" stroke="var(--color-border-strong)" />{pair.pairs.map((p, i) => <circle key={p.date} cx={70 + (p.x - loX) / dx * 650} cy={240 - (p.y - loY) / dy * 195} r={p === point ? 6 : 4} fill={p === point ? 'var(--color-highlight)' : 'var(--color-accent)'} opacity=".8" onPointerEnter={() => setIndex(i)} onClick={() => setIndex(i)}><title>{p.date}: {xLabel}={num(p.x)}, {yLabel}={num(p.y)}</title></circle>)}
     <text x="70" y="275">{num(loX)}</text><text x="725" y="275" textAnchor="end">{num(Math.max(...xs))}</text><text x="65" y="40" textAnchor="end">{num(Math.max(...ys))}</text><text x="65" y="245" textAnchor="end">{num(loY)}</text><text x="395" y="305" textAnchor="middle">{xLabel}</text><text x="70" y="15">Y: {yLabel}</text>
   </svg></div><label className="ex-point-inspector">Tra cứu cặp tháng<input aria-label="Tra cứu điểm scatter" type="range" min="0" max={pair.pairs.length - 1} value={Math.min(index, pair.pairs.length - 1)} onChange={e => setIndex(Number(e.target.value))} /></label><p className="ex-chart-tooltip" role="status">{point.date} · {xLabel}: {num(point.x)} · {yLabel}: {num(point.y)}</p></>
 }
@@ -150,7 +150,7 @@ export function CorrelationMatrix({ result, onSelect, method = 'pearson', select
       </thead>
       <tbody>{local.map(a =>
         <tr key={a.metric}>
-          <th>{a.metric}</th>{local.map(b => { const pair = result.correlations.find(p => p.location === location && ((p.x === a.metric && p.y === b.metric) || (p.y === a.metric && p.x === b.metric))); return <td key={b.metric} style={{ background: pair?.[method] == null ? '#eef2f5' : `hsl(${pair[method]! < 0 ? 215 : 18} 60% ${97 - Math.abs(pair[method]!) * 36}%)` }}>{a.metric === b.metric ? (a.eligible && a.statistics.n >= result.query.min_pairs && a.statistics.std !== null && a.statistics.std > 0 ? '1' : '—') : <button aria-pressed={selected === `${pair?.location}:${pair?.x}:${pair?.y}`} disabled={!pair} title={pair ? `${metricName(pair.x)} × ${metricName(pair.y)}; ${method}=${num(pair[method])}; n=${pair.n}; ${pair.reason ?? 'Ghép cùng tỉnh và tháng'}` : 'Chưa có cặp'} onClick={() => pair && onSelect(`${pair.location}:${pair.x}:${pair.y}`)}>{num(pair?.[method])}</button>}</td> })}</tr>)}</tbody>
+          <th>{a.metric}</th>{local.map(b => { const pair = result.correlations.find(p => p.location === location && ((p.x === a.metric && p.y === b.metric) || (p.y === a.metric && p.x === b.metric))); return <td key={b.metric} style={{ background: pair?.[method] == null ? 'var(--color-surface-subtle)' : `hsl(${pair[method]! < 0 ? 215 : 18} 60% ${97 - Math.abs(pair[method]!) * 36}%)` }}>{a.metric === b.metric ? (a.eligible && a.statistics.n >= result.query.min_pairs && a.statistics.std !== null && a.statistics.std > 0 ? '1' : '—') : <button aria-pressed={selected === `${pair?.location}:${pair?.x}:${pair?.y}`} disabled={!pair} title={pair ? `${metricName(pair.x)} × ${metricName(pair.y)}; ${method}=${num(pair[method])}; n=${pair.n}; ${pair.reason ?? 'Ghép cùng tỉnh và tháng'}` : 'Chưa có cặp'} onClick={() => pair && onSelect(`${pair.location}:${pair.x}:${pair.y}`)}>{num(pair?.[method])}</button>}</td> })}</tr>)}</tbody>
     </table>
   })}</div>
 }

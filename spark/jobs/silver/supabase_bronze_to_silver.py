@@ -158,7 +158,7 @@ def variable_rows(source):
     if source == "waqi":
         specs = [(native, kind, unit) for native, kind, unit in WAQI_FIELDS.values()]
     else:
-        specs = [(name, kind, "AQI" if kind == "pollutant_aqi" else None)
+        specs = [(name, kind, "AQI" if kind == "pollutant_aqi" else "µg/m³")
                  for name in POLLUTANTS for kind in ("pollutant_aqi", "concentration")]
     now = utc_now()
     return [{"variable_id": sha256_json("silver-variable-v1", source, name, kind),
@@ -166,7 +166,7 @@ def variable_rows(source):
              "canonical_name": name, "variable_type": "air_quality" if kind in {"pollutant_aqi", "concentration"} else "weather",
              "measurement_kind": kind, "native_unit": unit, "standard_unit": unit,
              "param_id": None, "short_name": name,
-             "description": "Provider value; concentration unit unconfirmed" if kind == "concentration" else "Provider supplied value",
+             "description": "API Ninjas /v1/airquality concentration; µg/m³ per provider contract" if kind == "concentration" else "Provider supplied value",
              "created_at": now} for name, kind, unit in specs]
 
 
@@ -497,7 +497,7 @@ def ninjas(spark, records, run, *, resolved_locations=None, allow_missing_overal
                                          proxy_location_id=proxy_id, admin_unit_version_id=admin_id,
                                          snapshot_hour_utc=hour, variable_id=var_ids[(name, kind)],
                                          value_native=float(value) if value is not None else None,
-                                         value_standard=float(value) if value is not None and kind == "pollutant_aqi" else None,
+                                         value_standard=float(value) if value is not None and kind in {"pollutant_aqi", "concentration"} else None,
                                          missing_reason="provider_invalid" if rejected else "not_reported" if value is None else None,
                                          qc_flag="missing" if value is None else "ok",
                                          ingestion_run_id=run.run_id, loaded_at=now))

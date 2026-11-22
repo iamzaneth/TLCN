@@ -71,6 +71,10 @@ Không biến IAQI WAQI thành nồng độ hay tự tạo overall AQI từ CSV 
 `native_value`/`native_unit`. Giá trị chuẩn hóa, tổng, min/max phải NULL và số
 mẫu hợp lệ bằng 0 khi đơn vị chưa xác minh. Giá trị thiếu giữ NULL; số 0 thật
 vẫn là 0; không forward-fill hay coi thiếu nguồn là AQI 0.
+Nồng độ sáu chất của API Ninjas `/v1/airquality` có hợp đồng nguồn `µg/m³`;
+đường nạp mới lưu trực tiếp giá trị này với đơn vị đã xác minh. Bản công bố cũ
+cần nạp và công bố lại để nhận trạng thái mới. Thời tiết WAQI vẫn giữ trạng
+thái đơn vị chưa xác minh.
 
 Policy tập trung tại [policies.json](../spark/jobs/lakehouse/policies.json).
 Quy tắc daily provider 18/24 giờ là candidate policy có cấu hình. AQI tháng/năm
@@ -90,6 +94,8 @@ Climate TRACE giữ gas, cấp tổng hợp, nguồn, kỳ, đơn vị native, l
 (removals), kỳ chưa đầy đủ và provenance. Mỗi truy vấn chọn một cấp
 `totals`/`sectors`/`subsectors`/`source` để tránh cộng trùng giữa các cấp.
 Đơn vị chưa xác minh và địa lý chưa phân bổ được giữ rõ ràng.
+Đơn vị tham chiếu của Climate TRACE và các giá trị chưa xác minh trong bản
+công bố hiện tại được ghi trong [Đơn vị nguồn và trạng thái xác minh](CHUA_XAC_MINH_DON_VI.md).
 
 AQI category, chỉ báo WHO và kết quả tuân thủ quy chuẩn là các sản phẩm khác
 nhau. Dữ liệu instantaneous không chứng minh trung bình khoảng đo theo quy

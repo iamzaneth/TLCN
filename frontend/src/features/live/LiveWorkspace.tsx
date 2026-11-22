@@ -127,7 +127,7 @@ export function LiveWorkspace({ expert = false, admin, active, locations, allLoc
         <div className="live-fullscreen-title"><span className="live-fullscreen-icon"><DashboardIcon name="location" /></span><div><h2>Không khí Việt Nam</h2><p><i />Live Monitoring <span>· {locations.length} địa điểm</span></p></div></div>
         <Button onClick={drawerOpen ? closeDrawer : openDrawer} aria-controls={drawerId} aria-expanded={drawerOpen} className="live-fullscreen-browse"><DashboardIcon name="layers" /><span>Địa điểm</span></Button>
       </header>}
-      <LiveMap active={active && !(fullscreen && drawerOpen)} locations={locations} province={province} selected={selected?.id ?? null}
+      <LiveMap showGuidance={!admin && !expert} active={active && !(fullscreen && drawerOpen)} locations={locations} province={province} selected={selected?.id ?? null}
         onSelect={select} onProvince={selectProvince} onClearProvince={onClearProvince} emissionSources={admin || !emissionLayer.enabled ? [] : emissionLayer.rows} emissionCenter={emissionLayer.center} emissionRadius={emissionLayer.radius} fullscreen={fullscreen} onToggleFullscreen={toggle} controlsRef={controls} />
       {fullscreen && <button type="button" className="live-drawer-scrim" hidden={!drawerOpen} tabIndex={-1} aria-hidden="true" onClick={closeDrawer} />}
       <div id={drawerId} className="live-detail-container" data-open={fullscreen && drawerOpen}

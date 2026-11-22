@@ -14,7 +14,7 @@ export function EmissionTrend({ data }: { data: EmissionOverview }) {
   const plotWidth = Math.max(1, width - left - right)
   const step = plotWidth / Math.max(points.length, 1)
   const y = (value: number) => top + (high - value) / (high - low) * (bottom - top)
-  const unit = emissionUnit(data.unit)
+  const unit = emissionUnit(data.unit, data.pollutant)
   return <section className="min-w-0 rounded-card border border-border bg-surface p-4 shadow-card" aria-label="Xu hướng phát thải">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-semibold text-heading">Xu hướng theo {data.period_type === 'month' ? 'tháng' : 'năm'}</h2><p className="mt-1 text-xs text-muted">Tổng quốc gia · {unit}</p></div><ExportActions chartId={id} fileName={`phat-thai-${data.pollutant}-${data.period_type}-${data.year}`} csvRows={points.map(point => ({ 'Kỳ': point.key, 'Giá trị': point.value, 'Đơn vị': unit, 'Trạng thái': point.value == null ? 'Chưa có dữ liệu' : point.partial ? 'Chưa đủ kỳ' : 'Đã báo cáo' }))} /></div>
     <div ref={containerRef} className="mt-4 min-w-0">

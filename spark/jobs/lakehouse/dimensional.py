@@ -99,6 +99,12 @@ def materialize(spark, changed_sources=None, affected_series=None, full_referenc
     # Multiple runs with identical logical sample use Silver's canonical key.
     native=native.withColumn('metric_id',F.sha2(F.concat_ws('|','metric','unit','unit_verification_status'),256))
     pollutant=pollutant.unionByName(native.where("original_metric LIKE 'concentration_%'").drop('original_metric'))
+    # Verified API Ninjas concentrations are direct hourly source readings. They
+    # stay separate from IAQI and are never inferred from AQI component scores.
+    verified_provider=spark.table(table('observation')).where("metric LIKE 'concentration_%' AND quality_status='ok' AND unit='µg/m³' AND value IS NOT NULL")
+    verified_provider=verified_provider.selectExpr('series_id',"regexp_replace(metric,'^concentration_','') metric",'granularity','time_start_utc period_start_utc',"time_start_utc + interval 1 hour period_end_utc",'value','unit','value sum_value','cast(1 AS INT) valid_samples','cast(1 AS INT) expected_samples','value minimum','value maximum','quality_status',"'provider_hourly_source_contract' aggregation_policy","'provider_snapshot' temporal_support",'native_value','native_unit',"'verified_source_contract' unit_verification_status",'lineage_json')
+    verified_provider=verified_provider.withColumn('metric_id',F.sha2(F.concat_ws('|','metric','unit','unit_verification_status'),256))
+    pollutant=pollutant.unionByName(verified_provider)
     environment=environment.unionByName(native.where("original_metric LIKE 'weather_%'").drop('original_metric'))
     for name,df in [('fact_pollutant_measurement',pollutant),('fact_environmental_measurement',environment),('fact_pollutant_iaqi',components)]:replace(name,df)
     metric_rows=pollutant.unionByName(environment).unionByName(components)
