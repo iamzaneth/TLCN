@@ -10,6 +10,8 @@ REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 @dataclass(frozen=True)
 class Settings:
+    gemini_api_key: str = field(default="", repr=False)
+    gemini_model: str = "gemini-3.5-flash-lite"
     dashboard_data_source: str = "gold"
 
     gold_trino_uri: str = "http://127.0.0.1:8083"
@@ -62,6 +64,8 @@ class Settings:
         file_values = dotenv_values(path, interpolate=False) if path and path.is_file() else {}
         env = {**{key: value for key, value in file_values.items() if value is not None}, **os.environ}
         return cls(
+            gemini_api_key=env.get("GEMINI_API_KEY", ""),
+            gemini_model=env.get("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             environment_file_loaded=bool(path and path.is_file()),
             live_schema=env.get("LIVE_SCHEMA", "public"),
             live_database_url=env.get("LIVE_DATABASE_URL", env.get("AWS_CONNECTION_STRING", "")),

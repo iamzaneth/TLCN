@@ -57,6 +57,8 @@ def create_app(
             application.state.auth_http.close()
 
     application = FastAPI(title="Air Quality API", version="0.1.0", lifespan=lifespan)
+    from app.services.chatbot import ChatbotService
+    application.state.chatbot = ChatbotService(settings)
     from app.repositories.live import LiveRepository, LiveUnavailable
     from app.services.live.service import LiveService
     logging.getLogger(__name__).info("Live configuration: %s", settings.live_configuration())

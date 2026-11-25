@@ -9,3 +9,5 @@ httpx>=0.28,<1
 shapely>=2,<3
 python-dotenv>=1,<2
 websockets>=15,<18
+
+google-genai>=1.0,<3

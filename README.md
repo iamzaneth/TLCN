@@ -13,3 +13,5 @@ Tài liệu dự án trong `docs/`:
 
 Giữ nguồn Landing và các checkpoint/checksum vận hành còn lại trong `data/checkpoints/` khi reset Docker. Raw API
 WAQI/Ninjas không được giữ trong Landing; dữ liệu API nạp qua Supabase sau đó.
+
+Chatbot dùng chung ba role: [Cấu hình, quyền và giới hạn](docs/CHATBOT.md).

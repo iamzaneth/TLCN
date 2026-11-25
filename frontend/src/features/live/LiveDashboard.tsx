@@ -1,3 +1,4 @@
+import { useChatContext } from '../../services/chatContext'
 import { AccountBar } from '../../auth/AccountBar'
 import { InitialPageLoading } from '../../components/ui/PageLoading'
 import { locationLabel, proxyCityLabel } from './locationLabels'
@@ -22,6 +23,7 @@ export function LiveDashboard({ admin, active, showAccount = true, expert = fals
   const state = useLiveData(isActive)
   const route = useWorkspaceRoute(), currentSearch = new URL(route, location.origin).search
   const filters = useMemo(() => initialFilters(currentSearch), [currentSearch])
+  useChatContext({ ...filters, mode: 'live' }, isActive)
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<string | null>(null)
   const [sort, setSort] = useState('name')

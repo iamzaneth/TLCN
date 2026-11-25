@@ -1,3 +1,4 @@
+import { useChatContext } from '../../services/chatContext'
 import { useWorkspaceActive, useWorkspaceRoute } from '../../services/workspaceActivity'
 import { AccountBar } from '../../auth/AccountBar'
 import { InitialPageLoading } from '../../components/ui/PageLoading'
@@ -45,6 +46,7 @@ export default function UserDashboard({ expert = false }: { expert?: boolean }) 
     return { ...DEFAULT_FILTERS, ...selection, ...(expert ? {source: 'cams', timelineId: selection.timelineId ?? data?.metadata?.publishedTimelineId ?? undefined, compatibilityId: selection.compatibilityId ?? data?.metadata?.compatibilityId ?? undefined} : {}), pollutant, resolution,
       startDate: selection.startDate || defaults.startDate, endDate: selection.endDate || defaults.endDate }
   }, [data, selection, pollutant, resolution, expert])
+  useChatContext(filters, active)
   const view = useMemo(() => buildMonitoringView(dataReady ? data : null, filters, false), [data, dataReady, filters])
   const years = useMemo(() => periodYears(data?.metadata, [...new Set(data?.dashboardTrendRecords.map((record) => Number(record.date.slice(0, 4))) ?? [])].sort((a, b) => b - a), resolution), [data, resolution])
   const selectFilters = useCallback((next: DashboardFiltersValue) => setFilters((value) => mergeFilterSelection(value, next, filters)), [filters])

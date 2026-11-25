@@ -1,0 +1,21 @@
+[project]
+name = "air-quality-backend"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi",
+  "pydantic",
+  "uvicorn",
+  "pyarrow",
+  "tzdata",
+  "psycopg[binary]>=3.2,<4",
+  "psycopg_pool>=3.2,<4",
+  "httpx>=0.28,<1",
+  "shapely>=2,<3",
+  "python-dotenv>=1,<2",
+  "websockets>=15,<18",
+  "google-genai>=1.0,<3"
+]
+
+[tool.uv]
+package = false

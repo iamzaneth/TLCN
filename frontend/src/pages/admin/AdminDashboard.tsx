@@ -1,4 +1,5 @@
-import { useWorkspaceSearch } from '../../services/workspaceActivity'
+import { useChatContext } from '../../services/chatContext'
+import { useWorkspaceActive, useWorkspaceSearch } from '../../services/workspaceActivity'
 import { AccountBar } from '../../auth/AccountBar'
 import { InitialPageLoading } from '../../components/ui/PageLoading'
 import { ProvinceCalendarPreview } from '../../features/dashboard/components/ProvinceCalendarPreview'
@@ -44,6 +45,7 @@ export function AdminDashboard() {
   const options = useMemo(() => metricOptions(data), [data])
   const pollutant = options.some((option) => option.value === scope.pollutant) ? scope.pollutant : options[0]?.value ?? 'pm25'
   const filters = useMemo(() => ({ ...scope, pollutant }), [scope, pollutant])
+  useChatContext(filters, useWorkspaceActive())
   const view = useMemo(() => buildAdminDashboardView(visibleData, filters), [visibleData, filters])
   const years = useMemo(() => periodYears(data?.metadata, [...new Set(data?.dashboardTrendRecords.map((record) => Number(record.date.slice(0, 4))) ?? [])].sort((a, b) => b - a), scope.resolution), [data, scope.resolution])
   const { monitoring, metric, scopeLabel, selectedPollutant } = view

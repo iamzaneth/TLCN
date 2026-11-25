@@ -1,3 +1,4 @@
+import { Chatbot } from './components/Chatbot'
 import { lazy, useEffect, useSyncExternalStore } from 'react'
 import { useAuth } from './auth/AuthProvider'
 import { AuthPage } from './auth/AuthPages'
@@ -60,5 +61,5 @@ export default function App() {
   if (required && !auth.isAuthenticated) return <LoginRedirect />
   if (required && (auth.role === 'user' || (required === 'admin' && auth.role !== 'admin'))) return <main className="p-8"><h1>403 — Không có quyền truy cập</h1><a className="text-accent underline" href="/">Về trang chủ</a></main>
   const identity = `${auth.user?.id ?? ''}:${auth.role ?? ''}`
-  return <RetainedRoutes key={identity} route={route} render={url => dashboardForPath(url, identity)} />
+  return <><RetainedRoutes key={identity} route={route} render={url => dashboardForPath(url, identity)} />{auth.isAuthenticated && <Chatbot key={identity} />}</>
 }

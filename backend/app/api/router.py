@@ -15,3 +15,6 @@ api_router.include_router(exceedances.router)
 api_router.include_router(public_emissions.router)
 
 api_router.include_router(expert.router)
+
+from app.api.routes import chatbot
+api_router.include_router(chatbot.router)

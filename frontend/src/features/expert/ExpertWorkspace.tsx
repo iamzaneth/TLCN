@@ -1,3 +1,4 @@
+import { useChatContext } from '../../services/chatContext'
 import { ExpertFilters } from './ExpertFilters'
 import { ExpertOverview } from './ExpertOverview'
 import { ExpertStandards } from './ExpertStandards'
@@ -71,6 +72,7 @@ export default function ExpertWorkspace() {
     setDraft(restored); setResult(cache.current.get(JSON.stringify(restored)) ?? null); setPage(0)
   }, [url, catalog])
 
+  useChatContext({ ...result?.query, metric: displayMetric }, active)
   const dirty = !!(draft && result && JSON.stringify(draft) !== JSON.stringify(result.query))
   const all = useMemo(() => result?.series ?? [], [result])
   const metric = all.some(s => s.metric === displayMetric) ? displayMetric : result?.query.metrics[0] ?? ''
