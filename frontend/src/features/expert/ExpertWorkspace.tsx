@@ -1,7 +1,6 @@
 import { useChatContext } from '../../services/chatContext'
 import { ExpertFilters } from './ExpertFilters'
 import { ExpertOverview } from './ExpertOverview'
-import { ExpertStandards } from './ExpertStandards'
 import { restoreConfig, configSearch } from './config'
 import { PageLoading } from '../../components/ui/PageLoading'
 import { ExpertShell } from './ExpertShell'
@@ -27,7 +26,6 @@ const modules = [
   ['correlation', 'Tương quan', 'Khảo sát mối liên hệ', 'Ghép các biến cùng tỉnh và tháng, xem Pearson và Spearman.'],
   ['spatial', 'Không gian', 'So sánh hai năm', 'Xem chênh lệch giữa năm được chọn và năm liền trước.'],
   ['availability', 'Độ phủ dữ liệu', 'Kiểm tra khả dụng', 'Tìm các tháng thiếu và kiểm tra điều kiện sử dụng từng chuỗi.'],
-  ['standards', 'Điều kiện QCVN', 'Hiểu giới hạn đánh giá', 'Kiểm tra vì sao dữ liệu hiện tại chưa đủ điều kiện đối chiếu.'],
 ] as const
 function download(name: string, body: string, type: string) { const url = URL.createObjectURL(new Blob([body], { type })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000) }
 function csvCell(v: unknown) { let s = v == null ? '' : String(v); if (/^[-=+@]/.test(s) && typeof v !== 'number') s = "'" + s; return '"' + s.replaceAll('"', '""') + '"' }
@@ -51,7 +49,6 @@ export default function ExpertWorkspace() {
   const active = useWorkspaceActive(), url = useWorkspaceRoute()
   const routeURL = new URL(url, location.origin), search = routeURL.search
   const module = routeURL.pathname.replace(/\/+$/, '').split('/')[2] ?? '', current = modules.find(m => m[0] === module)
-  const needsCatalog = module !== 'standards'
   const cache = useRef(analysisResults)
   const [resultTab, setResultTab] = useState('visual'), [selectedMonth, setSelectedMonth] = useState(''), [showOverview, setShowOverview] = useState(false)
   const [method, setMethod] = useState<'pearson' | 'spearman'>('pearson'), [sort, setSort] = useState<'date' | 'value' | 'name'>('date'), [descending, setDescending] = useState(false)
@@ -60,7 +57,7 @@ export default function ExpertWorkspace() {
   const routeRef = useRef(url)
   useEffect(() => { routeRef.current = url }, [url])
   const request = useRef<AbortController | null>(null), chart = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (!needsCatalog) return; const controller = new AbortController(); read<Catalog>('catalog', controller.signal).then(c => { if (controller.signal.aborted) return; const restored = restoreConfig(c, new URL(routeRef.current, location.origin).search); setCatalog(c); setDraft(restored); setResult(cache.current.get(JSON.stringify(restored)) ?? null); setError('') }).catch(e => { if (!controller.signal.aborted) setError(String(e.message)) }); return () => controller.abort() }, [attempt, needsCatalog])
+  useEffect(() => { const controller = new AbortController(); read<Catalog>('catalog', controller.signal).then(c => { if (controller.signal.aborted) return; const restored = restoreConfig(c, new URL(routeRef.current, location.origin).search); setCatalog(c); setDraft(restored); setResult(cache.current.get(JSON.stringify(restored)) ?? null); setError('') }).catch(e => { if (!controller.signal.aborted) setError(String(e.message)) }); return () => controller.abort() }, [attempt])
   useEffect(() => () => request.current?.abort(), [active])
   const previousSearch = useRef(search)
   useEffect(() => {
@@ -126,21 +123,20 @@ export default function ExpertWorkspace() {
           <h1>{module ? current[1] : 'Tổng quan chuyên gia'}</h1>
           <p>{current[3]}</p>
         </div>
-        {module !== 'standards' && <button type="button" onClick={() => document.getElementById('expert-filters')?.scrollIntoView({ behavior: 'smooth' })}>Cấu hình phân tích ↓</button>}
+        <button type="button" onClick={() => document.getElementById('expert-filters')?.scrollIntoView({ behavior: 'smooth' })}>Cấu hình phân tích ↓</button>
       </div>
       {!module && catalog && <>{result && <button className="ex-overview-toggle" type="button" aria-expanded={showOverview} aria-controls="expert-overview-context" onClick={() => setShowOverview(!showOverview)}>Danh mục & phân tích nhanh {showOverview ? '−' : '+'}</button>}<div id="expert-overview-context" hidden={!!result && !showOverview}><ExpertOverview catalog={catalog} /></div></>}
       {new URLSearchParams(search).get('from_history') === '1' && <p className="ex-notice">Đã chuyển bộ lọc lịch sử CAMS sang phân tích tháng. Khoảng tra cứu được mở rộng ra đầy đủ các tháng liên quan; đây là cấu hình chờ áp dụng, không phải kết quả giờ/ngày. Nếu tra cứu toàn quốc, hãy chọn 1–8 tỉnh để phân tích. Chọn thêm biến nếu cần và bấm “Phân tích dữ liệu”.</p>}
-      {needsCatalog && error && <div className="ex-error" role="alert">
+      {error && <div className="ex-error" role="alert">
         <p>{error}</p>{!catalog ? <button onClick={() => setAttempt(a => a + 1)}>Thử tải catalog lại</button> : <button onClick={() => void apply()}>Thử phân tích lại</button>}</div>}
-      {needsCatalog && !catalog && !error && <PageLoading overlay message="Đang tải danh mục dữ liệu đã công bố…" />}
-      {catalog && draft && module !== 'standards' && <ExpertFilters catalog={catalog} draft={draft} module={module} loading={loading} dirty={dirty} onChange={setDraft} onRun={() => void apply()} />}
-      {module === 'standards' && <ExpertStandards />}
+      {!catalog && !error && <PageLoading overlay message="Đang tải danh mục dữ liệu đã công bố…" />}
+      {catalog && draft && <ExpertFilters catalog={catalog} draft={draft} module={module} loading={loading} dirty={dirty} onChange={setDraft} onRun={() => void apply()} />}
       {loading && <p role="status" className="ex-notice">Đang truy vấn dữ liệu đã công bố và tính thống kê…</p>}
-      {!result && catalog && !loading && module !== 'standards' && <section className="ex-panel ex-empty">
+      {!result && catalog && !loading && <section className="ex-panel ex-empty">
         <h2>Sẵn sàng cho câu hỏi của bạn</h2>
         <p>Chọn tỉnh, chỉ số, khoảng tháng và bấm “Phân tích dữ liệu”. Kết quả chỉ xuất hiện khi truy vấn dữ liệu thực thành công.</p>
       </section>}
-      {result && module !== 'standards' && <>
+      {result && <>
 
         <section className="ex-result-bar">
           <div>

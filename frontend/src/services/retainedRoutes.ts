@@ -2,7 +2,8 @@ export interface RetainedRoute { key: string; url: string }
 
 export function routeKey(route: string) {
   const url = new URL(route, 'http://local'), path = url.pathname.replace(/\/+$/, '') || '/'
-  if (/^\/expert(?:\/|$)/.test(path) && !/^\/expert\/(live|history|station|province)(?:\/|$)/.test(path)) return 'expert-analysis'
+  if (path === '/expert/exceedances/qcvn') return '/expert/standards'
+  if (/^\/expert(?:\/|$)/.test(path) && !/^\/expert\/(live|history|station|province|exceedances|standards)(?:\/|$)/.test(path)) return 'expert-analysis'
   if (/\/station$/.test(path)) return `${path}:${url.searchParams.get('location_id') || url.searchParams.get('source_key') || url.searchParams.get('name') || ''}`
   return path
 }

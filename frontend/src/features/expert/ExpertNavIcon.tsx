@@ -8,6 +8,7 @@ const icons:Record<string,ReactNode>={
  seasonality:<><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-14 4h2m4 0h2m-8 3h2"/></>,
  correlation:<><path d="M3 4v16h18"/><circle cx="7" cy="15" r="1"/><circle cx="10" cy="10" r="1"/><circle cx="14" cy="12" r="1"/><circle cx="18" cy="6" r="1"/></>,
  spatial:<><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3Zm6-3v15m6-12v15"/></>,
+ exceedances:<><path d="M3 3v17h18M4 10h3m3 0h3m3 0h5M8 20v-6m5 6v-8m5 8V5"/></>,
  availability:<><path d="m12 3 8 3v5c0 5-8 10-8 10S4 16 4 11V6Zm-4 9 3 3 5-6"/></>,
  standards:<><path d="M6 3h9l4 4v14H6Zm9 0v5h4M9 12h7m-7 4h5"/></>,
  menu:<path d="M4 6h16M4 12h16M4 18h16"/>,

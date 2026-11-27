@@ -73,10 +73,13 @@ async def setup(context, role='expert'):
         elif path.endswith('/analysis'):
             config=route.request.post_data_json;calls.append(config)
             await route.fulfill(json=analysis(config,'correlation' if 'view=correlation' in route.request.url else 'series'))
-        elif path.endswith('/standards'):
+        elif path == '/api/exceedances/standards':
             await route.fulfill(json=dict(regulation='QCVN 05:2023/BTNMT',version='test-registry',thresholds=[dict(pollutant='pm25',period='24h',limit=50,unit='µg/m³',effective_start='2023-09-12',effective_end=None,source='https://example.test/regulation')]))
+        elif path == '/api/exceedances/summary':
+            await route.fulfill(json=dict(candidate_count=0,eligible_count=0,eligible_percentage=None,exceeding_locations=None,exceeding_windows=None,exceeding_days=None,candidates=[],total=0,reasons={},message='Chưa đủ dữ liệu nồng độ phù hợp để đánh giá vượt ngưỡng QCVN.'))
         else: await route.fulfill(json={})
     await context.route('**/api/expert/**',api)
+    await context.route('**/api/exceedances/**',api)
     return calls
 
 async def load(page,module,config=CONFIG):
@@ -377,9 +380,9 @@ async def main():
                     responsive.append(dict(width=width,module=module,overflow=False,alignment=True))
                 print(f'Responsive analysis routes passed: {width}px',flush=True)
                 await page.goto(BASE+'/expert/standards')
-                await page.get_by_role('table').wait_for();await no_overflow(page);await table_alignment(page)
-                await page.get_by_role('button',name='Kiểm tra tương thích',exact=True).click()
-                assert 'Không kết luận' in await page.locator('.ex-notice').inner_text()
+                await page.get_by_role('region',name='Bảng giới hạn QCVN').get_by_role('cell',name='50',exact=True).wait_for()
+                await no_overflow(page)
+                await page.get_by_text('Chưa đủ dữ liệu nồng độ phù hợp để đánh giá vượt ngưỡng QCVN.').wait_for()
                 if width<=768:
                     await page.get_by_role('button',name='Mở menu chuyên gia').click()
                     assert await page.get_by_role('dialog',name='Điều hướng chuyên gia').is_visible()

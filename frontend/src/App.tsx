@@ -13,8 +13,10 @@ const StationDetail = lazy(() => import('./pages/StationDetail'))
 const AdminWorkspace = lazy(() => import('./pages/admin/AdminWorkspace'))
 const ExpertBrowsing = lazy(() => import('./features/expert/ExpertBrowsing'))
 const ExpertWorkspace = lazy(() => import('./features/expert/ExpertWorkspace'))
+const ExpertShell = lazy(() => import('./features/expert/ExpertShell').then(module => ({ default: module.ExpertShell })))
 
 const ExceedanceDashboard = lazy(() => import('./features/exceedances/ExceedanceDashboard'))
+const RegulatoryDashboard = lazy(() => import('./features/exceedances/RegulatoryDashboard'))
 
 function dashboardForPath(route: string, identity: string) {
   const url = new URL(route, location.origin), pathname = url.pathname
@@ -23,12 +25,15 @@ function dashboardForPath(route: string, identity: string) {
   if (province) return <ProvinceDetail key={path} role={province[1] ?? 'user'} code={province[2]} />
   const station = path.match(/^\/(?:(admin)\/)?station$/)
   if (station) return <StationDetail key={path} role={station[1] ?? 'user'} />
-  if (path === '/admin/exceedances') return <ExceedanceDashboard admin />
+  if (path === '/admin/exceedances') return <RegulatoryDashboard />
+  if (path === '/admin/exceedances/qcvn') return <ExceedanceDashboard role="admin" />
   if (['/admin', '/admin/emissions', '/admin/operations'].includes(path)) return <AdminWorkspace key={identity} path={path} />
   if (path === '/') return <DashboardModes />
   if (path === '/expert/live') return <ExpertBrowsing mode="live" />
   if (path === '/expert/history') return <ExpertBrowsing mode="history" />
   if (path === '/expert/station') return <ExpertBrowsing mode="station" />
+  if (path === '/expert/exceedances') return <ExpertShell active="exceedances"><RegulatoryDashboard role="expert" /></ExpertShell>
+  if (path === '/expert/standards' || path === '/expert/exceedances/qcvn') return <ExpertShell active="standards"><ExceedanceDashboard role="expert" /></ExpertShell>
   const expertProvince = path.match(/^\/expert\/province\/([a-zA-Z0-9_-]+)$/)
   if (expertProvince) return <ExpertBrowsing mode="province" code={expertProvince[1]} />
   if (path === '/expert' || path.startsWith('/expert/')) return <ExpertWorkspace />

@@ -39,7 +39,7 @@ function AdminDashboardModes() {
   return <>
     <div className="mx-auto flex max-w-[1800px] flex-wrap items-center justify-between gap-3 px-8 pt-5 pb-4 max-md:px-4">
       <nav className="live-mode-selector" aria-label="Chế độ dữ liệu"><button aria-pressed={mode === 'live'} onClick={() => select('live')}>Live Monitoring</button><button aria-pressed={mode === 'historical'} onClick={() => select('historical')}>Historical Analysis</button></nav>
-      <a className="text-sm text-accent underline" href="/admin/exceedances">Vượt ngưỡng quy chuẩn</a>
+      <a className="text-sm text-accent underline" href="/admin/exceedances">Phân tích vượt ngưỡng</a>
     </div>
     <div hidden={mode !== 'live'}>{seenLive && <LiveDashboard admin active={active && mode === 'live'} />}</div>
     <div hidden={mode !== 'historical'}>{seenHistory && <Suspense fallback={<PageLoading overlay message="Đang tải dữ liệu lịch sử…" />}>

@@ -1,7 +1,7 @@
-import { InitialPageLoading } from '../../components/ui/PageLoading'
 import { AccountBar } from '../../auth/AccountBar'
 import { useEffect, useState } from 'react'
-import { authenticatedFetch } from '../../auth/client'
+import { readExceedances } from './api'
+import { QcvnCatalog } from './QcvnCatalog'
 
 type Candidate = { location_id: string; location_name: string; province_code: string | null; source: string; pollutant: string; value: number | null; native_unit: string | null; observed_at: string | null; collected_at: string | null; measurement_type: string; averaging_basis: string; reasons: string[]; publication_id: string | null }
 type Analysis = { candidate_count: number; eligible_count: number; eligible_percentage: number | null; exceeding_locations: number | null; exceeding_windows: number | null; exceeding_days: number | null; candidates: Candidate[]; total: number; scope: string; reasons: Record<string, number>; publication_id: string | null; message: string }
@@ -19,7 +19,7 @@ const sourceName = (source: string) => source === 'cams' ? 'Mô hình CAMS' : so
 const clock = (value: string) => value.length === 10 ? value : new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
 const control = 'min-h-10 min-w-0 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm'
 
-export default function ExceedanceDashboard({ admin = false }: { admin?: boolean }) {
+export default function ExceedanceDashboard({ role }: { role: 'admin' | 'expert' }) {
   const [mode, setMode] = useState('live')
   const [start, setStart] = useState(() => localDate(new Date(Date.now() - 6 * 86400000)))
   const [end, setEnd] = useState(() => localDate(new Date()))
@@ -32,7 +32,6 @@ export default function ExceedanceDashboard({ admin = false }: { admin?: boolean
   const [offset, setOffset] = useState(0)
   const [data, setData] = useState<Analysis | null>(null)
   const [selected, setSelected] = useState<Candidate | null>(null)
-  const [day, setDay] = useState('')
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   useEffect(() => {
@@ -41,22 +40,19 @@ export default function ExceedanceDashboard({ admin = false }: { admin?: boolean
     if (source) query.set('source', source)
     if (pollutant) query.set('pollutant', pollutant)
     if (province) query.set('province_code', province)
-    authenticatedFetch(`/api/exceedances/summary?${query}`, { signal: controller.signal }).then(async response => {
-      if (!response.ok) { const body = await response.json(); throw new Error(typeof body.detail === 'string' ? body.detail : 'Bộ lọc không hợp lệ. Kiểm tra ngày và nguồn dữ liệu.') }
-      return response.json()
-    }).then(result => { setData(result); setError('') }).catch(e => { if (e.name !== 'AbortError') setError(e.message) })
+    readExceedances<Analysis>(`/summary?${query}`, controller.signal)
+      .then(result => { if (!controller.signal.aborted) { setData(result); setError('') } })
+      .catch(error => { if (!controller.signal.aborted) setError(error.message) })
     return () => controller.abort()
   }, [mode, start, end, period, policy, source, pollutant, province, sort, offset, retry])
-  function change(fn: () => void) { fn(); setOffset(0); setData(null); setSelected(null); setDay(''); setError('') }
-  const role = admin ? 'admin' : 'user'
-  const days: string[] = []
-  if (start && end) {
-    for (let t = Date.parse(`${start}T00:00:00Z`); t <= Date.parse(`${end}T00:00:00Z`) && days.length < 367; t += 86400000) days.push(new Date(t).toISOString().slice(0, 10))
-  }
-  return <main className="mx-auto max-w-[1600px] space-y-6 p-4 text-heading md:p-8">
-    <InitialPageLoading loading={!data && !error} />
-    <nav className="flex flex-wrap gap-4 text-sm" aria-label="Điều hướng dashboard"><a className="text-accent underline" href={`/${role === 'admin' ? 'admin' : ''}`}>Tổng quan / Bản đồ</a><a className="text-accent underline" href={`/${role === 'admin' ? 'admin' : ''}?mode=historical`}>Lịch sử</a><span aria-current="page">Vượt ngưỡng quy chuẩn</span><div className="ml-auto"><AccountBar /></div></nav>
-    <header><p className="text-sm text-muted">QCVN 05:2023/BTNMT · Công cụ hỗ trợ phân tích</p><h1 className="mt-1 text-2xl font-semibold">{admin ? 'Phân tích vượt ngưỡng quy chuẩn' : 'Vượt ngưỡng quy chuẩn'}</h1><p className="mt-2 text-sm text-muted">Những địa điểm nào có dấu hiệu vượt ngưỡng và khi nào? Chỉ kết luận khi nồng độ, đơn vị và kỳ trung bình tương thích.</p></header>
+  function change(fn: () => void) { fn(); setOffset(0); setData(null); setSelected(null); setError('') }
+  return <main className={`mx-auto max-w-[1440px] space-y-6 text-heading ${role === 'admin' ? 'px-4 py-5 sm:px-8 sm:py-7' : 'pb-6'}`}>
+    {role === 'admin' && <nav className="flex flex-wrap items-center gap-4 text-sm" aria-label="Điều hướng phân tích"><a className="text-accent underline" href="/admin">Tổng quan quản lý</a><div className="ml-auto"><AccountBar /></div></nav>}
+    <header className="flex flex-wrap items-baseline justify-between gap-3">
+      <div><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Đối chiếu QCVN</h1><p className="mt-2 text-sm text-muted sm:text-base">Tra cứu giới hạn nồng độ và kiểm tra dữ liệu có đủ điều kiện đối chiếu.</p></div>
+      <a className="text-sm text-accent underline underline-offset-4" href={`/${role}/exceedances`}>Đối chiếu CAMS lịch sử</a>
+    </header>
+    <QcvnCatalog />
     <section className="rounded-xl border border-border bg-surface p-4" aria-label="Bộ lọc phân tích">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm">Dữ liệu<select aria-label="Dữ liệu" className={control} value={mode} onChange={e => change(() => { setMode(e.target.value); setSource('') })}><option value="live">Live · Mới nhất</option><option value="historical">Lịch sử · CAMS</option></select></label>
@@ -73,7 +69,7 @@ export default function ExceedanceDashboard({ admin = false }: { admin?: boolean
     </section>
     {error ? <div role="alert" className="rounded-xl border border-border p-4"><p>{error}</p><button className="mt-2 text-accent underline" onClick={() => setRetry(v => v + 1)}>Thử lại</button></div> : !data ? <p role="status">Đang kiểm tra tính phù hợp của dữ liệu…</p> : <>
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Tổng hợp đánh giá">
-        {[["Bản ghi ứng viên", data.candidate_count], ["Đủ điều kiện đối chiếu", data.eligible_count], ["Địa điểm vượt ngưỡng", data.exceeding_locations], ["Cửa sổ vượt ngưỡng", data.exceeding_windows], ...(admin ? [["Tỷ lệ đủ điều kiện (%)", data.eligible_percentage], ["Ngày có trung bình 24 giờ vượt ngưỡng", data.exceeding_days]] : [])].map(([label, value]) => <article key={label} className="rounded-xl border border-border bg-surface p-4"><p className="text-sm text-muted">{label}</p><p className="mt-2 text-xl font-semibold">{fmt(value as number | null)}</p></article>)}
+        {[["Bản ghi ứng viên", data.candidate_count], ["Đủ điều kiện đối chiếu", data.eligible_count], ["Địa điểm vượt ngưỡng", data.exceeding_locations], ["Cửa sổ vượt ngưỡng", data.exceeding_windows], ["Tỷ lệ đủ điều kiện (%)", data.eligible_percentage], ["Ngày có trung bình 24 giờ vượt ngưỡng", data.exceeding_days]].map(([label, value]) => <article key={label} className="rounded-xl border border-border bg-surface p-4"><p className="text-sm text-muted">{label}</p><p className="mt-2 text-xl font-semibold">{fmt(value as number | null)}</p></article>)}
       </section>
       <section role="status" className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">{data.message}</h2><p className="mt-2 text-sm text-muted">Chưa đủ dữ liệu để kết luận kết quả có đáp ứng quy chuẩn hay không.</p></section>
       <section className="rounded-xl border border-border bg-surface p-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Địa điểm và dữ liệu được xem xét</h2><label className="text-sm">Sắp xếp <select className={control} value={sort} onChange={e => change(() => setSort(e.target.value))}><option value="location">Địa điểm</option><option value="pollutant">Chất ô nhiễm</option><option value="source">Nguồn</option></select></label></div>
@@ -82,11 +78,8 @@ export default function ExceedanceDashboard({ admin = false }: { admin?: boolean
         {!data.total && <p className="p-4 text-muted">Không có bản ghi ứng viên trong phạm vi này.</p>}
         <div className="mt-4 flex flex-wrap items-center gap-4 text-sm"><button disabled={!offset} onClick={() => { setData(null); setOffset(Math.max(0, offset - 50)) }}>Trang trước</button><span>{offset + (data.total ? 1 : 0)}–{Math.min(offset + 50, data.total)} / {data.total}</span><button disabled={offset + 50 >= data.total} onClick={() => { setData(null); setOffset(offset + 50) }}>Trang sau</button></div>
       </section>
-      {selected && <section className="rounded-xl border border-border bg-surface p-5" aria-label="Chi tiết địa điểm"><button className="float-right text-sm text-accent" onClick={() => setSelected(null)}>Đóng</button><h2 className="font-semibold">{selected.location_name} · {selected.pollutant.toUpperCase()}</h2><p className="mt-2 text-sm">{sourceName(selected.source)} · {selected.averaging_basis}</p><ul className="mt-3 list-inside list-disc text-sm">{selected.reasons.map(r => <li key={r}>{reasonLabels[r] ?? r}</li>)}</ul><p className="mt-3 text-sm text-muted">Chưa đủ dữ liệu tương thích để so sánh với quy chuẩn.</p>{selected.province_code && <a className="mt-3 inline-block text-sm text-accent underline" href={`${role === 'admin' ? '/admin' : ''}/province/${encodeURIComponent(selected.province_code)}`}>Mở chi tiết tỉnh / bản đồ</a>}</section>}
-      {period === '24h' && <section className="rounded-xl border border-border bg-surface p-4" aria-label="Lịch đánh giá"><h2 className="font-semibold">Lịch trung bình 24 giờ · Asia/Ho_Chi_Minh</h2><p className="my-3 text-sm text-muted">Màu xám: chưa có đánh giá hợp lệ. Không biểu thị ngày đạt giới hạn.</p><div className="grid grid-cols-7 gap-1 sm:grid-cols-14 lg:grid-cols-21">{days.map(d => <button key={d} title={`${d}: Không đủ dữ liệu đánh giá`} aria-pressed={day === d} className="min-h-10 rounded border border-border bg-background p-1 text-xs aria-pressed:outline-2 aria-pressed:outline-accent" onClick={() => setDay(d)}>{d.slice(5)}</button>)}</div>{day && <p className="mt-3 text-sm">{day}: Không có trung bình 24 giờ tương thích để đối chiếu; nồng độ và kết luận vượt ngưỡng chưa xác định.</p>}</section>}
-      <section className="rounded-xl border border-border bg-surface p-4" aria-label="Dòng thời gian"><h2 className="font-semibold">Dòng thời gian vượt ngưỡng</h2><p className="mt-3 text-sm text-muted">Chưa có cửa sổ hợp lệ để xác lập sự kiện, ngày vượt ngưỡng hoặc thời lượng liên tục.</p></section>
-      {admin && <section className="rounded-xl border border-border bg-surface p-4"><h2 className="font-semibold">Chẩn đoán độ phù hợp</h2>{Object.entries(data.reasons).map(([reason, count]) => <div className="my-3" key={reason}><div className="flex justify-between gap-3 text-sm"><span>{reasonLabels[reason] ?? reason}</span><span>{count}</span></div><progress aria-label={reasonLabels[reason] ?? reason} className="mt-1 h-2 w-full" max={data.candidate_count || 1} value={count} /></div>)}</section>}
+      {selected && <section className="rounded-xl border border-border bg-surface p-5" aria-label="Chi tiết địa điểm"><button className="float-right text-sm text-accent" onClick={() => setSelected(null)}>Đóng</button><h2 className="font-semibold">{selected.location_name} · {selected.pollutant.toUpperCase()}</h2><p className="mt-2 text-sm">{sourceName(selected.source)} · {selected.averaging_basis}</p><ul className="mt-3 list-inside list-disc text-sm">{selected.reasons.map(r => <li key={r}>{reasonLabels[r] ?? r}</li>)}</ul><p className="mt-3 text-sm text-muted">Chưa đủ dữ liệu tương thích để so sánh với quy chuẩn.</p>{selected.province_code && <a className="mt-3 inline-block text-sm text-accent underline" href={`/${role}/province/${encodeURIComponent(selected.province_code)}`}>Mở chi tiết tỉnh / bản đồ</a>}</section>}
+      <section className="rounded-xl border border-border bg-surface p-4"><h2 className="font-semibold">Chẩn đoán độ phù hợp</h2>{Object.entries(data.reasons).map(([reason, count]) => <div className="my-3" key={reason}><div className="flex justify-between gap-3 text-sm"><span>{reasonLabels[reason] ?? reason}</span><span>{count}</span></div><progress aria-label={reasonLabels[reason] ?? reason} className="mt-1 h-2 w-full" max={data.candidate_count || 1} value={count} /></div>)}</section>
     </>}
-    <footer className="space-y-2 border-t border-border pt-4 text-xs text-muted"><p><a className="text-accent underline" href="https://datafiles.chinhphu.vn/cpp/files/vbpq/2023/3/01-btnmt-qc05.pdf" target="_blank" rel="noreferrer">QCVN 05:2023/BTNMT · Bảng 1</a> · Hiệu lực từ 12/09/2023. PM2.5 24 giờ: 50 trước 01/01/2026, 45 từ 01/01/2026 (µg/Nm³).</p><p>Kết quả chỉ hỗ trợ phân tích, không phải chứng nhận tuân thủ môi trường.</p></footer>
   </main>
 }

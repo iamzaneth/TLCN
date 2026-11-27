@@ -8,7 +8,7 @@ import './expertNavigation.css'
 
 const groups = [
   {label:'Dữ liệu',items:[{slug:'live',label:'Live / Streaming'},{slug:'history',label:'Lịch sử'}]},
-  {label:'Phân tích',items:[{slug:'timeseries',label:'Chuỗi thời gian'},{slug:'distribution',label:'Phân bố'},{slug:'seasonality',label:'Mùa vụ'},{slug:'correlation',label:'Tương quan'},{slug:'spatial',label:'Không gian'}]},
+  {label:'Phân tích',items:[{slug:'timeseries',label:'Chuỗi thời gian'},{slug:'distribution',label:'Phân bố'},{slug:'seasonality',label:'Mùa vụ'},{slug:'correlation',label:'Tương quan'},{slug:'spatial',label:'Không gian'},{slug:'exceedances',label:'Vượt ngưỡng'}]},
   {label:'Chất lượng & phương pháp',items:[{slug:'availability',label:'Độ phủ dữ liệu'},{slug:'standards',label:'Điều kiện QCVN'}]},
 ]
 export function ExpertShell({ active, children }: { active: string; children: ReactNode }) {
@@ -17,6 +17,7 @@ export function ExpertShell({ active, children }: { active: string; children: Re
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('clkk-expert-sidebar') === 'collapsed' } catch { return false } })
   const collapse = () => setCollapsed(value => { try { localStorage.setItem('clkk-expert-sidebar', value ? 'expanded' : 'collapsed') } catch { /* Optional preference. */ } return !value })
   const panelId=useId(),panel=useRef<HTMLElement>(null),trigger=useRef<HTMLButtonElement>(null)
+  const contentId = useId()
   const selected=['station','province'].includes(active)?'history':active
   const group=groups.find(group=>group.items.some(item=>item.slug===selected))
   const current=group?.items.find(item=>item.slug===selected)?.label??'Tổng quan'
@@ -52,7 +53,7 @@ export function ExpertShell({ active, children }: { active: string; children: Re
 
   }
   return <div className="ex-workspace" data-collapsed={collapsed}>
-    <a className="ex-skip" href="#expert-content">Đến nội dung phân tích</a>
+    <a className="ex-skip" href={`#${contentId}`}>Đến nội dung phân tích</a>
     <header className="ex-header" inert={open}>
       <a href="/" className="ex-brand">CLKK<span>CHẤT LƯỢNG KHÔNG KHÍ VIỆT NAM</span></a>
       <div className="ex-header-context"><button className="ex-collapse-sidebar" type="button" aria-controls={panelId} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'} aria-expanded={!collapsed} onClick={collapse}><ExpertNavIcon name="menu" /></button><span>Expert Analytics <b>/ {current}</b></span></div>
@@ -72,7 +73,7 @@ export function ExpertShell({ active, children }: { active: string; children: Re
         </nav>
         <div className="ex-navigation-footer"><ExpertNavIcon name="availability"/><p><strong>Phân tích có căn cứ</strong><span>Kiểm tra nguồn và độ phủ trước khi sử dụng kết quả.</span></p></div>
       </aside>
-      <div id="expert-content" className="ex-main" tabIndex={-1} inert={open}>{children}</div>
+      <div id={contentId} className="ex-main" tabIndex={-1} inert={open}>{children}</div>
     </div>
   </div>
 }
