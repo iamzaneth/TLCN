@@ -104,5 +104,18 @@ hiện giữ trạng thái unavailable khi thiếu điều kiện; không diễn
 đạt quy chuẩn. Các định nghĩa và tham chiếu nằm trong `lakehouse/contracts/`,
 `lakehouse/references/` và mã engine tương ứng.
 
+Màn hình phân tích dùng CAMS lịch sử trong bản Gold đã công bố. Để đối chiếu
+tham khảo, mỗi mẫu theo giờ được giả định là trung bình một giờ ở điều kiện
+khí chuẩn. Phép tính giữ nguyên giá trị số của nồng độ, không quy đổi đơn vị
+hay thay đổi nguồn. Dữ liệu trước 12/09/2023 được đối chiếu hồi cứu theo giới
+hạn ban đầu của QCVN 05:2023/BTNMT. Phạm vi có thể chọn phụ thuộc bản công bố.
+
+API giữ chế độ `data_basis=verified` cho nồng độ quan trắc đã xác minh trung
+bình một giờ. Bản ghi cần có `temporal_support=validated_1h_mean`, đơn vị
+`ug/Nm3` hoặc `µg/Nm³` đã xác minh và lineage chứa
+`reference_basis=qcvn_standard`, `measurement_type=measured`. Cả hai chế độ
+yêu cầu đủ các giờ hợp lệ. Kỳ 8 giờ trượt từng giờ và được gán vào ngày Việt
+Nam của giờ cuối cùng.
+
 Xem [schema](LAKEHOUSE_SCHEMA.md), [luồng xử lý](PIPELINE.md) và
 [hướng dẫn chạy](RUN_FROM_SCRATCH.md).
