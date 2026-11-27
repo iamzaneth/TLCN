@@ -1,7 +1,12 @@
 """Existing dashboard presentation backed directly by AQ Lakehouse products."""
 from datetime import date,datetime,timedelta,timezone,time
+from itertools import groupby
+from collections.abc import Iterator
 from app.repositories.history import HistoryRepository,VN
 from app.schemas.dashboard import DashboardData,ProvinceSnapshot,DashboardTrendRecord,DashboardMetadata,MetricMetadata
+from app.schemas.exceedances import ModelDailySamples, ModelPollutant
+from app.services.exceedances.engine import Observation
+from app.services.exceedances.registry import RegulatoryPollutant
 from app.services.temporal import DashboardQuery
 from app.repositories.base import DataSourceUnavailable
 from pydantic.alias_generators import to_camel
@@ -47,6 +52,135 @@ class DashboardRepository:
     def get_dashboard(self,query=None):
         query,c=self._selection(query)
         return self.cache.get(query,lambda:self._build_dashboard(query,c))
+
+    def get_model_daily_samples(self, start: date, end: date, pollutant: ModelPollutant,
+                                timeline_id: str, province_code: str | None = None) -> list[ModelDailySamples]:
+        from app.repositories.sql import literal, timestamp
+
+        history = self.history
+        context = history.resolve(timeline_id)
+        fact = history.pinned(context, 'fact_pollutant_measurement')
+        series = history.pinned(context, 'series')
+        locations = history.pinned(context, 'location')
+        first = timestamp(datetime.combine(start, time(), VN))
+        after_last = timestamp(datetime.combine(end + timedelta(days=1), time(), VN))
+        province_filter = f'AND l.province_id = {literal(province_code)}' if province_code else ''
+        rows = history.client.query(f"""
+            SELECT l.province_id, max(l.name) AS province_name,
+                   CAST(f.period_start_utc AT TIME ZONE 'Asia/Ho_Chi_Minh' AS DATE) AS local_day,
+                   array_agg(f.value) FILTER (
+                       WHERE f.quality_status = 'ok' AND f.valid_samples > 0 AND is_finite(f.value) AND f.value >= 0
+                   ) AS samples
+            FROM {fact} f
+            JOIN {series} s ON s.series_id = f.series_id
+            JOIN {locations} l ON l.location_id = s.location_id
+            WHERE s.source_system = 'cams' AND s.location_grain = 'province' AND l.province_id IS NOT NULL
+              AND f.granularity = 'hourly' AND f.metric = {literal(pollutant)}
+              AND f.temporal_support = 'instantaneous_model_value'
+              AND f.unit_verification_status = 'verified_source_contract' AND f.unit IN ('ug/m3', 'µg/m³')
+              AND f.period_start_utc >= {first} AND f.period_start_utc < {after_last}
+              {province_filter}
+            GROUP BY 1, 3
+            HAVING count(DISTINCT f.series_id) = 1 AND count(*) = count(DISTINCT f.period_start_utc)
+        """)
+        return [
+            ModelDailySamples(row['province_id'], row['province_name'], date.fromisoformat(row['local_day']),
+                              tuple(row['samples'] or ()))
+            for row in rows
+        ]
+
+    def get_regulatory_scope(self, timeline_id: str | None = None):
+        history = self.history
+        context = history.resolve(timeline_id)
+        locations = history.pinned(context, 'location')
+        # Use province names for both station and modeled series mapped to a province.
+        return context['publication_id'], history.client.query(f"""
+            SELECT province_id AS code, min(name) AS name
+            FROM {locations}
+            WHERE location_grain = 'province' AND province_id IS NOT NULL
+            GROUP BY province_id ORDER BY name, code
+        """)
+
+    def get_regulatory_observations(self, start: datetime, end: datetime, pollutant: RegulatoryPollutant,
+                                    timeline_id: str, province_code: str | None) -> list[Observation]:
+        from app.repositories.sql import literal, timestamp
+
+        history = self.history
+        context = history.resolve(timeline_id)
+        fact = history.pinned(context, 'fact_pollutant_measurement')
+        series = history.pinned(context, 'series')
+        locations = history.pinned(context, 'location')
+        province_filter = f'AND l.province_id = {literal(province_code)}' if province_code else ''
+        rows = history.client.query(f"""
+            SELECT f.series_id, l.name, l.province_id, s.source_system,
+                   f.period_start_utc, f.period_end_utc,
+                   CASE WHEN is_finite(f.value) AND f.value >= 0 THEN f.value END AS value,
+                   f.quality_status IN ('ok', 'valid', 'complete') AND f.valid_samples > 0 AS valid
+            FROM {fact} f
+            JOIN {series} s ON s.series_id = f.series_id
+            JOIN {locations} l ON l.location_id = s.location_id
+            WHERE f.granularity = 'hourly' AND f.metric = {literal(pollutant)}
+              AND f.temporal_support = 'validated_1h_mean'
+              AND f.unit_verification_status = 'verified_source_contract'
+              AND f.unit IN ('ug/Nm3', 'µg/Nm³')
+              AND json_extract_scalar(f.lineage_json, '$.reference_basis') = 'qcvn_standard'
+              AND json_extract_scalar(f.lineage_json, '$.measurement_type') = 'measured'
+              AND s.source_system NOT IN ('waqi', 'cams')
+              AND f.period_start_utc >= {timestamp(start)} AND f.period_start_utc < {timestamp(end)}
+              {province_filter}
+        """)
+        return [
+            Observation(
+                location_id=row['series_id'], location_name=row['name'], province_code=row['province_id'],
+                source=row['source_system'], pollutant=pollutant, start=row['period_start_utc'],
+                end=row['period_end_utc'], value=row['value'], unit='µg/Nm³', basis='qcvn_standard',
+                valid=row['valid'], averaging_basis='validated_1h_mean', measurement_type='measured',
+                publication_id=context['publication_id'], published=True, provenance=row['series_id'],
+            )
+            for row in rows
+        ]
+
+    def get_cams_regulatory_series(self, start: datetime, end: datetime, pollutant: RegulatoryPollutant,
+                                  timeline_id: str, province_code: str | None) -> Iterator[list[Observation]]:
+        from app.repositories.sql import literal, timestamp
+
+        history = self.history
+        context = history.resolve(timeline_id)
+        fact = history.pinned(context, 'fact_pollutant_measurement')
+        series = history.pinned(context, 'series')
+        locations = history.pinned(context, 'location')
+        province_filter = f'AND l.province_id = {literal(province_code)}' if province_code else ''
+        # Pack hourly records by series/day to stay within Trino's response row limit.
+        rows = history.client.query(f"""
+            SELECT f.series_id, l.name, l.province_id,
+                   CAST(f.period_start_utc AT TIME ZONE 'Asia/Ho_Chi_Minh' AS DATE) AS local_day,
+                   array_agg(ROW(to_unixtime(f.period_start_utc), to_unixtime(f.period_end_utc),
+                                 CASE WHEN is_finite(f.value) AND f.value >= 0 THEN f.value END,
+                                 f.quality_status = 'ok' AND f.valid_samples > 0)) AS hours
+            FROM {fact} f
+            JOIN {series} s ON s.series_id = f.series_id
+            JOIN {locations} l ON l.location_id = s.location_id
+            WHERE f.granularity = 'hourly' AND f.metric = {literal(pollutant)}
+              AND f.temporal_support = 'instantaneous_model_value'
+              AND f.unit_verification_status = 'verified_source_contract' AND f.unit IN ('ug/m3', 'µg/m³')
+              AND s.source_system = 'cams' AND s.location_grain = 'province' AND l.province_id IS NOT NULL
+              AND f.period_start_utc >= {timestamp(start)} AND f.period_start_utc < {timestamp(end)}
+              {province_filter}
+            GROUP BY 1, 2, 3, 4
+            ORDER BY f.series_id, local_day
+        """)
+        for series_id, days in groupby(rows, key=lambda row: row['series_id']):
+            yield [
+                Observation(
+                    location_id=series_id, location_name=row['name'], province_code=row['province_id'],
+                    source='cams', pollutant=pollutant, start=datetime.fromtimestamp(start_s, timezone.utc),
+                    end=datetime.fromtimestamp(end_s, timezone.utc), value=value, unit='µg/m³',
+                    basis='cams_assumed_standard', valid=valid, averaging_basis='assumed_cams_hourly',
+                    measurement_type='modeled', publication_id=context['publication_id'],
+                    published=True, provenance=series_id,
+                )
+                for row in days for start_s, end_s, value, valid in row['hours']
+            ]
 
     def get_dashboard_payload(self,query=None,admin=False):
         query,c=self._selection(query)

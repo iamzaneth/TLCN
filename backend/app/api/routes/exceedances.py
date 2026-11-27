@@ -1,35 +1,120 @@
-"""Read-only bounded source diagnostics. No source contract currently permits
-regulatory windows: do not turn unknown averaging support into a synthetic mean.
-"""
+"""Published CAMS threshold analysis and read-only regulatory source diagnostics."""
 from collections import Counter
 from datetime import date
+from decimal import Decimal
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
-from app.api.auth import require_admin
+from app.api.auth import require_admin, require_expert
 from app.repositories.base import DataSourceUnavailable
 from app.repositories.live import LiveUnavailable
-from app.schemas.exceedances import Analysis, Candidate
-from app.services.exceedances.registry import CATALOG, VERSION, Period, Policy
+from app.schemas.exceedances import Analysis, Candidate, ModelCatalog, ModelExceedances, ModelPollutant, RegulatoryAnalysis, RegulatoryBasis, RegulatoryCatalog
+from app.services.exceedances.model import MODEL_POLLUTANTS, MODEL_UNIT, summarize_model
+from app.services.exceedances.registry import CATALOG, TABLE, Period, Policy, RegulatoryPeriod, RegulatoryPollutant, registry_payload
+from app.services.exceedances.regulatory import FIRST_APPLICABLE_DATE, analysis_bounds, summarize_cams, summarize_regulatory
 from app.services.temporal import DashboardQuery
 from app.services.exceedances.published import read_published
 
 router = APIRouter(tags=['exceedances'], dependencies=[Depends(require_admin)])
+shared_router = APIRouter(prefix='/exceedances', tags=['exceedances'], dependencies=[Depends(require_expert)])
+model_router = APIRouter(prefix='/exceedances/model', tags=['exceedances'])
+
+
+@shared_router.get('/qcvn/catalog', response_model=RegulatoryCatalog)
+def regulatory_catalog(request: Request, response: Response):
+    response.headers['Cache-Control'] = 'no-store'
+    try:
+        catalog = request.app.state.dashboard_service.get_expert_catalog()
+    except DataSourceUnavailable:
+        raise HTTPException(503, 'Chưa truy cập được danh mục CAMS đã công bố.') from None
+    return RegulatoryCatalog(timeline=catalog['timeline'], start=catalog['start'], end=catalog['end'],
+                             locations=catalog['locations'], thresholds=CATALOG,
+                             pollutants=[p for p in MODEL_POLLUTANTS if p in catalog['metrics']])
+
+
+@shared_router.get('/qcvn', response_model=RegulatoryAnalysis)
+def regulatory_analysis(
+    request: Request, response: Response, start: date, end: date, pollutant: RegulatoryPollutant,
+    period: RegulatoryPeriod, timeline_id: Annotated[str, Query(min_length=1, max_length=128)],
+    province_code: Annotated[str | None, Query(min_length=1, max_length=32)] = None,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    data_basis: RegulatoryBasis = 'cams_assumed',
+):
+    response.headers['Cache-Control'] = 'no-store'
+    if period not in TABLE[pollutant]:
+        raise HTTPException(422, 'QCVN chưa quy định giới hạn cho chất và kỳ trung bình đã chọn.')
+    if not 0 <= (end - start).days < 366 or start == date.min or end == date.max:
+        raise HTTPException(422, 'Chọn khoảng từ 1 đến 366 ngày.')
+    if data_basis == 'verified' and start < FIRST_APPLICABLE_DATE:
+        raise HTTPException(422, 'Chọn ngày từ 12/09/2023 để đối chiếu quan trắc theo QCVN này.')
+    first, last = analysis_bounds(start, end, period)
+    service = request.app.state.dashboard_service
+    try:
+        _, locations = service.get_regulatory_scope(timeline_id)
+        names = {area['code']: area['name'] for area in locations}
+        if data_basis == 'cams_assumed':
+            series = service.get_cams_regulatory_series(first, last, pollutant, timeline_id, province_code)
+            return summarize_cams(series, start, end, pollutant, period, names, offset)
+        observations = service.get_regulatory_observations(first, last, pollutant, timeline_id, province_code)
+        return summarize_regulatory(observations, start, end, pollutant, period, names, offset)
+    except DataSourceUnavailable:
+        raise HTTPException(503, 'Chưa truy cập được dữ liệu đã công bố cho phạm vi đã chọn.') from None
+
+
+@model_router.get('/catalog', response_model=ModelCatalog)
+def model_catalog(request: Request):
+    if request.app.state.dashboard_data_source != 'gold':
+        raise HTTPException(503, 'Cần dữ liệu CAMS đã công bố để phân tích.')
+    try:
+        catalog = request.app.state.dashboard_service.get_expert_catalog()
+    except DataSourceUnavailable:
+        raise HTTPException(503, 'Chưa truy cập được danh mục CAMS đã công bố.') from None
+    thresholds = {}
+    for pollutant in MODEL_POLLUTANTS:
+        metadata = catalog['metrics'].get(pollutant)
+        if metadata and metadata['unit'] == MODEL_UNIT:
+            cuts = (metadata.get('mapScale') or {}).get('breakpoints', [])
+            thresholds[pollutant] = cuts[0] if cuts else None
+    return ModelCatalog(
+        start=catalog['start'], end=catalog['end'], timeline=catalog['timeline'],
+        locations=catalog['locations'], thresholds=thresholds,
+    )
+
+
+@model_router.get('', response_model=ModelExceedances)
+def model_analysis(
+    request: Request, response: Response, start: date, end: date, pollutant: ModelPollutant,
+    threshold: Annotated[float, Query(gt=0, allow_inf_nan=False)],
+    timeline_id: Annotated[str, Query(min_length=1, max_length=128)],
+    province_code: Annotated[str | None, Query(min_length=1, max_length=32)] = None,
+    offset: Annotated[int, Query(ge=0, le=25000)] = 0,
+):
+    response.headers['Cache-Control'] = 'no-store'
+    if not 0 <= (end - start).days < 366:
+        raise HTTPException(422, 'Chọn khoảng tối đa 366 ngày, với ngày kết thúc từ ngày bắt đầu trở đi.')
+    if request.app.state.dashboard_data_source != 'gold':
+        raise HTTPException(503, 'Cần dữ liệu CAMS đã công bố để phân tích.')
+    try:
+        samples = request.app.state.dashboard_service.get_model_daily_samples(
+            start, end, pollutant, timeline_id, province_code,
+        )
+    except (ValueError, OverflowError):
+        raise HTTPException(422, 'Phạm vi dữ liệu chưa tương thích. Hãy thu hẹp kỳ phân tích.') from None
+    except DataSourceUnavailable:
+        raise HTTPException(503, 'Chưa truy cập được dữ liệu CAMS cho phạm vi đã chọn.') from None
+    return summarize_model(samples, start, end, Decimal(str(threshold)), offset=offset)
 
 
 @router.get('/standards/catalog')
+@shared_router.get('/standards')
 def catalog():
-    return dict(regulation='QCVN 05:2023/BTNMT', version=VERSION, thresholds=CATALOG,
-        policies=['retrospective', 'applicable'], historical_regulations_verified=False,
-        retrospective_label='Đối chiếu hồi cứu theo QCVN 05:2023/BTNMT',
-        completeness_policy='Project analytical policy: 100% validated hourly intervals; not an official regulatory completeness rule.',
-        eight_hour_method='Project rolling 8-hour windows, hourly step; not an asserted official window anchoring rule.')
+    return registry_payload()
 
 
-@router.get('/exceedances/summary', response_model=Analysis)
-@router.get('/exceedances/locations', response_model=Analysis)
-@router.get('/exceedances/timeline', response_model=Analysis)
-@router.get('/exceedances/calendar', response_model=Analysis)
-@router.get('/admin/exceedances/quality', response_model=Analysis, dependencies=[Depends(require_admin)])
+@shared_router.get('/summary', response_model=Analysis)
+@shared_router.get('/locations', response_model=Analysis)
+@shared_router.get('/timeline', response_model=Analysis)
+@shared_router.get('/calendar', response_model=Analysis)
+@router.get('/admin/exceedances/quality', response_model=Analysis)
 def analyze(request: Request, response: Response, start: date, end: date,
             mode: Literal['live', 'historical'] = 'live', period: Period = '24h', policy: Policy = 'retrospective',
             source: Literal['waqi', 'api_ninjas', 'cams'] | None = None,

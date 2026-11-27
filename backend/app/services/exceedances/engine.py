@@ -1,7 +1,7 @@
 """Strict analytical completeness policy, NOT an official monitoring protocol.
 
-Only complete, explicitly validated hourly interval means enter aggregation.
-CAMS native/interpolated point samples do not acquire hourly support here.
+Verified assessment requires complete, validated hourly interval means.
+An explicit historical CAMS assumption supports indicative comparisons.
 """
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -28,7 +28,7 @@ class Observation(BaseModel):
     collected_at: AwareDatetime | None = None
     value: Decimal | None = None
     unit: str | None = None
-    basis: Literal['qcvn_standard', 'actual', 'unknown'] = 'unknown'
+    basis: Literal['qcvn_standard', 'cams_assumed_standard', 'actual', 'unknown'] = 'unknown'
     temperature_k: Decimal | None = None
     pressure_pa: Decimal | None = None
     conversion_verified: bool = False
@@ -75,6 +75,8 @@ def normalized(o: Observation) -> Decimal:
         raise ValueError('missing_or_invalid_concentration')
     if o.unit in ('µg/Nm³', 'ug/Nm3') and o.basis == 'qcvn_standard':
         return o.value
+    if o.basis == 'cams_assumed_standard' and assumed_cams(o) and o.unit in ('µg/m³', 'ug/m3'):
+        return o.value
     if o.unit in ('µg/m³', 'ug/m3') and o.basis == 'actual' and o.conversion_verified:
         if not o.temperature_k or not o.pressure_pa or o.temperature_k <= 0 or o.pressure_pa <= 0:
             raise ValueError('temperature_pressure_required')
@@ -82,12 +84,18 @@ def normalized(o: Observation) -> Decimal:
     raise ValueError('unverified_reference_volume')
 
 
+def assumed_cams(o: Observation) -> bool:
+    return (o.source == 'cams' and o.measurement_type == 'modeled' and o.published
+            and bool(o.publication_id) and o.averaging_basis == 'assumed_cams_hourly')
+
+
 def eligibility(o: Observation) -> list[str]:
     reasons = []
     if o.source == 'waqi' or o.measurement_type == 'index': reasons.append('aqi_is_not_concentration')
     if o.measurement_type not in ('measured', 'modeled'): reasons.append('unknown_measurement_type')
     if not o.valid: reasons.append('quality_failure')
-    if o.averaging_basis != 'validated_1h_mean' or o.end-o.start != timedelta(hours=1) or o.start.minute or o.start.second or o.start.microsecond:
+    if ((o.averaging_basis != 'validated_1h_mean' and not assumed_cams(o))
+            or o.end-o.start != timedelta(hours=1) or o.start.minute or o.start.second or o.start.microsecond):
         reasons.append('unverified_hourly_mean')
     if o.interpolated: reasons.append('interpolated_not_independent')
     if o.source == 'cams' and (not o.published or not o.publication_id): reasons.append('unpublished_or_unpinned_gold')
@@ -116,21 +124,24 @@ def aggregate(observations: list[Observation], period: Period, start: datetime, 
         groups[(o.location_id, o.source, o.pollutant, o.publication_id)].append(o)
     output = []
     for series in groups.values():
-        series.sort(key=lambda o: o.start)
         first = series[0]
         mixed_contract = len({(o.measurement_type, o.province_code, o.unit, o.basis, o.provenance) for o in series}) != 1
+        by_hour = defaultdict(list)
+        for observation in series:
+            slot = observation.start.replace(minute=0, second=0, microsecond=0)
+            by_hour[slot].append((observation, eligibility(observation)))
         cursor = start
         while cursor < end:
             hours = {'1h': 1, '8h': 8, '24h': 24}.get(period)
             stop = cursor + timedelta(hours=hours) if hours else cursor.astimezone(VN).replace(year=cursor.astimezone(VN).year+1)
             if stop > end: break
             expected = int((stop-cursor).total_seconds()/3600)
-            inputs = [o for o in series if cursor <= o.start < stop]
-            reasons = sorted({r for o in inputs for r in eligibility(o)})
+            inputs = [item for hour in range(expected) for item in by_hour.get(cursor + timedelta(hours=hour), ())]
+            reasons = sorted({reason for _, errors in inputs for reason in errors})
             if mixed_contract: reasons.append('mixed_series_contract')
-            valid = [o for o in inputs if not eligibility(o)]
+            valid = [o for o, errors in inputs if not errors]
             unique = {o.start for o in valid}
-            if len({o.start for o in inputs}) != len(inputs): reasons.append('duplicate_interval')
+            if len({o.start for o, _ in inputs}) != len(inputs): reasons.append('duplicate_interval')
             if len(unique) != expected: reasons.append('incomplete_window')
             rule = threshold(first.pollutant, period, cursor.astimezone(VN).date(), policy)
             if rule is None: reasons.append('no_applicable_threshold')

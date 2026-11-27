@@ -1,10 +1,13 @@
 from collections import OrderedDict
+from datetime import date, datetime
 from threading import Lock
 from app.services.analytics import AnalyticsQuery, DashboardAnalytics, build_analytics
 from app.repositories.base import DashboardRepository
 from app.schemas.dashboard import AdminDashboardData, DashboardData
+from app.schemas.exceedances import ModelDailySamples, ModelPollutant
 from app.services.admin_projection import project_admin_dashboard
 from app.services.temporal import DashboardQuery
+from app.services.exceedances.registry import RegulatoryPollutant
 
 
 class DashboardService:
@@ -31,6 +34,21 @@ class DashboardService:
 
     def get_expert_catalog(self):
         return self._repository.get_expert_catalog()
+
+    def get_model_daily_samples(self, start: date, end: date, pollutant: ModelPollutant,
+                                timeline_id: str, province_code: str | None = None) -> list[ModelDailySamples]:
+        return self._repository.get_model_daily_samples(start, end, pollutant, timeline_id, province_code)
+
+    def get_regulatory_scope(self, timeline_id: str | None = None):
+        return self._repository.get_regulatory_scope(timeline_id)
+
+    def get_regulatory_observations(self, start: datetime, end: datetime, pollutant: RegulatoryPollutant,
+                                    timeline_id: str, province_code: str | None):
+        return self._repository.get_regulatory_observations(start, end, pollutant, timeline_id, province_code)
+
+    def get_cams_regulatory_series(self, start: datetime, end: datetime, pollutant: RegulatoryPollutant,
+                                  timeline_id: str, province_code: str | None):
+        return self._repository.get_cams_regulatory_series(start, end, pollutant, timeline_id, province_code)
 
     def get_analytics(self, query: AnalyticsQuery, temporal_query: DashboardQuery | None = None) -> DashboardAnalytics:
         if temporal_query is not None:

@@ -37,7 +37,5 @@ def analysis(query: ExpertQuery, request: Request, view: Literal['full', 'series
 
 @router.get('/standards')
 def standards():
-    """Share the verified registry without exposing Admin diagnostic endpoints."""
-    from app.services.exceedances.registry import CATALOG, REGULATION, VERSION
-    return dict(regulation=REGULATION, version=VERSION, thresholds=CATALOG,
-                historical_regulations_verified=False)
+    from app.services.exceedances.registry import registry_payload
+    return registry_payload()

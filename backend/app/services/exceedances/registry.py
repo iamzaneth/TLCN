@@ -8,6 +8,8 @@ REGULATION = 'QCVN 05:2023/BTNMT'
 VERSION = 'qcvn05-table1-v1'
 SOURCE = 'https://datafiles.chinhphu.vn/cpp/files/vbpq/2023/3/01-btnmt-qc05.pdf'
 Period = Literal['1h', '8h', '24h', 'annual']
+RegulatoryPeriod = Literal['1h', '8h', '24h']
+RegulatoryPollutant = Literal['pm25', 'pm10', 'so2', 'no2', 'co', 'o3', 'tsp']
 Policy = Literal['applicable', 'retrospective']
 
 
@@ -36,6 +38,16 @@ CATALOG = [Threshold(pollutant=p, period=w, limit=v,
     effective_end=date(2026, 1, 1) if (p, w) == ('pm25', '24h') else None)
     for p, periods in TABLE.items() for w, v in periods.items()]
 CATALOG.append(Threshold(pollutant='pm25', period='24h', limit=45, effective_start=date(2026, 1, 1)))
+
+
+def registry_payload():
+    return dict(
+        regulation=REGULATION, version=VERSION, thresholds=CATALOG,
+        policies=['retrospective', 'applicable'], historical_regulations_verified=False,
+        retrospective_label=f'Đối chiếu hồi cứu theo {REGULATION}',
+        completeness_policy='Project analytical policy: 100% validated hourly intervals; not an official regulatory completeness rule.',
+        eight_hour_method='Project rolling 8-hour windows, hourly step; not an asserted official window anchoring rule.',
+    )
 
 
 def threshold(pollutant: str, period: Period, day: date, policy: Policy = 'retrospective') -> Threshold | None:
