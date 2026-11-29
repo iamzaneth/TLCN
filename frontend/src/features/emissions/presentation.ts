@@ -45,7 +45,7 @@ export const emissionNumber = (value: number | null | undefined) => value == nul
 export const emissionUnit = (unit: string | null | undefined, pollutant?: keyof typeof EMISSION_POLLUTANTS) => {
   const declared = unit?.trim()
   if (declared) return declared === 't' && pollutant ? `t ${EMISSION_POLLUTANTS[pollutant]}` : declared
-  return pollutant ? `t ${EMISSION_POLLUTANTS[pollutant]} (tham chiếu)` : 'Chưa xác minh đơn vị'
+  return pollutant ? `t ${EMISSION_POLLUTANTS[pollutant]}` : 'Chưa xác minh đơn vị'
 }
 export const sourceName = (id: string, regional: boolean, subsector?: string | null, province?: string | null) => {
   const category = subsector ? ` ${emissionSubsectorLabel(subsector).toLocaleLowerCase('vi-VN')}` : ''
