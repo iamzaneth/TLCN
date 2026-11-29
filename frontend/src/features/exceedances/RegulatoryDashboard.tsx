@@ -111,10 +111,10 @@ function AnalysisPanel({ catalog }: { catalog: Catalog }) {
     && rule.effective_start <= referenceEnd && (!rule.effective_end || referenceStart < rule.effective_end))
 
   return <>
-    <aside className="space-y-1 rounded-xl border border-border bg-surface-subtle px-4 py-3 text-sm text-muted" aria-label="Nguồn và giả định">
+    {/* <aside className="space-y-1 rounded-xl border border-border bg-surface-subtle px-4 py-3 text-sm text-muted" aria-label="Nguồn và giả định">
       <p><strong className="text-heading">CAMS mô hình · kết quả tham khảo.</strong> Mỗi mẫu theo giờ được giả định là trung bình 1 giờ ở thể tích khí chuẩn.</p>
       <p>Phạm vi Gold đang phục vụ {catalog.start} đến {catalog.end}.</p>
-    </aside>
+    </aside> */}
     <form onSubmit={submit} className="grid grid-cols-2 items-end gap-3 rounded-xl border border-border bg-surface p-4 xl:grid-cols-[1fr_1.35fr_1.1fr_1.1fr_1.25fr_auto]">
       <label className="grid min-w-0 gap-1.5 text-sm font-medium">Chất ô nhiễm
         <select className={control} value={draft.pollutant} onChange={event => {
