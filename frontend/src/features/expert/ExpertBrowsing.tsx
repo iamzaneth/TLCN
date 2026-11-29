@@ -21,7 +21,7 @@ const liveNavigation = {
     p.set('live_province', code); p.set('provinceCode', code); p.set('source', 'cams')
     return '/expert/history?' + p
   },
-  station: (station: LiveLocation) => '/expert/station?' + new URLSearchParams({ source_key: station.source_key, location_id: station.id, name: station.display_name, live_source: station.source, ...station.province_code ? { live_province: station.province_code } : {} }),
+  station: (station: LiveLocation) => '/expert/station?' + new URLSearchParams({ source_key: station.source_key, location_id: station.id, name: station.display_name, live_source: station.source, ...station.province_code ? { live_province: station.province_code } : {}, ...station.province_name ? { province_name: station.province_name } : {} }),
 }
 export default function ExpertBrowsing({ mode, code }: { mode: 'live' | 'history' | 'station' | 'province'; code?: string }) {
   const active = useWorkspaceActive(), search = useWorkspaceSearch()

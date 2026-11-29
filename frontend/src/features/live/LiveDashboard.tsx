@@ -84,6 +84,6 @@ export function LiveDashboard({ admin, active, showAccount = true, expert = fals
       </section>
       </div>
     </details>}
-    <footer className="mt-3 text-[11px] text-muted">Nguồn: WAQI · API Ninjas</footer>
+    <footer className="mt-3 text-[11px] text-muted"></footer>
   </main>
 }

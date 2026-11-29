@@ -11,8 +11,8 @@ import { goldRead, type EnvironmentalMetric } from '../features/dashboard/api/go
 import { historySelection, analysisFromHistory, expertNavigation } from '../features/expert/navigation'
 import { periodDefaults } from '../features/dashboard/model/temporal'
 import type { DashboardFiltersValue, Pollutant } from '../features/dashboard/types'
-import { aggregationLabel, aqiOriginLabel, metricLabel, qualityLabel, sourceLabel, unitLabel, verticalSupportLabel } from '../utils/labels'
-import { formatDate, formatDateTime } from '../utils/dates'
+import { metricLabel, qualityLabel, unitLabel, verticalSupportLabel } from '../utils/labels'
+import { formatDate } from '../utils/dates'
 
 export default function ProvinceDetail({ code, role }: { code: string; role: string }) {
   const search = useWorkspaceSearch()
@@ -70,13 +70,7 @@ export default function ProvinceDetail({ code, role }: { code: string; role: str
       {!day && resolution === 'hourly' && <section className="mt-4 rounded-card border border-border bg-surface p-4"><h2 className="font-semibold">Môi trường và khí quyển · cùng thời điểm</h2>
         {environment?.key === envKey ? environment.error ? <p className="text-sm text-muted">{environment.error}</p> : <dl className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">{environment.rows.map(r => <div key={`${r.dataset_id}/${r.metric}`}><dt className="text-xs text-muted">{metricLabel(r.metric)}</dt><dd>{r.value?.toLocaleString('vi-VN', { maximumFractionDigits: 3 }) ?? '—'} {unitLabel(r.unit)}</dd><dd className="text-xs text-muted">{verticalSupportLabel(r.vertical_support)} · {qualityLabel(r.quality_status)}</dd></div>)}</dl> : <p className="text-sm text-muted">Đang tải dữ liệu môi trường…</p>}
       </section>}
-      <details className="mt-4 rounded-card border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">Nguồn và phương pháp</summary><dl className="mt-3 grid gap-2 text-xs">{[
-        ['Nguồn dữ liệu', sourceLabel(province.source ?? data?.metadata?.source)],
-        ['Phương pháp AQI', aqiOriginLabel(province.aqiOrigin, province.source ?? data?.metadata?.source)],
-        ['Tổng hợp thời gian', aggregationLabel(data?.metadata?.temporalAggregation)],
-        ['Thời điểm dữ liệu', formatDateTime(province.observationTime, false, true) || 'Chưa có thời điểm'],
-        ['Chất lượng dữ liệu', qualityLabel(province.qualityStatus)],
-      ].map(([label,value]) => <div key={label}><dt className="text-muted">{label}</dt><dd>{value}</dd></div>)}</dl></details>
+
     </>}
   </main>
 }

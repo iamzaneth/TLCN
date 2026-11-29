@@ -9,8 +9,16 @@ export function AQICalendarHeatmap({ code, metadata, onDaySelect }: { code: stri
   const [state, setState] = useState<{ key: string; data?: AQICalendar; error?: string }>()
   const [retry, setRetry] = useState(0)
   const [method, setMethod] = useState<'reference' | 'model' | null>(null)
+  const [year, setYear] = useState<number | null>(null)
+  const latestYear = Number((metadata.snapshotDate ?? metadata.end).slice(0, 4))
+  const selectedYear = year ?? latestYear
+  const firstYear = Number((metadata.observationStart ?? metadata.start).slice(0, 4))
+  const years = metadata.availableYears?.length
+    ? [...metadata.availableYears].sort((a, b) => b - a)
+    : Array.from({ length: Math.max(1, latestYear - firstYear + 1) }, (_, index) => latestYear - index)
+  if (!years.includes(selectedYear)) years.unshift(selectedYear)
   const selectedMethod = metadata.source === 'cams' ? (method ?? 'model') : 'reference'
-  const params = new URLSearchParams({ months: '12' })
+  const params = new URLSearchParams({ months: '12', end: `${selectedYear}-12-31` })
   if (metadata.publishedTimelineId) params.set('timeline_id', metadata.publishedTimelineId)
   if (metadata.compatibilityId) params.set('compatibility_id', metadata.compatibilityId)
   if (metadata.source) params.set('source', metadata.source)
@@ -32,8 +40,8 @@ export function AQICalendarHeatmap({ code, metadata, onDaySelect }: { code: stri
     groups.get(month)!.push(day)
   }
   const scale = getMapColorScale('aqi')!
-  return <section className="mt-4 rounded-card border border-border bg-surface p-4" aria-label="Lịch AQI 12 tháng">
-    <h2 className="font-semibold text-heading">Lịch AQI · 12 tháng</h2>
+  return <section className="mt-4 rounded-card border border-border bg-surface p-4" aria-label={`Lịch AQI năm ${selectedYear}`}>
+    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold text-heading">Lịch AQI · năm {selectedYear}</h2><label className="text-sm">Chọn năm <select className="filter-select ml-2" value={selectedYear} onChange={event => setYear(Number(event.target.value))}>{years.map(option => <option key={option} value={option}>{option}</option>)}</select></label></div>
     {metadata.source === 'cams' && <label className="my-2 block text-sm">Phương pháp AQI <select className="filter-select" value={selectedMethod} onChange={e => setMethod(e.target.value as 'reference' | 'model')}><option value="reference">AQI Việt Nam · tham chiếu</option><option value="model">AQI ước tính từ mô hình CAMS</option></select></label>}
     {selectedMethod !== 'reference' && <p className="text-xs text-muted">AQI ước tính từ mô hình CAMS EAC4 với sáu chất ô nhiễm, không phải số đo trực tiếp từ trạm quan trắc.</p>}
     <p className="my-2 text-xs text-muted">AQI theo ngày · giờ Việt Nam (UTC+7){data ? ` · ${data.valid_days}/${data.rows.length} ngày có AQI hợp lệ` : ''}</p>

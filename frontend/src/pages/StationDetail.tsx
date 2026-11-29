@@ -7,6 +7,11 @@ import { goldRead } from '../features/dashboard/api/goldApi'
 import type { ChartPoint } from '../features/dashboard/types'
 import { displayValue } from '../features/live/model'
 import { normalizeLocationSearch } from '../features/live/locationLabels'
+import { StationAQICalendar } from '../features/live/StationAQICalendar'
+import { matchCsvStation } from '../features/live/stationCsvMatch'
+import { liveRead } from '../features/live/transport'
+import type { LiveDetail } from '../features/live/types'
+import { localTime } from '../features/live/model'
 
 type Pollutant = 'aqi' | 'pm25' | 'pm10' | 'o3' | 'no2' | 'so2' | 'co'
 type Station = { station_id: string; station_name: string; location_label: string; source_station_key: string; first_date: string; last_date: string; observed_days: number }
@@ -27,20 +32,6 @@ function dateOffsetFrom(day: string, days: number) {
   const value = new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000)
   return `${value.getUTCFullYear()}-${String(value.getUTCMonth() + 1).padStart(2, '0')}-${String(value.getUTCDate()).padStart(2, '0')}`
 }
-function stationMatch(stations: Station[], sourceKey: string, name: string) {
-  const source = normalizeLocationSearch(sourceKey.replace(/\.csv$/i, ''))
-  const wanted = normalizeLocationSearch(name)
-  return stations.map(station => {
-    const key = normalizeLocationSearch(station.source_station_key.replace(/\.csv$/i, ''))
-    const stationName = normalizeLocationSearch(station.station_name)
-    const location = normalizeLocationSearch(station.location_label)
-    let score = source && key === source ? 100 : 0
-    if (wanted && stationName === wanted) score = Math.max(score, 90)
-    if (wanted && (stationName.includes(wanted) || wanted.includes(stationName))) score = Math.max(score, 70)
-    if (wanted && location && (location.includes(wanted) || wanted.includes(location))) score = Math.max(score, 50)
-    return { station, score }
-  }).filter(item => item.score > 0).sort((a, b) => b.score - a.score)[0]?.station ?? null
-}
 function chartPoints(rows: Row[]): ChartPoint[] {
   const values = rows.flatMap(row => typeof row.provider_aqi === 'number' && Number.isFinite(row.provider_aqi)
     ? [{ date: String(row.observation_date).slice(0, 10), value: row.provider_aqi }] : []).sort((a, b) => a.date.localeCompare(b.date))
@@ -50,11 +41,8 @@ function chartPoints(rows: Row[]): ChartPoint[] {
 function syncedMatch(stations: SyncedStation[], name: string) {
   const wanted = normalizeLocationSearch(name)
   if (!wanted) return null
-  return stations.map(station => {
-    const candidate = normalizeLocationSearch(station.station_name)
-    const score = candidate === wanted ? 100 : candidate.includes(wanted) || wanted.includes(candidate) ? 70 : 0
-    return { station, score }
-  }).filter(item => item.score > 0).sort((a, b) => b.score - a.score)[0]?.station ?? null
+  const matches = stations.filter(station => normalizeLocationSearch(station.station_name) === wanted)
+  return matches.length === 1 ? matches[0] : null
 }
 function syncedPoints(rows: SyncedRow[], pollutant: Pollutant) {
   const values = rows.flatMap(row => {
@@ -88,7 +76,11 @@ export default function StationDetail({ role }: { role: string }) {
   const params = new URLSearchParams(search)
   const sourceKey = params.get('source_key') ?? ''
   const liveName = params.get('name') ?? ''
+  const locationId = params.get('location_id') ?? ''
+  const provinceName = params.get('province_name') ?? ''
+  const fromMap = Boolean(sourceKey || liveName)
   const [catalog, setCatalog] = useState<Catalog | null>(null)
+  const [liveStation, setLiveStation] = useState<LiveDetail | null>(null)
   const [catalogError, setCatalogError] = useState('')
   const [manualStationId, setManualStationId] = useState('')
   const [pollutant, setPollutant] = useState<Pollutant>('aqi')
@@ -104,6 +96,14 @@ export default function StationDetail({ role }: { role: string }) {
   const [syncedEnd, setSyncedEnd] = useState('')
   const [syncedHistory, setSyncedHistory] = useState<{ key: string; data: SyncedHistory } | null>(null)
   const [syncedHistoryError, setSyncedHistoryError] = useState<{ key: string; message: string } | null>(null)
+  useEffect(() => {
+    if (!locationId.startsWith('waqi:') || !sourceKey) return
+    const controller = new AbortController()
+    liveRead<LiveDetail>(`live/locations/${encodeURIComponent(locationId)}`, controller.signal).then(detail => {
+      if (!controller.signal.aborted && detail.source === 'waqi' && detail.source_key === sourceKey) setLiveStation(detail)
+    }).catch(() => {})
+    return () => controller.abort()
+  }, [locationId, sourceKey])
   useEffect(() => {
     const controller = new AbortController()
     goldRead('native/waqi/stations', controller.signal).then(raw => {
@@ -122,8 +122,8 @@ export default function StationDetail({ role }: { role: string }) {
     }).catch(() => { if (!controller.signal.aborted) setSyncedCatalogError('Chưa tải được danh sách lịch sử WAQI.') })
     return () => controller.abort()
   }, [])
-  const matched = (catalog ? stationMatch(catalog.stations, sourceKey, liveName) : null)
-  const stationId = manualStationId || matched?.station_id || ''
+  const matched = (catalog ? matchCsvStation(catalog.stations, sourceKey, liveName) : null)
+  const stationId = fromMap ? matched?.station_id ?? '' : manualStationId
   const station = catalog?.stations.find(item => item.station_id === stationId) ?? null
   const queryKey = `${catalog?.release_id}/${stationId}/${pollutant}/${start}/${end}`
   const invalidRange = Boolean(start && end && start > end)
@@ -143,7 +143,7 @@ export default function StationDetail({ role }: { role: string }) {
   const values = points.map(point => point.value)
   const currentHistoryError = historyError?.key === queryKey ? historyError.message : ''
   const matchedSynced = (syncedCatalog ? syncedMatch(syncedCatalog.stations, liveName) : null)
-  const syncedSeriesId = manualSyncedSeries || matchedSynced?.series_id || ''
+  const syncedSeriesId = fromMap ? matchedSynced?.series_id ?? '' : manualSyncedSeries
   const syncedStation = syncedCatalog?.stations.find(item => item.series_id === syncedSeriesId) ?? null
   const syncedEndValue = syncedEnd || (syncedStation && syncedStation.end < dateOffset(0) ? syncedStation.end : dateOffset(0))
   const defaultSyncedStart = dateOffsetFrom(syncedEndValue, -29)
@@ -174,15 +174,18 @@ export default function StationDetail({ role }: { role: string }) {
     <div className="flex items-center justify-between gap-3"><a className="inline-flex min-h-11 items-center text-accent underline" href={role === 'expert' ? '/expert/history' : role === 'admin' ? '/admin' : '/'}>← Về tổng quan</a>{role !== 'expert' && <AccountBar />}</div>
     <p className="mt-4 text-xs font-semibold text-accent">WAQI · LỊCH SỬ THEO TRẠM</p>
     <h1 className="my-2 text-2xl font-semibold text-heading">Lịch sử quan trắc theo trạm</h1>
-    <p className="max-w-4xl text-sm text-secondary">Lịch sử từ tệp CSV và dữ liệu quan trắc WAQI được hiển thị riêng. AQI và IAQI là chỉ số, không phải nồng độ µg/m³.</p>
+    <p className="max-w-4xl text-sm text-secondary">{fromMap ? `Trạm đã chọn trên bản đồ: ${liveName || sourceKey}${provinceName ? ` · ${provinceName}` : ''}. ` : ''}Lịch sử từ tệp CSV và dữ liệu quan trắc WAQI được hiển thị riêng. AQI và IAQI là chỉ số, không phải nồng độ µg/m³.</p>
+    {liveStation && <section className="mt-4 rounded-card border border-border bg-surface p-4 shadow-card" aria-label="Thông tin trạm đã chọn"><h2 className="font-semibold text-heading">{liveStation.display_name}</h2><p className="mt-1 text-sm text-secondary">{liveStation.province_name ?? provinceName} · AQI hiện tại: {displayValue(liveStation.overall_aqi)} · Quan trắc: {localTime(liveStation.observed_at_utc)}</p>{liveStation.measurements?.length > 0 && <p className="mt-2 text-xs text-muted">{liveStation.measurements.filter(item => item.aqi !== null).map(item => `${labels[item.pollutant as Pollutant] ?? item.pollutant.toUpperCase()}: ${displayValue(item.aqi)} IAQI`).join(' · ')}</p>}</section>}
+    {fromMap && catalog && syncedCatalog && !station && !syncedStation && <p role="status" className="my-4 rounded-lg border border-border bg-surface p-4 text-sm text-muted">Chưa có dữ liệu lịch sử cho trạm {liveName || sourceKey}.</p>}
+    {(fromMap || station || syncedStation) && <StationAQICalendar stationName={liveName || syncedStation?.station_name || station?.station_name || 'Trạm đã chọn'} nativeStation={station} nativeReleaseId={catalog?.release_id} providerStation={syncedStation} providerTimelineId={syncedCatalog?.published_timeline_id} />}
     {catalogError && <p role="alert" className="my-4 text-sm text-danger">{catalogError}</p>}
     {!catalog && !catalogError && <p role="status" className="my-4 text-sm text-muted">Đang tải danh sách trạm…</p>}
-    {catalog && <>
-      <section className="my-5 grid gap-4 rounded-card border border-border bg-surface p-4 shadow-card md:grid-cols-2">
+    {catalog && (!fromMap || station) && <>
+      {!fromMap && <section className="my-5 grid gap-4 rounded-card border border-border bg-surface p-4 shadow-card md:grid-cols-2">
         <label className="text-sm font-medium">Trạm có dữ liệu lịch sử<select className="filter-select mt-2 w-full" value={stationId} onChange={event => setManualStationId(event.target.value)}><option value="">Chọn trạm CSV…</option>{catalog.stations.map(item => <option key={item.station_id} value={item.station_id}>{item.station_name} · {item.location_label} · {item.first_date}–{item.last_date}</option>)}</select></label>
         <div className="self-end text-xs text-muted">Trạm Live: {liveName || sourceKey || 'Chưa xác định'}{matched ? <span className="block text-success">Đã ghép với dữ liệu CSV: {matched.station_name}</span> : <span className="block">Nếu tên khác tên trong CSV, chọn trạm tương ứng trong danh sách.</span>}</div>
-      </section>
-      {!catalog.stations.length && <p role="status" className="rounded-lg border border-border p-4 text-sm text-muted">Chưa có dữ liệu lịch sử trạm CSV.</p>}
+      </section>}
+      {!fromMap && !catalog.stations.length && <p role="status" className="rounded-lg border border-border p-4 text-sm text-muted">Chưa có dữ liệu lịch sử trạm CSV.</p>}
       {station && <>
         <section className="rounded-card border border-border bg-surface p-5 shadow-card">
           <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold text-accent">{station.location_label}</p><h2 className="mt-1 text-xl font-semibold text-heading">{station.station_name}</h2><p className="mt-1 text-xs text-muted">Dữ liệu: {station.first_date} – {station.last_date} · {station.observed_days} ngày có bản ghi</p></div><a className="text-sm text-accent underline" href={role === 'expert' ? `/expert/live?${new URLSearchParams({live_province: params.get("live_province") ?? ""})}` : role === 'admin' ? '/admin' : '/'}>← Về bản đồ Live</a></div>
@@ -199,25 +202,25 @@ export default function StationDetail({ role }: { role: string }) {
             {points.length ? <>
               <div className="mb-3 flex flex-wrap gap-4 text-sm text-secondary"><span>Trung bình AQI: <b>{displayValue(values.reduce((sum, value) => sum + value, 0) / values.length)}</b></span><span>Thấp nhất: <b>{displayValue(Math.min(...values))}</b></span><span>Cao nhất: <b>{displayValue(Math.max(...values))}</b></span><span>{points.length} ngày hợp lệ</span></div>
               <TrendChart dataReady loading={false} title={`${labels[pollutant]} · ${station.station_name} · WAQI CSV`} description="Lịch sử AQI/IAQI theo trạm" points={points} resolution="daily" metricLabel={labels[pollutant]} unit="AQI" fileName={`waqi-${station.station_id}-${pollutant}`} />
-              <details className="mt-5 rounded-lg border border-border p-4"><summary className="cursor-pointer font-semibold">Chất lượng và các ngày thiếu dữ liệu</summary><p className="mt-3 text-sm text-muted">Ngày không có giá trị được ghi là thiếu dữ liệu.</p><div className="mt-3 max-h-96 overflow-auto"><table className="live-admin-table"><thead><tr><th>Ngày</th><th data-align="right">AQI</th><th>Chất lượng</th><th>Lý do thiếu</th></tr></thead><tbody>{rows.slice(-100).reverse().map((row, index) => <tr key={`${row.observation_date}-${index}`}><td>{String(row.observation_date).slice(0, 10)}</td><td data-align="right">{displayValue(row.provider_aqi)}</td><td>{row.quality_status}</td><td>{row.missing_reason ?? '—'}</td></tr>)}</tbody></table></div></details>
-            </> : <p role="status" className="rounded-lg border border-border p-5 text-sm text-muted">Không có dữ liệu {labels[pollutant]} trong khoảng thời gian đã chọn.</p>}
+      
+            </> : <p role="status" className="rounded-lg border border-border p-5 text-sm text-muted">Không có dữ liệu {labels[pollutant]} trong khoảng thời gian đã chọn.{pollutant === 'aqi' ? ' File CSV có thể chỉ chứa IAQI theo chất; hãy chọn PM2.5 hoặc chất khác để xem.' : ''}</p>}
           </>}
         </section>
-        <details className="mt-4 rounded-card border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">Nguồn và phương pháp</summary><p className="mt-3 text-sm text-secondary">Nguồn: tệp lịch sử WAQI (CSV). Dữ liệu gồm AQI tổng hoặc IAQI theo chất, không phải nồng độ.</p></details>
+
       </>}
     </>}
-    <section className="mt-6 rounded-card border border-border bg-surface p-5 shadow-card" aria-labelledby="synced-waqi-heading">
+    {(!fromMap || syncedStation) && <section className="mt-6 rounded-card border border-border bg-surface p-5 shadow-card" aria-labelledby="synced-waqi-heading">
       <p className="text-xs font-semibold text-accent">LỊCH SỬ NHÀ CUNG CẤP</p>
       <h2 id="synced-waqi-heading" className="mt-1 text-xl font-semibold text-heading">WAQI · lịch sử quan trắc</h2>
       <p className="mt-1 text-sm text-secondary">Lịch sử quan trắc WAQI được hiển thị riêng theo trạm và thời gian.</p>
       {syncedCatalogError && <p role="status" className="mt-3 text-sm text-muted">{syncedCatalogError}</p>}
       {!syncedCatalog && !syncedCatalogError && <p role="status" className="mt-3 text-sm text-muted">Đang tải lịch sử WAQI…</p>}
       {syncedCatalog && <>
-        <div className="my-4 grid gap-3 md:grid-cols-2">
+        {!fromMap && <div className="my-4 grid gap-3 md:grid-cols-2">
         <label className="text-sm font-medium">Trạm<select className="filter-select mt-2 w-full" value={syncedSeriesId} onChange={event => { setManualSyncedSeries(event.target.value); setSyncedStart(''); setSyncedEnd('') }}><option value="">Chọn trạm…</option>{syncedCatalog.stations.map(item => <option key={item.series_id} value={item.series_id}>{item.station_name} · {item.start}–{item.end}</option>)}</select></label>
           <p className="self-end text-xs text-muted">{matchedSynced ? `Trạm: ${matchedSynced.station_name}` : 'Chọn trạm để xem lịch sử.'}</p>
-        </div>
-        {syncedCatalog.stations.length === 0 && <p role="status" className="rounded border border-border p-4 text-sm text-muted">Chưa có dữ liệu lịch sử WAQI.</p>}
+        </div>}
+        {!fromMap && syncedCatalog.stations.length === 0 && <p role="status" className="rounded border border-border p-4 text-sm text-muted">Chưa có dữ liệu lịch sử WAQI.</p>}
         {syncedStation && <>
           <div className="mb-4 flex flex-wrap items-end gap-3 border-y border-border py-4">
             <label className="text-sm">Chỉ số<select className="filter-select mt-1 block" value={syncedPollutant} onChange={event => setSyncedPollutant(event.target.value as Pollutant)}>{Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{value === 'aqi' ? 'AQI tổng · WAQI' : `${label} · IAQI`}</option>)}</select></label>
@@ -236,6 +239,6 @@ export default function StationDetail({ role }: { role: string }) {
           </>}
         </>}
       </>}
-    </section>
+    </section>}
   </main>
 }
