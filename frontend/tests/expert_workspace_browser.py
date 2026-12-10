@@ -5,9 +5,10 @@ import asyncio, csv, io, json, math, os, statistics, sys, time
 from pathlib import Path
 from urllib.parse import urlencode, urlparse, parse_qs
 from playwright.async_api import async_playwright
+from table_geometry import geometry
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / 'docs/expert-ui-audit'
+OUT = Path(os.environ.get('EXPERT_TEST_ARTIFACTS', Path('/tmp/tlcn-expert-workspace')))
 BASE = os.environ.get('EXPERT_TEST_URL', 'http://127.0.0.1:5174')
 NAMES = ['Hà Nội', 'Thành phố Hồ Chí Minh', 'Đà Nẵng', 'Bà Rịa – Vũng Tàu', 'Thừa Thiên Huế', 'Hải Phòng', 'Cần Thơ', 'An Giang']
 METRICS = {'pm25': {'unit': 'µg/m³', 'quantity': 'concentration'}, 't2m': {'unit': '°C', 'quantity': 'temperature'}}
@@ -34,6 +35,7 @@ def analysis(config, view):
                 # Zero, a long value and missing data deliberately exercise UI precision/state.
                 value = None if (i==8 and code=='1') or code=='7' else 0 if i==0 else round((18 if metric=='t2m' else 25)+int(code)*3+i*.7+math.sin(i)*5,5)
                 if code=='6' and metric=='pm25': value=1234567.89123
+                if code=='5' and metric=='pm25' and i==18: value=2000.01
                 points.append(dict(date=m,value=value,rolling=None))
             for i,p in enumerate(points):
                 w=[x['value'] for x in points[max(0,i-2):i+1]]
@@ -52,7 +54,9 @@ def analysis(config, view):
     if view!='series' and len(config['metrics'])>1:
         for code in config['locations']:
             local=[s for s in series if s['location']==code]
-            pairs.append(dict(location=code,x=local[0]['metric'],y=local[1]['metric'],n=min(s['statistics']['n'] for s in local),pearson=.875,spearman=.912,pairs=[],reason=None if local[0]['eligible'] else 'Chưa đủ độ phủ'))
+            paired = [dict(date=x['date'], x=x['value'], y=y['value']) for x, y in zip(local[0]['points'], local[1]['points'])
+                      if x['value'] is not None and y['value'] is not None]
+            pairs.append(dict(location=code,x=local[0]['metric'],y=local[1]['metric'],n=len(paired),pearson=.875,spearman=.912,pairs=paired,reason=None if local[0]['eligible'] else 'Chưa đủ độ phủ'))
     return dict(view=view,query=config,series=series,correlations=pairs,metadata=dict(source='CAMS',timeline='test-publication',generation='test-generation',timezone='Asia/Ho_Chi_Minh',cadence='monthly',method='test-type7-sample-std',metrics=METRICS,aggregation='Mean of monthly values; type 7; sample std.',coverageDefinition='Valid month values / requested calendar months'),limitations=['Dữ liệu mô hình, không phải quan trắc trạm.','Độ phủ tháng không phải độ đầy đủ mẫu giờ.'])
 
 async def setup(context, role='expert'):
@@ -117,8 +121,9 @@ async def table_alignment(page):
         await region.focus();await page.keyboard.press('ArrowRight');await page.wait_for_timeout(150)
         assert await region.evaluate('(e)=>e.scrollLeft')>0
     await region.evaluate('(e)=>e.scrollLeft=0')
+    return max(max(abs(col['head']['x']-col['cell']['x']), abs(col['head']['width']-col['cell']['width'])) for col in result)
 
-async def regressions(page,calls,out):
+async def regressions(page,calls,out,measurements):
     await load(page,'timeseries')
     count=len(calls)
     month=page.get_by_label('Tháng đang tra cứu',exact=True)
@@ -149,6 +154,9 @@ async def regressions(page,calls,out):
     await page.get_by_role('button',name='Đặt lại thu phóng').click()
     await page.get_by_role('tab',name='Thống kê & điều kiện',exact=True).click()
     await table_alignment(page)
+    await page.get_by_role('tab',name='Theo năm',exact=True).click()
+    await table_alignment(page)
+    await page.get_by_role('tab',name='Thống kê & điều kiện',exact=True).click()
     await page.locator('.ex-data-table:visible [data-column=mean] button').focus()
     assert await page.get_by_role('tooltip').is_visible()
     await page.keyboard.press('Escape')
@@ -164,6 +172,7 @@ async def regressions(page,calls,out):
     await page.get_by_text('Điều kiện nâng cao',exact=False).click()
     await page.get_by_role('button',name='1 năm',exact=True).click()
     assert 'Bạn đang chỉnh cấu hình' in await page.locator('.ex-filter-summary').inner_text()
+    await page.get_by_text('Xuất và chia sẻ',exact=True).click()
     async with page.expect_download() as dl:
         await page.get_by_role('button',name='Cấu hình JSON',exact=True).click()
     download=await dl.value
@@ -200,21 +209,36 @@ async def regressions(page,calls,out):
     assert 'Trang 2' in await page.locator('.ex-pagination').inner_text()
     await page.get_by_label('Sắp xếp').select_option('value')
     assert 'Trang 1' in await page.locator('.ex-pagination').inner_text()
+    await table_alignment(page)
     await page.get_by_role('tab',name='Trực quan hóa',exact=True).click()
     await page.get_by_role('tab',name='Histogram & ngoài IQR',exact=True).click()
     assert await page.get_by_label('Số khoảng histogram').is_visible()
     await page.get_by_label('Số khoảng histogram').select_option('12')
+    await page.get_by_text('Giá trị ngoài 1,5 × IQR (1)', exact=True).first.click()
+    await geometry(page.get_by_role('region',name='Giá trị ngoài IQR',exact=False).first, measurements)
     # Regression for controlled province/master-detail selection.
     await load(page,'seasonality')
     await page.get_by_label('Tỉnh đang xem').select_option('1')
     assert await page.locator('.ex-season:visible').count()==1
     assert 'Thành phố Hồ Chí Minh' in await page.locator('.ex-season:visible h3').inner_text()
+    await geometry(page.get_by_role('region',name='Bản đồ nhiệt mùa vụ · Thành phố Hồ Chí Minh'), measurements)
+    await page.get_by_text('Phân bố và thống kê từng tháng',exact=True).filter(visible=True).click()
+    await geometry(page.get_by_role('region',name='Thống kê mùa vụ · Thành phố Hồ Chí Minh'), measurements)
     await load(page,'correlation')
     await page.get_by_label('Tỉnh trên ma trận').select_option('1')
     assert 'Thành phố Hồ Chí Minh' in await page.locator('.ex-correlation-matrix caption').inner_text()
     assert 'Thành phố Hồ Chí Minh' in await page.locator('.ex-correlation-layout > div').last.inner_text()
     await page.get_by_label('Hệ số',exact=True).select_option('spearman')
     assert 'Spearman' in await page.locator('.ex-correlation-matrix caption').inner_text()
+    await geometry(page.get_by_role('region',name='Ma trận tương quan'), measurements)
+    await page.get_by_text('Bảng hệ số & điều kiện',exact=False).click()
+    await geometry(page.get_by_role('region',name='Hệ số tương quan'), measurements)
+    scatter = page.get_by_role('slider',name='Tra cứu điểm scatter')
+    await scatter.focus()
+    await page.keyboard.press('End')
+    assert '2025-12' in await page.locator('.ex-chart-tooltip:visible').inner_text()
+    await load(page,'availability')
+    await geometry(page.get_by_role('region',name='Khả dụng theo tỉnh và tháng'), measurements)
 
 async def states_and_permissions(browser,page):
     await page.set_viewport_size(dict(width=1440,height=900))
@@ -269,7 +293,7 @@ async def states_and_permissions(browser,page):
     await other.goto(BASE+'/expert/timeseries');await other.wait_for_url('**/login')
     await anonymous.close()
 
-async def browsing_smoke(page):
+async def browsing_smoke(page, measurements=None):
     scope=dict(source='waqi',series_id='test-series',method_version='test-provider-method',applicability_profile='station',compatibility_id='test-compatible')
     async def browsing_api(route):
         path=urlparse(route.request.url).path
@@ -297,9 +321,12 @@ async def browsing_smoke(page):
         assert 'không phải quan trắc trạm' in await page.locator('.ex-analysis').inner_text()
         assert await page.locator('[data-column=concentration] + [data-column=unit]').count()>0
         await page.goto(BASE+'/expert/history?'+urlencode(dict(history_view='provider',provider_scope=json.dumps(scope,separators=(',',':')))))
-        await page.locator('.live-admin-table').wait_for();await no_overflow(page)
-        assert await page.locator('.live-admin-table tbody td[data-align=right]').first.inner_text()=='0'
-        assert await page.locator('.live-admin-table tbody td[data-align=right]').last.inner_text()=='—'
+        provider = page.get_by_role('region', name='Lịch sử AQI nhà cung cấp')
+        await provider.wait_for();await no_overflow(page)
+        if measurements is not None:
+            await geometry(provider, measurements)
+        assert await page.get_by_role('region',name='Lịch sử AQI nhà cung cấp').locator('tbody td[data-align=right]').first.inner_text()=='0'
+        assert await page.get_by_role('region',name='Lịch sử AQI nhà cung cấp').locator('tbody td[data-align=right]').last.inner_text()=='—'
         await page.goto(BASE+'/expert/live')
         await page.get_by_role('heading',name='Theo dõi không khí trực tiếp',exact=True).wait_for()
         await no_overflow(page)
@@ -312,12 +339,12 @@ async def browsing_smoke(page):
 
 async def main():
     baseline='--baseline' in sys.argv
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     async with async_playwright() as p:
         browser=await p.chromium.launch(executable_path=str(next((Path.home()/'.cache/ms-playwright').glob('chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell'))))
         context=await browser.new_context(viewport=dict(width=1440,height=900),timezone_id='Asia/Ho_Chi_Minh',locale='vi-VN')
         calls=await setup(context);page=await context.new_page();page.set_default_timeout(10000)
-        errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+        errors=[];measurements=[];page.on('pageerror',lambda e:errors.append(str(e)))
         if '--smoke' in sys.argv:
             try: await browsing_smoke(page)
             except Exception:
@@ -329,7 +356,7 @@ async def main():
             print('States, permissions, timezone, keyboard and touch regression passed.')
             await browser.close();return
         if '--matrices' in sys.argv:
-            for width in [1440,1280,1024,768,390]:
+            for width in [1920,1440,1366,1280,1024,768,390,360]:
                 await page.set_viewport_size(dict(width=width,height=900))
                 for module in ['seasonality','availability']:
                     await load(page,module);await no_overflow(page)
@@ -338,15 +365,15 @@ async def main():
                     assert await region.get_attribute('tabindex')=='0'
                     if module=='availability':
                         align=await region.evaluate("e=>[getComputedStyle(e.querySelector('thead [data-align=right]')).textAlign,getComputedStyle(e.querySelector('tbody [data-align=right]')).textAlign]")
-                        assert align==['right','right'],align
+                        assert align[0] == align[1] and align[0] in ('right', 'end'), align
                     if await region.evaluate('e=>e.scrollWidth>e.clientWidth'):
                         await region.focus();await page.keyboard.press('ArrowRight');await page.wait_for_timeout(150)
                         assert await region.evaluate('e=>e.scrollLeft')>0
             assert not errors,errors
-            print('Heatmap alignment and keyboard scrolling passed at all 5 widths.')
+            print('Heatmap alignment and keyboard scrolling passed at all 8 widths.')
             await browser.close();return
         if '--interactions' in sys.argv:
-            await regressions(page,calls,OUT)
+            await regressions(page,calls,OUT,measurements)
             assert not errors,errors
             print('Interaction regression passed, including pointer month lookup and export.')
             await browser.close();return
@@ -354,30 +381,31 @@ async def main():
         for module in ['timeseries','distribution','seasonality','correlation','spatial','availability']:
             await load(page,module)
             report[module]=await page.evaluate('({height:document.documentElement.scrollHeight,width:document.documentElement.scrollWidth,viewport:innerWidth})')
-            if module in ['timeseries','distribution']:
-                await page.screenshot(path=str(OUT/f'{"before" if baseline else "after"}-{module}-desktop.png'),full_page=True)
+            await page.screenshot(path=str(OUT/f'{"before" if baseline else "after"}-{module}-desktop.png'),animations='disabled')
         (OUT/f'{"before" if baseline else "after"}-measurements.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
         if not baseline:
-            await regressions(page,calls,OUT)
+            await regressions(page,calls,OUT,measurements)
             responsive=[]
-            for width in [1440,1280,1024,768,390]:
+            for width in [1920,1440,1366,1280,1024,768,390,360]:
                 await page.set_viewport_size(dict(width=width,height=900 if width>768 else 844))
                 for module in ['timeseries','distribution','seasonality','correlation','spatial','availability']:
                     await load(page,module)
                     await no_overflow(page)
                     await page.get_by_role('tab',name='Thống kê & điều kiện',exact=True).click()
-                    await no_overflow(page);await table_alignment(page)
+                    await no_overflow(page);geometry_error=await table_alignment(page)
                     for tab in ['Theo năm','Giá trị tháng','Nguồn & phương pháp']:
                         await page.get_by_role('tab',name=tab,exact=True).click();await no_overflow(page)
                     await page.get_by_role('tab',name='Trực quan hóa',exact=True).click()
-                    if width==390 and module=='timeseries':
-                        await page.get_by_label('Tháng đang tra cứu',exact=True).fill('2024-09')
+                    if width==390:
+                        if module == 'timeseries':
+                            await page.get_by_label('Tháng đang tra cứu',exact=True).fill('2024-09')
                         await page.evaluate('window.scrollTo(0,0);document.activeElement?.blur()')
-                        await page.screenshot(path=str(OUT/'after-timeseries-mobile.png'),full_page=True)
-                        await page.get_by_role('tab',name='Thống kê & điều kiện',exact=True).click()
-                        await page.evaluate('window.scrollTo(0,0);document.activeElement?.blur()')
-                        await page.screenshot(path=str(OUT/'after-statistics-mobile.png'),full_page=True)
-                    responsive.append(dict(width=width,module=module,overflow=False,alignment=True))
+                        await page.screenshot(path=str(OUT/f'after-{module}-mobile.png'),animations='disabled')
+                        if module == 'timeseries':
+                            await page.get_by_role('tab',name='Thống kê & điều kiện',exact=True).click()
+                            await page.evaluate('window.scrollTo(0,0);document.activeElement?.blur()')
+                            await page.screenshot(path=str(OUT/'after-statistics-mobile.png'),full_page=True)
+                    responsive.append(dict(width=width,module=module,overflow=False,alignment=True,max_alignment_error_px=geometry_error))
                 print(f'Responsive analysis routes passed: {width}px',flush=True)
                 await page.goto(BASE+'/expert/standards')
                 await page.get_by_role('region',name='Bảng giới hạn QCVN').get_by_role('cell',name='50',exact=True).wait_for()
@@ -395,9 +423,10 @@ async def main():
                     await page.get_by_role('button',name='Mở rộng thanh điều hướng').click()
             (OUT/'responsive-results.json').write_text(json.dumps(responsive,indent=2))
             await states_and_permissions(browser,page)
-            await browsing_smoke(page)
+            await browsing_smoke(page, measurements)
             assert not errors,errors
-        print(json.dumps(dict(measurements=report,responsive_checks=30 if not baseline else 0,page_errors=errors)))
+            (OUT/'specialized-table-geometry.json').write_text(json.dumps(measurements,ensure_ascii=False,indent=2) + '\n')
+        print(json.dumps(dict(measurements=report,responsive_checks=len(responsive) if not baseline else 0,page_errors=errors)))
         await browser.close()
 
 if __name__=='__main__': asyncio.run(main())
