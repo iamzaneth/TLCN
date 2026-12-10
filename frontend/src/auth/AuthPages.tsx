@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Button } from '../components/ui/Button'
+import { Brand, PageHeader, Panel } from '../components/ui/Workspace'
 import { supabase } from './client'
 import { useAuth } from './AuthProvider'
 
@@ -17,10 +19,18 @@ export function AuthPage() {
       if (error) setError('Không thể đăng nhập. Vui lòng kiểm tra email và mật khẩu.')
     } catch { setError('Không thể kết nối. Vui lòng thử lại.') } finally { setBusy(false) }
   }
-  return <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center gap-5 px-6 py-10"><a className="text-sm text-accent" href="/">← Về trang chủ</a><h1 className="text-2xl font-semibold text-heading">Đăng nhập</h1><form className="grid gap-4" onSubmit={submit}>
-    <label>Email<input className="mt-1 w-full rounded-lg border border-border bg-surface p-3" type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label>
-    <label>Mật khẩu<input className="mt-1 w-full rounded-lg border border-border bg-surface p-3" type="password" required autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></label>
-    {(error || auth.error) && <p role="alert" className="text-red-600">{error || auth.error}</p>}
-    <button disabled={busy || auth.loading} className="rounded-lg bg-accent p-3 font-medium text-surface disabled:opacity-50">{busy ? 'Đang xử lý…' : 'Đăng nhập'}</button>
-  </form></main>
+  return <div className="auth-shell">
+    <header className="shell-width auth-header"><Brand /><a href="/" className="text-sm text-accent underline underline-offset-4">Về bản đồ</a></header>
+    <main className="auth-main">
+      <Panel className="auth-panel">
+        <PageHeader title="Đăng nhập" description="Sử dụng email và mật khẩu của tài khoản." />
+        <form className="auth-form" onSubmit={submit}>
+          <label>Email<input className="ui-control" type="email" required autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} /></label>
+          <label>Mật khẩu<input className="ui-control" type="password" required autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} /></label>
+          {(error || auth.error) && <p role="alert" className="auth-error">{error || auth.error}</p>}
+          <Button type="submit" variant="primary" disabled={busy || auth.loading}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</Button>
+        </form>
+      </Panel>
+    </main>
+  </div>
 }

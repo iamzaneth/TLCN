@@ -1,3 +1,4 @@
+import { ChartContainer, ChartHeading } from '../../components/ui/Workspace'
 import { useId, useMemo, useState } from 'react'
 import { DashboardSkeleton } from '../../components/ui/DashboardSkeleton'
 import { DataState } from '../../components/ui/DataState'
@@ -30,7 +31,6 @@ export function TrendChart({ compact = false, dataReady = true, loading = false,
   const headingHeight = metricLines.length * 16 + 8
   const HEIGHT = (compact ? 170 : 230) + headingHeight
   const chartId = `trend-${useId().replaceAll(':', '')}`
-  const gradientId = `${chartId}-gradient`
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const geometry = useMemo(() => {
     if (points.length === 0) return null
@@ -78,15 +78,11 @@ export function TrendChart({ compact = false, dataReady = true, loading = false,
   const activePoint = points[activeIndex ?? -1] ?? points.at(-1)
 
   return (
-    <section className="flex min-w-0 flex-col justify-between overflow-hidden rounded-card border border-border bg-surface shadow-card wrap-anywhere" aria-labelledby={`${chartId}-title`}>
-      <div className="flex flex-wrap items-start justify-between gap-4 px-4 pt-4 pb-3 max-[680px]:p-5">
-        <div className="min-w-0">
-          <h2 id={`${chartId}-title`} className="text-[.98rem] font-semibold text-heading">{points.length === 1 && dataReady ? 'Số liệu tại thời điểm đã chọn' : 'Xu hướng theo thời gian'}</h2>
-          <p className="mt-[7px] text-[.78rem] text-muted">{title}</p>
-        </div>
-        <ExportActions chartId={chartId} fileName={fileName} csvRows={points.map((point) => ({ 'Thời gian': point.label, [metricLabel]: point.value, 'Đơn vị': unit }))} />
-      </div>
-      <p className="px-6 pb-3 text-xs text-muted">{description}</p>
+    <ChartContainer aria-labelledby={`${chartId}-title`}>
+      <ChartHeading id={`${chartId}-title`}
+        title={points.length === 1 && dataReady ? 'Số liệu tại thời điểm đã chọn' : 'Xu hướng theo thời gian'}
+        detail={<><p>{title}</p><p>{description}</p></>}
+        actions={<ExportActions chartId={chartId} fileName={fileName} csvRows={points.map(point => ({ 'Thời gian': point.label, [metricLabel]: point.value, 'Đơn vị': unit }))} />} />
 
       <div ref={containerRef} className="px-4 pt-2 pb-[18px] max-[680px]:px-2">
       {!dataReady ? <DashboardSkeleton variant="chart" loading={loading} /> : (
@@ -95,19 +91,12 @@ export function TrendChart({ compact = false, dataReady = true, loading = false,
             <>
               <svg id={chartId} className="block h-auto w-full" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${title}. ${points.length} điểm dữ liệu. ${metricLabel} (${unit})`} fontFamily="Arial, sans-serif" fontSize="11" fill="var(--color-muted)">
                 <desc>{description} {metricLabel} ({unit})</desc>
-                <defs>
-                  <linearGradient id={gradientId} x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stopColor="var(--color-accent)" stopOpacity=".18" />
-                    <stop offset="100%" stopColor="var(--color-accent)" stopOpacity=".01" />
-                  </linearGradient>
-                </defs>
                 <rect width={WIDTH} height={HEIGHT} fill="var(--color-surface)" />
                 <text x="8" y="14" fontSize="12" fontWeight="500" fill="var(--color-secondary)">{metricLines.map((line, index) => <tspan key={index} x="8" dy={index ? 16 : 0}>{line}</tspan>)}</text>
                 {geometry.ticks.map(({ ratio, label }) => {
                   const y = geometry.padding.top + ratio * (HEIGHT - geometry.padding.top - geometry.padding.bottom)
                   return <g key={ratio}><line x1={geometry.padding.left} x2={WIDTH - geometry.padding.right} y1={y} y2={y} stroke="var(--color-border)" strokeDasharray="4 4" /><text x={geometry.padding.left - 9} y={y + 4} textAnchor="end">{label}</text></g>
                 })}
-                {geometry.paths.map((segment, index) => <path key={index} d={`${segment.path} L ${segment.last.x} ${HEIGHT - geometry.padding.bottom} L ${segment.first.x} ${HEIGHT - geometry.padding.bottom} Z`} fill={`url(#${gradientId})`} />)}
                 <path d={geometry.path} fill="none" stroke="var(--color-accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
                 {geometry.coordinates.map((coordinate, index) => (
                   <g key={`${points[index].label}-${index}`} onMouseEnter={() => setActiveIndex(index)} onMouseLeave={() => setActiveIndex(null)} onFocus={() => setActiveIndex(index)} onBlur={() => setActiveIndex(null)} tabIndex={0} className="focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-accent" role="img" aria-label={`${points[index].label}: ${points[index].value} ${unit}`}>
@@ -126,6 +115,6 @@ export function TrendChart({ compact = false, dataReady = true, loading = false,
         </DataState>
       )}
       </div>
-    </section>
+    </ChartContainer>
   )
 }

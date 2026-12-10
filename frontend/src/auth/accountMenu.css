@@ -1,4 +1,4 @@
-.account-menu { position: relative; flex-shrink: 0; color: var(--color-secondary); font-size: 13px; z-index: 2100; }
+.account-menu { position: relative; flex-shrink: 0; color: var(--color-secondary); font-size: 13px; z-index: var(--z-account); }
 .account-menu > summary { display: flex; min-height: 38px; align-items: center; gap: 6px; border: 1px solid var(--color-border); border-radius: 999px; padding: 3px 8px 3px 3px; background: var(--color-surface); cursor: pointer; list-style: none; }
 .account-menu > summary::-webkit-details-marker { display: none; }
 .account-menu > summary:hover, .account-menu[open] > summary { background: var(--color-accent-soft); border-color: var(--color-accent-border); color: var(--color-accent); }
@@ -18,3 +18,8 @@
 .account-login { display: inline-flex; flex-shrink: 0; min-height: 36px; align-items: center; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); padding: 6px 13px; font-size: 12px; font-weight: 500; color: var(--color-accent); }
 .account-placeholder { display: block; width: 48px; height: 38px; border-radius: 999px; background: var(--color-surface-subtle); }
 .account-menu :is(summary, a, button):focus-visible, .account-login:focus-visible { outline: 3px solid var(--color-accent-border); outline-offset: 3px; }
+
+.account-menu > summary, .account-login, .account-placeholder { border-radius: var(--radius-control); }
+.account-popover { border-radius: var(--radius-card); box-shadow: 0 8px 24px rgb(19 42 52 / 14%); }
+.account-login:hover { background: var(--color-accent-soft); border-color: var(--color-accent-border); }
+@media (max-width: 600px) { .account-login, .account-menu > summary { min-height: 44px; } }

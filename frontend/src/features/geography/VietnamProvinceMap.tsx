@@ -1,3 +1,4 @@
+import { MapFrame } from '../../components/ui/Workspace'
 import { point } from 'leaflet'
 import { ProvinceInformation } from '../dashboard/components/ProvinceInformation'
 import { aggregationLabel } from '../../utils/labels'
@@ -164,7 +165,7 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
   }, [])
 
   return (
-    <section className="isolate flex min-w-0 flex-col overflow-hidden rounded-card border border-border bg-surface shadow-card" data-map-variant={variant} aria-label="Bản đồ chất lượng không khí Việt Nam">
+    <MapFrame className="flex flex-col" data-map-variant={variant} aria-label="Bản đồ chất lượng không khí Việt Nam">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 bg-accent-soft/40 px-4 py-3">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-semibold text-heading"><span className="inline-flex rounded-lg bg-accent-soft p-1.5 text-accent"><DashboardIcon name="location" size="small" /></span>Việt Nam · {MAP_METRIC_LABELS[metric]}</h2>
@@ -213,6 +214,6 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
         <span className="inline-flex items-center gap-1.5 text-muted"><i className="size-2.5 shrink-0 rounded-sm border border-map-province-border bg-map-province-fill" />Chưa có dữ liệu</span>
         <details className="basis-full text-muted"><summary className="cursor-pointer text-[.65rem]">{metric === 'aqi' ? 'Thang AQI ⓘ' : 'Thang nồng độ ⓘ'}</summary><p className="mt-1">{metric === 'aqi' ? 'Sáu mức chất lượng không khí theo thang AQI Việt Nam.' : `Màu thể hiện nồng độ, không phải phân loại mức nguy cơ sức khỏe. ${aggregationLabel(concentrationScale?.statistic)}`}</p></details>
       </div>
-    </section>
+    </MapFrame>
   )
 })

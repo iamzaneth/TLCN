@@ -1,3 +1,4 @@
+import { ChartContainer, ChartHeading } from '../../components/ui/Workspace'
 import { useId } from 'react'
 import { DashboardSkeleton } from '../../components/ui/DashboardSkeleton'
 import { DataState } from '../../components/ui/DataState'
@@ -48,19 +49,11 @@ export function HorizontalBarChart({ compact = false, dataReady = true, loading 
   const height = Math.max(100, layout.nextY - ROW_GAP + TOP)
 
   return (
-    <section className="min-w-0 overflow-hidden rounded-card border border-border bg-surface shadow-card wrap-anywhere" aria-labelledby={`${chartId}-title`}>
-      <div className="flex items-start justify-between gap-4 px-4 pt-4 pb-1 [@media(max-width:620px)]:flex-col">
-        <div className="min-w-0">
-          <p className="text-xs text-muted">{eyebrow}</p>
-          <h2 id={`${chartId}-title`} className="mt-1 text-[1.02rem] font-semibold text-heading">{title}</h2>
-        </div>
-        <ExportActions
-          chartId={chartId}
-          fileName={fileName}
-          csvRows={points.map((point, index) => ({ 'Hạng': index + 1, 'Tên': point.label, 'Giá trị': point.value, 'Đơn vị': unit }))}
-        />
-      </div>
-      <p className="px-4 pt-2 pb-1 text-xs text-muted">Đơn vị: {unit || 'Không có đơn vị'}</p>
+    <ChartContainer aria-labelledby={`${chartId}-title`}>
+      <ChartHeading id={`${chartId}-title`} title={title}
+        detail={<>{eyebrow && <p>{eyebrow}</p>}<p>{unit ? `Đơn vị ${unit}` : 'Không có đơn vị'}</p></>}
+        actions={<ExportActions chartId={chartId} fileName={fileName}
+          csvRows={points.map((point, index) => ({ 'Hạng': index + 1, 'Tên': point.label, 'Giá trị': point.value, 'Đơn vị': unit }))} />} />
 
       <div ref={containerRef} className={`px-3 pt-1 pb-3 ${compact ? 'max-h-[360px] overflow-y-auto' : ''}`}>
       {!dataReady ? <DashboardSkeleton variant="chart" loading={loading} /> : <DataState isEmpty={points.length === 0} emptyMessage="Không có dữ liệu xếp hạng theo bộ lọc hiện tại.">
@@ -98,6 +91,6 @@ export function HorizontalBarChart({ compact = false, dataReady = true, loading 
           </svg>
       </DataState>}
       </div>
-    </section>
+    </ChartContainer>
   )
 }

@@ -2,37 +2,37 @@
 @import "leaflet/dist/leaflet.css" layer(components);
 
 @theme {
-  --font-sans: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
-  --color-page: #f2f8f7;
-  --color-ink: #243e3b;
-  --color-heading: #14332f;
-  --color-secondary: #415c58;
-  --color-muted: #5a706c;
-  --color-accent: #077782;
-  --color-accent-hover: #066976;
-  --color-accent-soft: #e0f5f3;
-  --color-accent-border: #63bcb7;
-  --color-border: #d7e5e1;
-  --color-border-strong: #a4bcb6;
+  --font-sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --color-page: #f5f7f7;
+  --color-ink: #253842;
+  --color-heading: #132a34;
+  --color-secondary: #3f535e;
+  --color-muted: #536772;
+  --color-accent: #11695d;
+  --color-accent-hover: #0c5148;
+  --color-accent-soft: #e7f3ee;
+  --color-accent-border: #548c81;
+  --color-border: #dce5e7;
+  --color-border-strong: #b4c4c9;
   --color-surface: #ffffff;
-  --color-surface-subtle: #edf5f3;
-  --color-danger: #c62828;
-  --color-danger-soft: #fff0ee;
+  --color-surface-subtle: #f0f4f3;
+  --color-danger: #a92328;
+  --color-danger-soft: #fff1f1;
   --color-success: #15803d;
   --color-success-soft: #e8f8ed;
-  --color-highlight: #956007;
-  --color-highlight-soft: #fff8de;
+  --color-highlight: #85550d;
+  --color-highlight-soft: #fbf4e7;
   --color-highlight-border: #eed38b;
-  --color-map-background: #e3f2fa;
-  --color-map-land: #f2f4ec;
-  --color-map-country-border: #c3cec4;
-  --color-map-province-fill: #d9e2dc;
-  --color-map-province-border: #809a8a;
+  --color-map-background: #e2eef0;
+  --color-map-land: #eef1e9;
+  --color-map-country-border: #c7d2cd;
+  --color-map-province-fill: #dce4e1;
+  --color-map-province-border: #788d86;
   --color-map-selection: #075985;
   --color-map-unclassified: #94a3b8;
-  --radius-card: 16px;
-  --shadow-card: 0 4px 20px rgb(25 71 61 / 6%);
-  --shadow-control: 0 2px 6px rgb(25 71 61 / 10%);
+  --radius-card: 10px;
+  --shadow-card: 0 1px 2px rgb(19 42 52 / 5%);
+  --shadow-control: 0 1px 4px rgb(19 42 52 / 12%);
 }
 
 @layer base {

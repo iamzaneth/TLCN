@@ -1,9 +1,11 @@
 import type { ButtonHTMLAttributes, HTMLAttributes } from 'react'
 
 const variants = {
+  primary: 'min-h-(--control-height) gap-2 rounded-(--radius-control) border border-accent bg-accent px-4 text-sm text-white enabled:hover:bg-accent-hover',
+  ghost: 'min-h-(--control-height) gap-2 rounded-(--radius-control) bg-transparent px-3 text-secondary enabled:hover:bg-accent-soft enabled:hover:text-accent',
   icon: 'size-10 shrink-0 gap-0 rounded-[7px] border border-border bg-surface p-0 text-secondary enabled:hover:border-accent-border enabled:hover:bg-accent-soft enabled:hover:text-accent',
   secondary: 'min-h-9 gap-1.5 rounded-[7px] border border-border bg-surface px-2.5 py-[7px] text-[.76rem] text-secondary enabled:hover:border-accent-border enabled:hover:bg-accent-soft enabled:hover:text-accent',
-  segment: 'min-h-7.5 rounded-[5px] border-0 bg-transparent px-3 py-1.5 text-[.76rem] text-muted hover:text-accent aria-pressed:bg-accent aria-pressed:text-surface aria-pressed:shadow-control',
+  segment: 'min-h-7.5 rounded-[5px] border-0 bg-transparent px-3 py-1.5 text-[.76rem] text-muted hover:text-accent aria-pressed:bg-accent-soft aria-pressed:text-accent',
   export: 'min-h-8.5 gap-1.5 rounded-[7px] border border-border bg-surface px-[9px] py-[7px] text-[.73rem] whitespace-nowrap text-secondary enabled:hover:border-accent-border enabled:hover:bg-accent-soft enabled:hover:text-accent',
 }
 
