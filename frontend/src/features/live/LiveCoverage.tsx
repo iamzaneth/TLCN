@@ -6,7 +6,7 @@ import { SourceAge } from './SourceAge'
 import { useSourceClock } from './useSourceClock'
 
 export function ProviderAges({ locations }: { locations: LiveLocation[] }) {
-  return <div className="live-provider-ages" aria-label="Thời điểm cập nhật nguồn">{(['api_ninjas','waqi'] as const).map(source => {
+  return <div className="live-provider-ages" role="group" aria-label="Thời điểm cập nhật nguồn">{(['api_ninjas','waqi'] as const).map(source => {
     const latest = locations.filter(l => l.source === source && eligibleLocation(l)).sort((a,b) => (sourceInstant(observationClock(b).timestamp) ?? 0) - (sourceInstant(observationClock(a).timestamp) ?? 0))[0]
     return <span key={source}><strong>{source === 'waqi' ? 'WAQI' : 'API Ninjas'}</strong>{latest ? <SourceAge location={latest} quality /> : <span>Chưa có dữ liệu đủ điều kiện</span>}</span>
   })}</div>

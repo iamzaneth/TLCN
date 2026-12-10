@@ -1,3 +1,5 @@
+import { MetricSummary } from '../../components/ui/Workspace'
+import { DataTable, TableRegion } from '../../components/ui/DataTable'
 import { useState } from 'react'
 
 type Day = { date: string; evaluated: number; exceeded: number }
@@ -159,13 +161,7 @@ export function RegulatoryResults({ data, offset, paging, start, end, pollutant,
   const total = data.episode_count ?? 0
   return <div className="space-y-5">
     {scope}
-    <dl className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
-      {cards.map(card => <div className="min-w-0 rounded-xl border border-border bg-surface p-3 sm:p-5" key={card.label}>
-        <dt className="text-sm font-medium text-muted">{card.label}</dt>
-        <dd className="mt-1 break-words text-2xl font-semibold tracking-tight text-heading tabular-nums sm:text-3xl">{card.value}</dd>
-        <dd className="mt-1 text-sm text-muted">{card.detail}</dd>
-      </div>)}
-    </dl>
+    <MetricSummary label="Thống kê vượt ngưỡng" metrics={cards} />
     <div className={`grid gap-4 ${province ? '' : 'lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]'}`}>
       <Timeline days={data.timeline} dayUnit={reportedUnit} />
       {!province && <Ranking areas={data.areas} unit={unit} onProvince={onProvince} />}
@@ -173,22 +169,22 @@ export function RegulatoryResults({ data, offset, paging, start, end, pollutant,
     <section className={box} aria-labelledby="model-events" aria-busy={paging}>
       <h2 id="model-events" className="font-semibold">{period === '8h' ? 'Cửa sổ 8 giờ vượt ngưỡng' : 'Các đợt vượt ngưỡng'}</h2>
       {data.episodes.length ? <>
-        <div className="mt-3 overflow-x-auto">
-          <table className="data-table w-full min-w-[620px] text-left text-sm tabular-nums">
+        <TableRegion className="mt-3 max-h-[32rem]" label="Bảng các đợt vượt ngưỡng">
+          <DataTable className="data-table w-full min-w-[620px] text-left text-sm tabular-nums">
             <thead className="border-b border-border text-muted">
-              <tr>{[locationLabel, 'Bắt đầu', period === '24h' ? 'Ngày cuối' : 'Kết thúc', ...(period === '8h' ? [] : [`Số ${unit}`]), 'Nồng độ', 'Giới hạn', 'Kỳ có mức vượt cao nhất'].map(label => <th key={label} scope="col" className="px-2 py-2 font-medium">{label}</th>)}</tr>
+              <tr>{[locationLabel, 'Bắt đầu', period === '24h' ? 'Ngày cuối' : 'Kết thúc', ...(period === '8h' ? [] : [`Số ${unit}`]), 'Nồng độ', 'Giới hạn', 'Kỳ có mức vượt cao nhất'].map(label => <th data-align={label === 'Nồng độ' || label === 'Giới hạn' || label === `Số ${unit}` ? 'right' : undefined} key={label} scope="col" className="px-2 py-2 font-medium">{label}</th>)}</tr>
             </thead>
             <tbody>{data.episodes.map(event => <tr key={`${event.peak.location_name}/${event.start}/${event.peak.location_id}`}>
               <th scope="row" className="px-2 py-2.5 font-medium">{event.location}</th>
               <td className="px-2 py-2.5">{intervalLabel(event.start, period)}</td>
               <td className="px-2 py-2.5">{intervalLabel(event.end, period, true)}</td>
-              {period !== '8h' && <td className="px-2 py-2.5">{event.windows}</td>}
-              <td className="px-2 py-2.5">{fmt(event.peak.concentration)} µg/Nm³</td>
-              <td className="px-2 py-2.5">{fmt(event.peak.limit)} µg/Nm³</td>
+              {period !== '8h' && <td data-align="right">{event.windows}</td>}
+              <td data-align="right">{fmt(event.peak.concentration)} µg/Nm³</td>
+              <td data-align="right">{fmt(event.peak.limit)} µg/Nm³</td>
               <td className="px-2 py-2.5">{intervalLabel(event.peak.start, period)}</td>
             </tr>)}</tbody>
-          </table>
-        </div>
+          </DataTable>
+        </TableRegion>
         {total > data.page_size && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
           <span className="text-muted" aria-live="polite">{fmt(offset + 1)}–{fmt(offset + data.episodes.length)} / {fmt(total)} {period === '8h' ? 'cửa sổ' : 'đợt'}</span>
           <div className="flex gap-2">

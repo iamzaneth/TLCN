@@ -1,6 +1,24 @@
-export function AdminNavigation({ active }: { active: 'air' | 'emissions' | 'operations' }) {
-  return <nav aria-label="Khu vực quản trị" className="mb-5 flex flex-wrap gap-2 border-b border-border pb-3">
-    {([{ id: 'air', label: 'Tổng quan điều hành', href: '/admin' }, { id: 'emissions', label: 'Phân tích phát thải', href: '/admin/emissions' }, { id: 'operations', label: 'Giám sát vận hành', href: '/admin/operations' }] as const).map(item =>
-      <a key={item.id} href={item.href} aria-current={item.id === active ? 'page' : undefined} className="inline-flex min-h-10 items-center rounded-lg px-4 text-sm font-medium text-muted hover:bg-accent-soft hover:text-accent aria-[current=page]:bg-accent aria-[current=page]:text-surface focus-visible:outline-2 focus-visible:outline-accent">{item.label}</a>)}
-  </nav>
+import type { ReactNode } from 'react'
+import { Masthead } from '../../components/ui/Workspace'
+import './adminWorkspace.css'
+
+const links = [
+  { href: '/admin', label: 'Chất lượng không khí' },
+  { href: '/admin/operations', label: 'Vận hành nguồn' },
+  { href: '/admin/emissions', label: 'Phát thải' },
+  { href: '/admin/exceedances', label: 'Vượt ngưỡng' },
+  { href: '/admin/exceedances/qcvn', label: 'Quy chuẩn QCVN' },
+]
+
+export function AdminShell({ path, children }: { path: string; children: ReactNode }) {
+  const current = links.some(link => link.href === path) ? path : '/admin'
+  return <div className="admin-shell">
+    <Masthead section="Quản trị" />
+    <nav className="admin-navigation" aria-label="Khu vực quản trị">
+      <div className="shell-width">
+        {links.map(link => <a key={link.href} href={link.href} aria-current={current === link.href ? 'page' : undefined}>{link.label}</a>)}
+      </div>
+    </nav>
+    {children}
+  </div>
 }

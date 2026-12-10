@@ -1,3 +1,4 @@
+import { DataTable, TableRegion } from '../../../components/ui/DataTable'
 import { useMemo, useState } from 'react'
 import type { DashboardTrendRecord, Pollutant, ProvinceSnapshot } from '../types'
 import { Button } from '../../../components/ui/Button'
@@ -37,13 +38,13 @@ export function ObservationTable({ records, provinces, provinceCode, pollutant, 
       </div>
       {!dataReady ? <DashboardSkeleton variant="table" loading={loading} /> : <DataState compact isEmpty={!rows.length} emptyMessage="Không có dữ liệu trong khoảng thời gian đã chọn.">
         <p className="border-b border-border bg-surface-subtle px-4 py-2 text-xs text-muted sm:hidden">Vuốt ngang để xem đầy đủ các cột.</p>
-        <div className="max-h-[420px] overflow-auto" tabIndex={0} role="region" aria-label="Chi tiết dữ liệu theo tỉnh, thành phố">
-          <table className="observation-table data-table w-full min-w-[520px] table-fixed border-separate border-spacing-0 text-left text-sm">
+        <TableRegion className="max-h-[420px]" label="Chi tiết dữ liệu theo tỉnh, thành phố">
+          <DataTable className="min-w-[520px] table-fixed">
             <colgroup><col className="w-[32%]" /><col className="w-[40%]" /><col className="w-[28%]" /></colgroup>
-            <thead className="sticky top-0 z-1 bg-surface-subtle text-xs text-secondary"><tr><th scope="col">Thời gian ({zone})</th><th scope="col">Tỉnh, thành phố</th><th scope="col" className="text-right">{metricLabel}{unit && <span className="mt-1 block font-normal text-muted">{unit}</span>}</th></tr></thead>
-            <tbody>{rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row) => <tr key={`${row.provinceCode}-${row.date}`}><td className="whitespace-nowrap text-secondary tabular-nums"><time dateTime={row.date}>{formatDateTime(row.date)}</time></td><th scope="row" className="font-medium text-heading">{names.get(row.provinceCode) ?? row.provinceCode}</th><td className={`text-right tabular-nums ${row[pollutant] == null ? 'text-xs text-muted' : 'font-semibold text-heading'}`}>{row[pollutant]?.toLocaleString('vi-VN', { maximumFractionDigits: 3 }) ?? 'Chưa có dữ liệu'}</td></tr>)}</tbody>
-          </table>
-        </div>
+            <thead className="sticky top-0 z-1 bg-surface-subtle text-xs text-secondary"><tr><th scope="col">Thời gian ({zone})</th><th scope="col">Tỉnh, thành phố</th><th scope="col" data-align="right">{metricLabel}{unit && <span className="mt-1 block font-normal text-muted">{unit}</span>}</th></tr></thead>
+            <tbody>{rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((row) => <tr key={`${row.provinceCode}-${row.date}`}><td className="whitespace-nowrap text-secondary tabular-nums"><time dateTime={row.date}>{formatDateTime(row.date)}</time></td><th scope="row" className="font-medium text-heading">{names.get(row.provinceCode) ?? row.provinceCode}</th><td data-align="right" className={`tabular-nums ${row[pollutant] == null ? 'text-xs text-muted' : 'font-semibold text-heading'}`}>{row[pollutant]?.toLocaleString('vi-VN', { maximumFractionDigits: 3 }) ?? 'Chưa có dữ liệu'}</td></tr>)}</tbody>
+          </DataTable>
+        </TableRegion>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3 text-xs text-muted max-sm:px-4"><span>Đang xem {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, rows.length)} trong {rows.length.toLocaleString('vi-VN')} dòng</span><div className="flex gap-2"><Button disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</Button><Button disabled={(page + 1) * PAGE_SIZE >= rows.length} onClick={() => setPage(page + 1)}>Trang sau</Button></div></div>
       </DataState>}
     </section>

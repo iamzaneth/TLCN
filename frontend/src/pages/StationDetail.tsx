@@ -1,6 +1,6 @@
 import { useWorkspaceSearch } from '../services/workspaceActivity'
 import { InitialPageLoading } from '../components/ui/PageLoading'
-import { AccountBar } from '../auth/AccountBar'
+import { PageHeader } from '../components/ui/Workspace'
 import { useEffect, useMemo, useState } from 'react'
 import { TrendChart } from '../features/analytics/TrendChart'
 import { goldRead } from '../features/dashboard/api/goldApi'
@@ -169,12 +169,11 @@ export default function StationDetail({ role }: { role: string }) {
   const syncedChart = useMemo(() => syncedPoints(syncedRows, syncedPollutant), [syncedRows, syncedPollutant])
   const syncedValues = syncedChart.map(point => point.value)
   const currentSyncedError = syncedHistoryError?.key === syncedKey ? syncedHistoryError.message : ''
-  return <main className={role === 'expert' ? 'ex-detail-page' : 'mx-auto max-w-[1600px] px-4 py-6 md:px-8'}>
+  return <main className={role === 'expert' ? 'ex-detail-page' : 'shell-width record-page'}>
     <InitialPageLoading loading={(!catalog && !catalogError) || (!syncedCatalog && !syncedCatalogError)} />
-    <div className="flex items-center justify-between gap-3"><a className="inline-flex min-h-11 items-center text-accent underline" href={role === 'expert' ? '/expert/history' : role === 'admin' ? '/admin' : '/'}>← Về tổng quan</a>{role !== 'expert' && <AccountBar />}</div>
-    <p className="mt-4 text-xs font-semibold text-accent">WAQI · LỊCH SỬ THEO TRẠM</p>
-    <h1 className="my-2 text-2xl font-semibold text-heading">Lịch sử quan trắc theo trạm</h1>
-    <p className="max-w-4xl text-sm text-secondary">{fromMap ? `Trạm đã chọn trên bản đồ: ${liveName || sourceKey}${provinceName ? ` · ${provinceName}` : ''}. ` : ''}Lịch sử từ tệp CSV và dữ liệu quan trắc WAQI được hiển thị riêng. AQI và IAQI là chỉ số, không phải nồng độ µg/m³.</p>
+    <nav className="record-back" aria-label="Điều hướng hồ sơ"><a data-route-resume={role === 'expert' || undefined} href={role === 'expert' ? '/expert/history' : role === 'admin' ? '/admin' : '/'}>← {role === 'expert' ? 'Tra cứu lịch sử' : role === 'admin' ? 'Tổng quan quản trị' : 'Bản đồ quan trắc'}</a></nav>
+    <PageHeader title={fromMap && liveName ? liveName : 'Lịch sử quan trắc theo trạm'} context={provinceName ? `WAQI · ${provinceName}` : 'WAQI'}
+      description="Lịch sử CSV và quan trắc WAQI được hiển thị theo từng nguồn. AQI và IAQI là chỉ số, nồng độ sử dụng đơn vị µg/m³." />
     {liveStation && <section className="mt-4 rounded-card border border-border bg-surface p-4 shadow-card" aria-label="Thông tin trạm đã chọn"><h2 className="font-semibold text-heading">{liveStation.display_name}</h2><p className="mt-1 text-sm text-secondary">{liveStation.province_name ?? provinceName} · AQI hiện tại: {displayValue(liveStation.overall_aqi)} · Quan trắc: {localTime(liveStation.observed_at_utc)}</p>{liveStation.measurements?.length > 0 && <p className="mt-2 text-xs text-muted">{liveStation.measurements.filter(item => item.aqi !== null).map(item => `${labels[item.pollutant as Pollutant] ?? item.pollutant.toUpperCase()}: ${displayValue(item.aqi)} IAQI`).join(' · ')}</p>}</section>}
     {fromMap && catalog && syncedCatalog && !station && !syncedStation && <p role="status" className="my-4 rounded-lg border border-border bg-surface p-4 text-sm text-muted">Chưa có dữ liệu lịch sử cho trạm {liveName || sourceKey}.</p>}
     {(fromMap || station || syncedStation) && <StationAQICalendar stationName={liveName || syncedStation?.station_name || station?.station_name || 'Trạm đã chọn'} nativeStation={station} nativeReleaseId={catalog?.release_id} providerStation={syncedStation} providerTimelineId={syncedCatalog?.published_timeline_id} />}

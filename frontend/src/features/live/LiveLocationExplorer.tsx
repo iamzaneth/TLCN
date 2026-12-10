@@ -4,14 +4,13 @@ import { liveAqiColor, MISSING_AQI_COLOR } from './aqiColors'
 import { locationLabel, proxyCityLabel } from './locationLabels'
 import { groupLocationsByProvince, type ExplorerProvince } from './locationGroups'
 import { displayValue, spatialStatusLabel } from './model'
-import { proxyAqiColor } from './provinceModel'
 import { SourceAge } from './SourceAge'
 import type { LiveLocation, Source } from './types'
 
 const explorerTabs = [{ source: 'waqi', label: 'Trạm quan trắc' }, { source: 'api_ninjas', label: 'Đại diện địa phương' }] as const
 
-export function LiveLocationExplorer({ locations, provinces, source, onSourceChange, onSelect }: {
-  locations: LiveLocation[]; provinces: ExplorerProvince[]; source: Source
+export function LiveLocationExplorer({ loading = false, locations, provinces, source, onSourceChange, onSelect }: {
+  loading?: boolean; locations: LiveLocation[]; provinces: ExplorerProvince[]; source: Source
   onSourceChange: (source: Source) => void; onSelect: (id: string) => void
 }) {
   const { stations, proxies, groups } = useMemo(() => {
@@ -44,9 +43,9 @@ export function LiveLocationExplorer({ locations, provinces, source, onSourceCha
   return <aside ref={explorer} className="live-detail live-explorer" aria-label="Danh sách địa điểm">
     <header className="live-explore-header">
       <div className="live-explore-heading">
-        <span className="live-explore-icon"><DashboardIcon name="location" /></span>
-        <div><h2>Khám phá địa điểm</h2></div>
-        <span className="live-explore-count" aria-label={`${locations.length} địa điểm trong bộ lọc`}>{locations.length}</span>
+
+        <div><h2>Địa điểm quan trắc</h2></div>
+        <span className="live-explore-count">{locations.length}<span className="sr-only"> địa điểm trong bộ lọc</span></span>
       </div>
       <div className="live-explore-tabs" role="tablist" aria-label="Loại dữ liệu địa điểm">
         {explorerTabs.map(item => <button key={item.source} type="button" role="tab" id={`${groupId}-tab-${item.source}`}
@@ -72,21 +71,23 @@ export function LiveLocationExplorer({ locations, provinces, source, onSourceCha
           </div>
         </section>
       })}</div>
-      </> : <ExplorerEmpty />}
+      </> : <ExplorerEmpty loading={loading} />}
     </div>
     <div role="tabpanel" id={`${groupId}-panel-api_ninjas`} aria-labelledby={`${groupId}-tab-api_ninjas`} hidden={tab !== 'api_ninjas'} tabIndex={0}>
-      {proxies.length ? <ul className="live-location-list live-proxy-list" aria-label="Điểm đại diện địa phương">{proxies.map(location => <LocationRow key={location.id} location={location} onSelect={onSelect} />)}</ul> : <ExplorerEmpty />}
+      {proxies.length ? <ul className="live-location-list live-proxy-list" aria-label="Điểm đại diện địa phương">{proxies.map(location => <LocationRow key={location.id} location={location} onSelect={onSelect} />)}</ul> : <ExplorerEmpty loading={loading} />}
     </div>
   </aside>
 }
 
-function ExplorerEmpty() {
+function ExplorerEmpty({ loading }: { loading: boolean }) {
+  if (loading) return <p className="live-explore-empty" role="status">Đang tải địa điểm…</p>
   return <div className="live-explore-empty"><DashboardIcon name="location" size="brand" /><h3>Không có địa điểm phù hợp</h3><p>Thử đổi tỉnh, nguồn hoặc từ khóa tìm kiếm.</p></div>
 }
 
 function LocationRow({ location, onSelect }: { location: LiveLocation; onSelect: (id: string) => void }) {
   const proxy = location.source === 'api_ninjas'
-  const color = proxy ? proxyAqiColor(location.overall_aqi) : (liveAqiColor(location.overall_aqi) ?? MISSING_AQI_COLOR).background
+  const band = liveAqiColor(location.overall_aqi)
+  const color = band?.background ?? MISSING_AQI_COLOR.background
   return <li>
     <button type="button" onClick={() => onSelect(location.id)} className="live-location-row" data-source={location.source}
       style={{ '--location-aqi-color': color } as CSSProperties}>
@@ -95,7 +96,7 @@ function LocationRow({ location, onSelect }: { location: LiveLocation; onSelect:
         {proxy && <span className="live-location-place">Điểm đại diện: {proxyCityLabel(location)}</span>}
         {!location.mapped && <span className="live-location-warning">{location.declared_province_code && !['valid', 'assigned'].includes(location.spatial_validation_status) ? 'Tỉnh khai báo · ' : ''}{spatialStatusLabel(location)}</span>}
       </span>
-      <span className="live-location-score"><span>AQI</span><b>{displayValue(location.overall_aqi)}</b></span>
+      <span className="live-location-score"><span>AQI</span><b>{displayValue(location.overall_aqi)}</b><small>{band?.label ?? 'Thiếu dữ liệu'}</small></span>
       <span className="live-location-footer"><SourceAge location={location} quality /><span className="live-location-action">Chi tiết<DashboardIcon name="chevronRight" size="tiny" /></span></span>
     </button>
   </li>

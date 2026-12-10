@@ -1,3 +1,4 @@
+import { DataTable, TableRegion } from '../../components/ui/DataTable'
 import { useEffect, useState } from 'react'
 import { metricName } from '../expert/formatting'
 import { readExceedances } from './api'
@@ -48,23 +49,22 @@ export function QcvnCatalog() {
         <input type="search" value={search} onChange={event => setSearch(event.target.value)}
           placeholder="PM2.5, 24 giờ…" className="min-h-10 rounded-lg border border-border bg-page px-3" />
       </label>
-      <div className="mt-3 max-h-64 overflow-auto" role="region" tabIndex={0} aria-label="Bảng giới hạn QCVN">
-        <table className="data-table w-full min-w-[540px] text-left text-sm tabular-nums">
+      <TableRegion className="mt-3 max-h-64" label="Bảng giới hạn QCVN">
+        <DataTable className="data-table w-full min-w-[540px] text-left text-sm tabular-nums">
           <thead className="sticky top-0 bg-surface-subtle text-muted">
-            <tr>{['Chất ô nhiễm', 'Kỳ trung bình', 'Ngưỡng', 'Đơn vị', 'Từ ngày', 'Đến trước ngày'].map(label =>
-              <th key={label} scope="col" className="px-2 py-2 font-medium">{label}</th>)}</tr>
+            <tr>{['Chất ô nhiễm', 'Kỳ trung bình', 'Ngưỡng', 'Đơn vị', 'Từ ngày', 'Đến trước ngày'].map((label, index) =>
+              <th data-align={index === 2 ? 'right' : undefined} key={label} scope="col" className="px-2 py-2 font-medium">{label}</th>)}</tr>
           </thead>
           <tbody>{rows.map(row => <tr key={`${row.pollutant}/${row.period}/${row.effective_start}`}>
             <th scope="row" className="px-2 py-2 font-medium">{metricName(row.pollutant)}</th>
             <td className="px-2 py-2">{periods[row.period]}</td>
-            <td className="px-2 py-2">{number.format(Number(row.limit))}</td>
+            <td data-align="right">{number.format(Number(row.limit))}</td>
             <td className="px-2 py-2">{row.unit}</td>
             <td className="px-2 py-2">{row.effective_start}</td>
             <td className="px-2 py-2">{row.effective_end ?? '—'}</td>
-          </tr>)}</tbody>
-        </table>
-      </div>
-      {!rows.length && <p className="mt-2 text-sm text-muted">Không có ngưỡng khớp tìm kiếm.</p>}
+          </tr>)}{!rows.length && <tr><td colSpan={6} data-empty>Không có ngưỡng khớp tìm kiếm.</td></tr>}</tbody>
+        </DataTable>
+      </TableRegion>
     </>}
   </section>
 }

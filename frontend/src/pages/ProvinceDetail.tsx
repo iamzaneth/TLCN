@@ -1,6 +1,6 @@
 import { useWorkspaceSearch } from '../services/workspaceActivity'
 import { InitialPageLoading } from '../components/ui/PageLoading'
-import { AccountBar } from '../auth/AccountBar'
+import { PageHeader } from '../components/ui/Workspace'
 import { useEffect, useState } from 'react'
 import { useDashboardData } from '../features/dashboard/hooks/useDashboardData'
 import { ProvinceInformation } from '../features/dashboard/components/ProvinceInformation'
@@ -49,10 +49,10 @@ export default function ProvinceDetail({ code, role }: { code: string; role: str
       }).catch(() => { if (!controller.signal.aborted) setEnvironment({ key: envKey, rows: [], error: 'Chưa tải được dữ liệu môi trường. Vui lòng thử lại sau.' }) })
     return () => controller.abort()
   }, [ready, release, at, code, envKey, day, resolution])
-  return <main className={role === 'expert' ? 'ex-detail-page' : 'mx-auto max-w-[1600px] p-4 md:p-8'}>
+  return <main className={role === 'expert' ? 'ex-detail-page' : 'shell-width record-page'}>
     <InitialPageLoading loading={loading} />
-    <div className="flex items-center justify-between gap-3"><a className="inline-flex min-h-11 items-center text-accent underline" href={role === 'expert' ? '/expert/history' : role === 'admin' ? '/admin' : '/'}>← Về tổng quan</a>{role !== 'expert' && <AccountBar />}</div>
-    <h1 className="my-3 text-2xl font-semibold text-heading">{province?.provinceName ?? 'Thông tin tỉnh'} · Chất lượng không khí</h1>
+    <nav className="record-back" aria-label="Điều hướng hồ sơ"><a data-route-resume={role === 'expert' || undefined} href={role === 'expert' ? '/expert/history' : role === 'admin' ? '/admin' : '/'}>← {role === 'expert' ? 'Tra cứu lịch sử' : role === 'admin' ? 'Tổng quan quản trị' : 'Bản đồ quan trắc'}</a></nav>
+    <PageHeader title={province?.provinceName ?? 'Thông tin tỉnh'} description="Chất lượng không khí theo thời gian và các chỉ số môi trường." />
     {loading && <p role="status">Đang tải dữ liệu…</p>}
     {error && <p role="alert">{error} <button onClick={retry} className="text-accent underline">Thử lại</button></p>}
     {ready && !province && <p>Chưa có dữ liệu cho tỉnh này.</p>}
@@ -60,11 +60,11 @@ export default function ProvinceDetail({ code, role }: { code: string; role: str
       {analysisHref && <nav className="ex-workflow" aria-label="Phân tích tỉnh">{[['timeseries', 'Chuỗi thời gian'], ['distribution', 'Phân bố'], ['seasonality', 'Mùa vụ'], ['availability', 'Độ phủ']].map(([slug, name]) => <a key={slug} href={expertNavigation(slug, new URL(analysisHref, location.origin).search)}>{name} →</a>)}</nav>}
       <p className="text-xs text-muted">{role === 'expert' ? `Tỉnh · CAMS mô hình · ${data?.metadata?.start ?? '—'} → ${data?.metadata?.end ?? '—'}` : ''}</p>
       <ProvinceInformation aggregate={role === 'expert' && ['monthly', 'yearly'].includes(resolution) && !day} province={province} metadata={data?.metadata} />
-      <div className="my-4 flex flex-wrap items-center gap-3">
+      <section className="record-controls" aria-label="Bộ lọc dữ liệu tỉnh">
         <label>Chỉ số <select className="filter-select" value={metric} onChange={e => setMetric(e.target.value as Pollutant)}>{metricOptions(data, true).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></label>
         <label>Độ phân giải <select className="filter-select" value={day ? 'daily' : resolution} onChange={e => { setDay(''); setResolution(e.target.value as DashboardFiltersValue['resolution']) }}><option value="hourly">Giờ</option><option value="daily">Ngày</option>{role === 'expert' && <><option value="monthly">Tháng</option><option value="yearly">Năm</option></>}</select></label>
         {day && <button className="text-accent underline" onClick={() => setDay('')}>Xóa ngày {formatDate(day)}</button>}
-      </div>
+      </section>
       <TrendChart dataReady={ready} loading={loading} title={`${view.metric.label} · ${province.provinceName}`} description="Dữ liệu lịch sử · khoảng trống thể hiện dữ liệu thiếu" points={view.chartPoints} resolution={filters.resolution} metricLabel={view.metric.label} unit={view.metric.unit} fileName={`province-${code}`} />
       {data?.metadata && <AQICalendarHeatmap code={code} metadata={data.metadata} onDaySelect={date => { setDayTimeline(data.metadata?.publishedTimelineId ?? ''); setDay(date) }} />}
       {!day && resolution === 'hourly' && <section className="mt-4 rounded-card border border-border bg-surface p-4"><h2 className="font-semibold">Môi trường và khí quyển · cùng thời điểm</h2>

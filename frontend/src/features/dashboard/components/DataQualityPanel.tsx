@@ -1,3 +1,4 @@
+import { DataTable, TableRegion } from '../../../components/ui/DataTable'
 import type { DashboardData, DashboardFiltersValue } from '../types'
 import { dataQuality } from '../model/dataQuality'
 import { isNumber, METRIC_META } from '../model/dashboardSelectors'
@@ -16,7 +17,7 @@ export function DataQualityPanel({ data, filters }: { data: DashboardData | null
     <details className="mt-3 border-t border-border pt-3 text-xs text-muted"><summary className="cursor-pointer">Nguồn và chất lượng các chỉ số ⓘ</summary>
     {data?.metadata?.temporalOrigin === 'interpolated' && <p className="mt-3 rounded-lg bg-accent-soft p-3 text-xs text-accent">Một số mốc giờ được ước tính từ dữ liệu nguồn.</p>}
     {data?.metadata && <dl className="mt-4 grid gap-2 border-t border-border pt-4 text-xs text-muted"><div><dt className="inline font-medium">Nguồn: </dt><dd className="inline">{sourceLabel(data.metadata.source)}</dd></div><div><dt className="inline font-medium">Độ phân giải thời gian: </dt><dd className="inline">{aggregationLabel(data.metadata.temporalAggregation)}</dd></div><div><dt className="inline font-medium">Khoảng dữ liệu nguồn: </dt><dd className="inline">{formatDate(data.metadata.start)} → {formatDate(data.metadata.end)}</dd></div></dl>}
-      {data?.metadata && <div className="mt-3 overflow-auto"><table className="data-table w-full text-left text-xs"><thead><tr><th>Chỉ số</th><th>Đơn vị</th><th>Chất lượng</th></tr></thead><tbody>{Object.entries(data.metadata.metrics).map(([key,value])=>value&&<tr key={key}><td>{metricLabel(key)}</td><td>{key === 'aqi' ? 'Chỉ số AQI' : unitLabel(value.unit)}</td><td>{qualityLabel(value.qualityStatus)}</td></tr>)}</tbody></table></div>}
+      {data?.metadata && <TableRegion className="mt-3" label="Đơn vị và chất lượng chỉ số"><DataTable><thead><tr><th>Chỉ số</th><th>Đơn vị</th><th>Chất lượng</th></tr></thead><tbody>{Object.entries(data.metadata.metrics).map(([key,value])=>value&&<tr key={key}><td>{metricLabel(key)}</td><td>{key === 'aqi' ? 'Chỉ số AQI' : unitLabel(value.unit)}</td><td>{qualityLabel(value.qualityStatus)}</td></tr>)}</tbody></DataTable></TableRegion>}
     </details>
   </section>
 }

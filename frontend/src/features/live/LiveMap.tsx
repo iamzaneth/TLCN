@@ -1,3 +1,4 @@
+import { MapFrame } from '../../components/ui/Workspace'
 import { useContext } from 'react'
 import { HistoryNavigation } from './historyNavigation'
 import { memo, useCallback, useEffect, useLayoutEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
@@ -126,7 +127,7 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, onIns
   const selectProvince = useCallback((p: ProvinceSnapshot) => provincePin(p.provinceCode), [provincePin])
   const provinceStyle = useCallback((code: string) => {
     const proxy = proxies.get(code)
-    return { fillColor: proxyAqiColor(proxy?.overall_aqi), fillOpacity: .9, color: '#80958e', weight: .8, opacity: .9, dashArray: proxy && currentFreshness(proxy) === 'stale' ? '4 3' : undefined, smoothFactor: 0, className: 'live-province-shape' }
+    return { fillColor: proxyAqiColor(proxy?.overall_aqi), fillOpacity: .9, color: 'var(--color-map-province-border)', weight: .8, opacity: .9, dashArray: proxy && currentFreshness(proxy) === 'stale' ? '4 3' : undefined, smoothFactor: 0, className: 'live-province-shape' }
   }, [proxies])
   const stationLayer = useMemo(() => clusters.map(group => {
     const first = group[0]
@@ -156,19 +157,21 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, onIns
   </>
 }
 
-export const LiveMap = memo(function LiveMap({ fullscreen = false, onToggleFullscreen, controlsRef, showGuidance = false, active, locations, province, selected, onSelect, onProvince, onClearProvince, emissionSources = [], emissionCenter, emissionRadius }: { fullscreen?: boolean; onToggleFullscreen?: () => void; controlsRef?: Ref<LiveMapControls>; showGuidance?: boolean; active: boolean; locations: LiveLocation[]; province: string; selected: string | null; onSelect: (id: string) => void; onProvince: (code: string) => void; onClearProvince: () => void; emissionSources?: ClimateTraceSource[]; emissionCenter?: [number, number]; emissionRadius?: number }) {
+export const LiveMap = memo(function LiveMap({ publicLayout = false, fullscreen = false, onToggleFullscreen, controlsRef, showGuidance = false, active, locations, province, selected, onSelect, onProvince, onClearProvince, emissionSources = [], emissionCenter, emissionRadius }: { publicLayout?: boolean; fullscreen?: boolean; onToggleFullscreen?: () => void; controlsRef?: Ref<LiveMapControls>; showGuidance?: boolean; active: boolean; locations: LiveLocation[]; province: string; selected: string | null; onSelect: (id: string) => void; onProvince: (code: string) => void; onClearProvince: () => void; emissionSources?: ClimateTraceSource[]; emissionCenter?: [number, number]; emissionRadius?: number }) {
   const [geography, setGeography] = useState<ProvinceFeatureCollection | null>(null)
   const [error, setError] = useState(false)
   const [inspection, setInspection] = useState<AqiInspection>(null)
   const band = liveAqiColor(inspection?.aqi)
   const guidance = band ? AQI_GUIDANCE[LIVE_AQI_BANDS.indexOf(band)] : null
   useEffect(() => { let active = true; loadVietnamProvinceMapData().then(data => { if (active) setGeography(data) }, () => { if (active) setError(true) }); return () => { active = false } }, [])
-  return <section className="live-map-panel" aria-label="Bản đồ địa điểm quan trắc">
+  return <MapFrame className="live-map-panel" aria-label="Bản đồ địa điểm quan trắc">
+    {publicLayout && !fullscreen && <header className="monitor-map-heading"><h2>Bản đồ chất lượng không khí</h2></header>}
     {onToggleFullscreen && <Button className="live-map-expand" data-fullscreen-toggle aria-label={fullscreen ? 'Thoát bản đồ toàn màn hình' : 'Mở bản đồ toàn màn hình'}
       title={fullscreen ? 'Thoát bản đồ toàn màn hình' : 'Mở bản đồ toàn màn hình'} aria-pressed={fullscreen} onClick={onToggleFullscreen}>
       <DashboardIcon name={fullscreen ? 'collapse' : 'expand'} /><span>{fullscreen ? 'Thu nhỏ' : 'Toàn màn hình'}</span>
     </Button>}
     {error && <p role="alert" className="absolute top-2 left-12 z-[500] rounded bg-surface p-2 text-xs text-danger">Chưa tải được ranh giới tỉnh.</p>}
+    <div className="live-map-canvas">
     <MapContainer center={VIETNAM_MAP_CENTER} maxBounds={VIETNAM_MAP_BOUNDS} maxBoundsViscosity={1} zoom={5.35} minZoom={VIETNAM_MIN_ZOOM} zoomSnap={0.25} zoomDelta={0.5} bounceAtZoomLimits={false} maxZoom={19} zoomControl={false} scrollWheelZoom="center" attributionControl={false} className="live-map vietnam-basemap live-province-map">
       <ZoomControl zoomInTitle="Phóng to" zoomOutTitle="Thu nhỏ" />
       <MapSizeSync />
@@ -177,15 +180,16 @@ export const LiveMap = memo(function LiveMap({ fullscreen = false, onToggleFulls
       <Pane name="province-selection" className="pointer-events-none z-[450]" />
       <LiveMarkers controlsRef={controlsRef} onInspect={setInspection} active={active} geography={geography} province={province} onProvince={onProvince} onClearProvince={onClearProvince} locations={locations} selected={selected} onSelect={onSelect} emissionSources={emissionSources} emissionCenter={emissionCenter} emissionRadius={emissionRadius} />
     </MapContainer>
-    {showGuidance && <aside className="live-aqi-guidance" aria-label="Ý nghĩa mức AQI tại địa điểm">
+    {showGuidance && (!publicLayout || inspection) && <aside className="live-aqi-guidance" aria-label="Ý nghĩa mức AQI tại địa điểm">
       <span className="live-aqi-guidance-swatch" style={{ backgroundColor: band?.background ?? MISSING_AQI_COLOR.background }} aria-hidden="true" />
       <div><strong>{inspection?.name ? `${inspection.name} · ` : ''}{band ? `AQI ${displayValue(inspection?.aqi)} · ${band.label}` : inspection ? 'Chưa có dữ liệu AQI' : 'Ý nghĩa chỉ số AQI'}</strong>
         <p>{guidance ?? (inspection ? 'Địa điểm này chưa có giá trị AQI để xác định mức ảnh hưởng sức khỏe.' : 'Di chuột hoặc chọn tỉnh, trạm trên bản đồ để xem mức chất lượng không khí và khuyến nghị sức khỏe.')}</p>
       </div>
     </aside>}
+    </div>
     <div className="live-map-legend">
       <div className="live-source-legend"><span><i className="legend-province" /> Điểm đại diện · API Ninjas</span><span><i className="legend-station" /> Trạm · WAQI</span><span><i style={{ background: PROXY_NO_DATA }} />Chưa có dữ liệu</span><span>Viền đứt: dữ liệu cũ</span></div>
-      {<div className="live-aqi-legend" aria-label="Thang màu AQI chung"><span className="font-medium">AQI</span>{LIVE_AQI_BANDS.map(band => <span key={band.range}><i style={{ backgroundColor: band.background }} />{band.range}</span>)}<details className="live-map-info"><summary>Về dữ liệu</summary><p>Màu thể hiện các khoảng AQI; số liệu và cách tính tùy nguồn. AQI API Ninjas là giá trị tại điểm đại diện địa phương. Cụm trạm hiển thị số địa điểm; — là chưa có dữ liệu.</p></details></div>}
+      {<div className="live-aqi-legend" role="group" aria-label="Thang màu AQI chung"><span className="font-medium">AQI</span>{LIVE_AQI_BANDS.map(band => <span key={band.range}><i style={{ backgroundColor: band.background }} />{band.range} {band.label}</span>)}<details className="live-map-info"><summary>Về dữ liệu</summary><p>Màu thể hiện các khoảng AQI; số liệu và cách tính tùy nguồn. AQI API Ninjas là giá trị tại điểm đại diện địa phương. Cụm trạm hiển thị số địa điểm; — là chưa có dữ liệu.</p></details></div>}
     </div>
-  </section>
+  </MapFrame>
 })

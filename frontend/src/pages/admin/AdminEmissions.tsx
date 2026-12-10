@@ -1,10 +1,8 @@
-import { AccountBar } from '../../auth/AccountBar'
+import { MetricSummary, PageHeader } from '../../components/ui/Workspace'
 import { InitialPageLoading } from '../../components/ui/PageLoading'
 import { useState } from 'react'
-import { AdminNavigation } from './AdminNavigation'
 import { Button } from '../../components/ui/Button'
 import { DataState } from '../../components/ui/DataState'
-import { KpiCard } from '../../features/dashboard/components/KpiCard'
 import { AnalyticsTabs } from '../../features/dashboard/components/AnalyticsTabs'
 import { HorizontalBarChart } from '../../features/analytics/HorizontalBarChart'
 import { useEmissions, type EmissionCatalog, type EmissionOverview, type EmissionPeriod, type EmissionPollutant } from '../../features/emissions/api'
@@ -25,21 +23,21 @@ function Overview({ catalog, pollutant }: { catalog: EmissionCatalog; pollutant:
   const unit = emissionUnit(data?.unit, pollutant)
   const gas = EMISSION_POLLUTANTS[pollutant]
   const comparison = data?.change_percent
-  return <div className="grid gap-4">
+  return <div className="emissions-result grid gap-4">
     <div className="flex flex-wrap items-end gap-4 rounded-card border border-border bg-surface p-4">
       <label className="grid gap-1.5 text-xs font-medium text-secondary">Kỳ tổng hợp<select aria-label="Kỳ tổng hợp" className="filter-select" value={periodType} onChange={event => { setPeriodType(event.target.value as EmissionPeriod); setYear(undefined); setSector('') }}><option value="month">Theo tháng</option><option value="year">Theo năm</option></select></label>
       <label className="grid gap-1.5 text-xs font-medium text-secondary">Năm tổng hợp<select aria-label="Năm tổng hợp" className="filter-select" value={year ?? ''} onChange={event => setYear(Number(event.target.value))}>{years.map(value => <option key={value}>{value}</option>)}</select></label>
-      <p className="text-xs text-muted">Phạm vi: Việt Nam · {periodType === 'year' ? `Số liệu năm gốc ${Math.min(...years)}–${Math.max(...years)}; chọn “Theo tháng” để xem các năm mới hơn.` : 'Các kỳ theo dữ liệu nguồn, độc lập với bộ lọc chất lượng không khí.'}</p>
+      <p className="text-xs text-muted">Phạm vi: Việt Nam · {periodType === 'year' && years.length ? `Số liệu năm gốc ${Math.min(...years)}–${Math.max(...years)}; chọn “Theo tháng” để xem các năm mới hơn.` : 'Các kỳ theo dữ liệu nguồn, độc lập với bộ lọc chất lượng không khí.'}</p>
     </div>
     {error && <p role="alert" className="text-sm text-danger">{error} <Button onClick={retry}>Thử lại</Button></p>}
     <DataState loading={loading} isEmpty={!year || Boolean(data && data.total == null)} emptyMessage="Chưa có số liệu tổng hợp cho lựa chọn này.">
       {data && <>
-        <section className="grid grid-cols-4 gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1" aria-label="Tổng quan phát thải">
-          <KpiCard icon="emission" tone="yellow" label={`Tổng ${gas} trong các kỳ có dữ liệu`} value={emissionNumber(data.total)} detail={`${year} · ${unit}`} />
-          <KpiCard label="So với cùng kỳ năm trước" value={comparison == null ? 'Chưa đủ dữ liệu' : `${comparison > 0 ? '+' : ''}${comparison.toFixed(1)}%`} detail={data.partial ? 'Số liệu chưa đủ kỳ để so sánh' : periodType === 'month' ? `Cùng ${data.periods} tháng có dữ liệu của năm ${year - 1}` : `So với năm ${year - 1}`} />
-          <KpiCard icon="layers" label="Kỳ đã có dữ liệu" value={`${data.periods}/${data.expected_periods} ${periodType === 'month' ? 'tháng' : 'năm'}`} detail={data.partial || data.periods < data.expected_periods ? 'Chưa đại diện cho toàn bộ năm' : 'Đủ các kỳ trong năm'} />
-          <KpiCard label="Ngành có giá trị cao nhất" value={data.sectors[0] ? emissionSectorLabel(data.sectors[0].sector) : 'Chưa có dữ liệu'} detail={data.sectors[0] ? `${emissionNumber(data.sectors[0].quantity)} · ${unit}` : 'Theo các ngành được cung cấp'} />
-        </section>
+        <MetricSummary label="Tổng quan phát thải" metrics={[
+          { label: `Tổng ${gas} trong các kỳ có dữ liệu`, value: emissionNumber(data.total), detail: `${year} · ${unit}` },
+          { label: 'So với cùng kỳ năm trước', value: comparison == null ? '—' : `${comparison > 0 ? '+' : ''}${comparison.toFixed(1)}%`, detail: data.partial ? 'Số liệu chưa đủ kỳ để so sánh' : periodType === 'month' ? `Cùng ${data.periods} tháng có dữ liệu của năm ${year - 1}` : `So với năm ${year - 1}` },
+          { label: 'Kỳ đã có dữ liệu', value: `${data.periods}/${data.expected_periods} ${periodType === 'month' ? 'tháng' : 'năm'}`, detail: data.partial || data.periods < data.expected_periods ? 'Chưa đại diện cho toàn bộ năm' : 'Đủ các kỳ trong năm' },
+          { label: 'Ngành có giá trị cao nhất', value: data.sectors[0] ? emissionSectorLabel(data.sectors[0].sector) : '—', detail: data.sectors[0] ? `${emissionNumber(data.sectors[0].quantity)} · ${unit}` : 'Theo các ngành được cung cấp' },
+        ]} />
         <div className="grid min-w-0 grid-cols-2 items-start gap-4 max-lg:grid-cols-1">
           <EmissionTrend data={data} />
           <HorizontalBarChart compact eyebrow={`Các ngành · năm ${year}`} title={`Cơ cấu phát thải ${gas} theo ngành`} description="Mỗi ngành chỉ được tính ở cấp tổng hợp ngành. Chọn ngành để xem các phân ngành bên dưới." points={data.sectors.map(row => ({ id: row.sector, label: emissionSectorLabel(row.sector), value: row.quantity }))} unit={unit} fileName={`phat-thai-nganh-${pollutant}-${year}`} selectedId={sector} onSelect={point => setSector(current => current === point.id ? '' : point.id)} />
@@ -57,10 +55,9 @@ export default function AdminEmissions() {
   const catalog = useEmissions<EmissionCatalog>('catalog')
   const [pollutant, setPollutant] = useState<EmissionPollutant>('co2')
   const [tab, setTab] = useState('overview')
-  return <main className="mx-auto w-full max-w-[1800px] px-8 pt-6 pb-8 wrap-anywhere max-md:px-4 max-md:pt-4">
+  return <main className="shell-width admin-page wrap-anywhere">
     <InitialPageLoading loading={catalog.loading} />
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-[.7rem] font-semibold tracking-wider text-accent">QUẢN TRỊ · VIỆT NAM</p><h1 className="mt-1 text-xl font-semibold tracking-tight text-heading">Phân tích phát thải</h1></div><div className="flex items-center gap-3"><span className="rounded-full border border-accent-border bg-accent-soft px-3 py-1.5 text-xs text-accent">Nguồn: Climate TRACE</span><AccountBar /></div></header>
-    <AdminNavigation active="emissions" />
+    <PageHeader title="Phân tích phát thải" description="Theo dõi phát thải theo kỳ, ngành và nguồn từ Climate TRACE." />
     {catalog.error && <p role="alert" className="mb-4 text-sm text-danger">{catalog.error} <Button onClick={catalog.retry}>Thử lại</Button></p>}
     <DataState loading={catalog.loading} isEmpty={Boolean(catalog.data && !catalog.data.periods.length)} emptyMessage="Chưa có dữ liệu phát thải được công bố.">
       {catalog.data && <>

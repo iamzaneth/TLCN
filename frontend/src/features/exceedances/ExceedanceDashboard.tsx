@@ -1,4 +1,5 @@
-import { AccountBar } from '../../auth/AccountBar'
+import { DataTable, TableRegion } from '../../components/ui/DataTable'
+import { PageHeader } from '../../components/ui/Workspace'
 import { useEffect, useState } from 'react'
 import { readExceedances } from './api'
 import { QcvnCatalog } from './QcvnCatalog'
@@ -46,12 +47,8 @@ export default function ExceedanceDashboard({ role }: { role: 'admin' | 'expert'
     return () => controller.abort()
   }, [mode, start, end, period, policy, source, pollutant, province, sort, offset, retry])
   function change(fn: () => void) { fn(); setOffset(0); setData(null); setSelected(null); setError('') }
-  return <main className={`mx-auto max-w-[1440px] space-y-6 text-heading ${role === 'admin' ? 'px-4 py-5 sm:px-8 sm:py-7' : 'pb-6'}`}>
-    {role === 'admin' && <nav className="flex flex-wrap items-center gap-4 text-sm" aria-label="Điều hướng phân tích"><a className="text-accent underline" href="/admin">Tổng quan quản lý</a><div className="ml-auto"><AccountBar /></div></nav>}
-    <header className="flex flex-wrap items-baseline justify-between gap-3">
-      <div><h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Đối chiếu QCVN</h1><p className="mt-2 text-sm text-muted sm:text-base">Tra cứu giới hạn nồng độ và kiểm tra dữ liệu có đủ điều kiện đối chiếu.</p></div>
-      <a className="text-sm text-accent underline underline-offset-4" href={`/${role}/exceedances`}>Đối chiếu CAMS lịch sử</a>
-    </header>
+  return <main className={`regulatory-page space-y-4 text-heading ${role === 'admin' ? 'shell-width admin-page' : 'pb-6'}`}>
+    <PageHeader title="Đối chiếu QCVN" description="Tra cứu giới hạn nồng độ và kiểm tra điều kiện đối chiếu." actions={<a className="text-sm text-accent underline underline-offset-4" href={`/${role}/exceedances`}>Đối chiếu CAMS lịch sử</a>} />
     <QcvnCatalog />
     <section className="rounded-xl border border-border bg-surface p-4" aria-label="Bộ lọc phân tích">
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -74,7 +71,7 @@ export default function ExceedanceDashboard({ role }: { role: 'admin' | 'expert'
       <section role="status" className="rounded-xl border border-border bg-surface p-5"><h2 className="font-semibold">{data.message}</h2><p className="mt-2 text-sm text-muted">Chưa đủ dữ liệu để kết luận kết quả có đáp ứng quy chuẩn hay không.</p></section>
       <section className="rounded-xl border border-border bg-surface p-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-semibold">Địa điểm và dữ liệu được xem xét</h2><label className="text-sm">Sắp xếp <select className={control} value={sort} onChange={e => change(() => setSort(e.target.value))}><option value="location">Địa điểm</option><option value="pollutant">Chất ô nhiễm</option><option value="source">Nguồn</option></select></label></div>
         <p className="my-3 text-xs text-muted">Đơn vị gốc có thể khác µg/Nm³ nên chưa thể so sánh trực tiếp với quy chuẩn.</p>
-        <div className="max-h-[32rem] overflow-auto"><table className="w-full min-w-[720px] text-left text-sm"><thead className="sticky top-0 bg-surface"><tr>{['Địa điểm', 'Chất / nguồn', 'Nồng độ gốc', 'Thời điểm', 'Đánh giá'].map(h => <th className="p-3" key={h}>{h}</th>)}</tr></thead><tbody>{data.candidates.map((c, i) => <tr className="border-t border-border" key={`${c.location_id}-${c.pollutant}-${i}`}><td className="p-3"><button className="text-accent underline" onClick={() => setSelected(c)}>{c.location_name}</button></td><td className="p-3">{c.pollutant.toUpperCase()}<br /><span className="text-xs text-muted">{sourceName(c.source)}</span></td><td className="p-3">{c.value == null ? '—' : `${fmt(c.value)} ${c.native_unit ?? ''}`}</td><td className="p-3">{c.observed_at ? clock(c.observed_at) : (c.collected_at ? `Thu thập: ${clock(c.collected_at)}` : 'Không có thời điểm')}</td><td className="p-3">Không đủ dữ liệu đánh giá</td></tr>)}</tbody></table></div>
+        <TableRegion className="max-h-[32rem]" label="Bằng chứng nồng độ"><DataTable className="w-full min-w-[720px] text-left text-sm"><thead className="sticky top-0 bg-surface"><tr>{['Địa điểm', 'Chất / nguồn', 'Nồng độ gốc', 'Thời điểm', 'Đánh giá'].map((h, i) => <th scope="col" data-align={i === 2 ? 'right' : undefined} key={h}>{h}</th>)}</tr></thead><tbody>{data.candidates.map((c, i) => <tr className="border-t border-border" key={`${c.location_id}-${c.pollutant}-${i}`}><td className="p-3"><button className="text-accent underline" onClick={() => setSelected(c)}>{c.location_name}</button></td><td className="p-3">{c.pollutant.toUpperCase()}<br /><span className="text-xs text-muted">{sourceName(c.source)}</span></td><td data-align="right">{c.value == null ? '—' : `${fmt(c.value)} ${c.native_unit ?? ''}`}</td><td className="p-3">{c.observed_at ? clock(c.observed_at) : (c.collected_at ? `Thu thập: ${clock(c.collected_at)}` : 'Không có thời điểm')}</td><td className="p-3">Không đủ dữ liệu đánh giá</td></tr>)}</tbody></DataTable></TableRegion>
         {!data.total && <p className="p-4 text-muted">Không có bản ghi ứng viên trong phạm vi này.</p>}
         <div className="mt-4 flex flex-wrap items-center gap-4 text-sm"><button disabled={!offset} onClick={() => { setData(null); setOffset(Math.max(0, offset - 50)) }}>Trang trước</button><span>{offset + (data.total ? 1 : 0)}–{Math.min(offset + 50, data.total)} / {data.total}</span><button disabled={offset + 50 >= data.total} onClick={() => { setData(null); setOffset(offset + 50) }}>Trang sau</button></div>
       </section>

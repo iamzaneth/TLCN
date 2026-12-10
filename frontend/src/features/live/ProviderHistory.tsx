@@ -1,3 +1,4 @@
+import { DataTable, TableRegion } from '../../components/ui/DataTable'
 import { useEffect, useState } from 'react'
 import { goldRead } from '../dashboard/api/goldApi'
 import { useWorkspaceActive, useWorkspaceRoute } from '../../services/workspaceActivity'
@@ -92,8 +93,8 @@ export function ProviderHistory({ expert = false }: { expert?: boolean }) {
       {invalidRange && <p role="alert" className="my-3 text-xs text-danger">Mốc đến phải sau mốc bắt đầu.</p>}
       {selected && !data && !error && !invalidRange && <p role="status" className="my-3 text-xs text-muted">Đang tải dữ liệu lịch sử…</p>}
       {data && <>
-        <p className="my-2 text-xs text-muted">{data.rows.length} bản ghi{expert && province && province !== 'all' ? ` · lọc tỉnh ${province}` : ''} · Phiên {data.published_timeline_id}</p>{!!data.missing_scopes?.length && <p className="my-2 text-xs text-highlight">Có {data.missing_scopes.length} khoảng chưa công bố trong phạm vi truy vấn; bảng không đại diện độ phủ đầy đủ.</p>}<div className="max-h-72 overflow-auto" tabIndex={0} role="region" aria-label="Lịch sử AQI nhà cung cấp">
-          <table className="live-admin-table">
+        <p className="my-2 text-xs text-muted">{data.rows.length} bản ghi{expert && province && province !== 'all' ? ` · lọc tỉnh ${province}` : ''} · Phiên {data.published_timeline_id}</p>{!!data.missing_scopes?.length && <p className="my-2 text-xs text-highlight">Có {data.missing_scopes.length} khoảng chưa công bố trong phạm vi truy vấn; bảng không đại diện độ phủ đầy đủ.</p>}<TableRegion className="max-h-72" label="Lịch sử AQI nhà cung cấp">
+          <DataTable className="min-w-[760px]">
             <thead>
               <tr>
                 <th>Địa điểm</th>
@@ -107,16 +108,16 @@ export function ProviderHistory({ expert = false }: { expert?: boolean }) {
             </thead>
             <tbody>{data.rows.map((r, i) =>
               <tr key={`${r.series_id}:${r.hour_start_utc}:${i}`}>
-                <td className="max-w-40 truncate" title={r.location_id}>{r.location_id}</td>
+                <td className="max-w-44 wrap-anywhere" title={r.location_id}>{r.location_id}</td>
                 <td>{r.source}</td>
                 <td>{localTime(r.hour_start_utc)}</td>
                 <td>{localTime(r.observation_time)}</td>
                 <td data-align="right">{displayValue(r.provider_aqi)}</td>
                 <td data-align="right">{displayValue(r.sub_index)}</td>
                 <td>{r.provider_aqi_scheme}</td>
-              </tr>)}</tbody>
-          </table>
-        </div>{!data.rows.length && <p className="p-3 text-xs text-muted">Không có dữ liệu trong phạm vi đã chọn.</p>}<div className="mt-2 flex flex-wrap gap-3">{expert && <>
+              </tr>)}{!data.rows.length && <tr><td colSpan={7} data-empty>Không có dữ liệu trong phạm vi đã chọn.</td></tr>}</tbody>
+          </DataTable>
+        </TableRegion><div className="mt-2 flex flex-wrap gap-3">{expert && <>
           <button className="min-h-9 rounded border border-border px-3 text-xs text-accent" onClick={download}>CSV trang hiện tại ({data.rows.length} dòng)</button>
           <button disabled={!previous.length} className="min-h-9 rounded border border-border px-3 text-xs text-accent" onClick={() => { setPaging({ province, cursor: previous.at(-1) ?? '', previous: previous.slice(0, -1) }) }}>Trang trước</button>
         </>}

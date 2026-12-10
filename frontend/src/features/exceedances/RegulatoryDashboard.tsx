@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { AccountBar } from '../../auth/AccountBar'
+import { PageHeader } from '../../components/ui/Workspace'
 import { readExceedances } from './api'
 import { RegulatoryResults, type Period, type RegulatoryAnalysis } from './RegulatoryResults'
 
@@ -37,18 +37,8 @@ export default function RegulatoryDashboard({ role = 'admin' }: { role?: 'admin'
     return () => controller.abort()
   }, [catalogRetry])
 
-  return <main className={`mx-auto max-w-[1440px] space-y-6 text-heading ${role === 'admin' ? 'px-4 py-5 sm:px-8 sm:py-7' : 'pb-6'}`}>
-    {role === 'admin' && <nav className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm" aria-label="Điều hướng phân tích">
-      <a className="text-accent underline underline-offset-4" href="/admin">Tổng quan quản lý</a>
-      <div className="ml-auto"><AccountBar /></div>
-    </nav>}
-    <header className="flex flex-wrap items-baseline justify-between gap-3">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Phân tích vượt QCVN</h1>
-        <p className="mt-2 text-sm text-muted sm:text-base">Đối chiếu tham khảo nồng độ CAMS lịch sử với QCVN 05:2023/BTNMT.</p>
-      </div>
-      <a className="text-sm text-accent underline underline-offset-4" href={role === 'admin' ? '/admin/exceedances/qcvn' : '/expert/standards'}>Bảng giới hạn và nguồn dữ liệu</a>
-    </header>
+  return <main className={`regulatory-page space-y-4 text-heading ${role === 'admin' ? 'shell-width admin-page' : 'pb-6'}`}>
+    <PageHeader title="Phân tích vượt QCVN" description="Đối chiếu tham khảo nồng độ CAMS lịch sử với QCVN 05:2023/BTNMT." actions={<a className="text-sm text-accent underline underline-offset-4" href={role === 'admin' ? '/admin/exceedances/qcvn' : '/expert/standards'}>Bảng giới hạn và nguồn dữ liệu</a>} />
     {catalog ? (catalog.pollutants.length ? <AnalysisPanel catalog={catalog} /> : <p role="status">Chưa có chất ô nhiễm CAMS trong bản công bố.</p>) : catalogError ? <div className="rounded-xl border border-border bg-surface p-5">
       <p role="alert">{catalogError}</p>
       <button className="mt-3 text-accent underline" onClick={() => { setCatalogError(''); setCatalogRetry(n => n + 1) }}>Thử lại</button>
