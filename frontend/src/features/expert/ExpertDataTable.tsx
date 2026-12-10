@@ -1,3 +1,4 @@
+import { DataTable, TableRegion } from '../../components/ui/DataTable'
 import { useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 
@@ -29,15 +30,15 @@ export function ExpertDataTable<T>({ columns, rows, rowKey, caption, empty = 'Kh
   const id = useId(), shown = columns.filter(c => c.visible !== false)
   return <div className="ex-table-region">
     <p className="ex-table-hint" id={`${id}-hint`}>Bảng rộng: cuộn ngang để xem các cột. Có thể dùng phím ← → khi đặt tiêu điểm vào bảng.</p>
-    <div className="ex-scroll ex-table-scroll" role="region" tabIndex={0} aria-labelledby={`${id}-caption`} aria-describedby={`${id}-hint`}>
-      <table className="ex-data-table" style={{ minWidth: shown.reduce((width, c) => width + c.width, 0) }}>
+    <TableRegion className="ex-table-scroll" aria-labelledby={`${id}-caption`} aria-describedby={`${id}-hint`}>
+      <DataTable className="ex-data-table" style={{ minWidth: shown.reduce((width, c) => width + c.width, 0) }}>
         <caption id={`${id}-caption`}>{caption}</caption>
         <colgroup>{shown.map(c => <col key={c.key} style={{ width: c.width }} />)}</colgroup>
-        <thead><tr>{shown.map(c => <th key={c.key} scope="col" data-column={c.key} data-align={c.align ?? 'left'}>{c.tooltip ? <ColumnHelp label={c.label} explanation={c.tooltip} /> : c.label}</th>)}</tr></thead>
+        <thead><tr>{shown.map(c => <th key={c.key} scope="col" data-pinned={c.key === 'name' || undefined} data-column={c.key} data-align={c.align ?? 'left'}>{c.tooltip ? <ColumnHelp label={c.label} explanation={c.tooltip} /> : c.label}</th>)}</tr></thead>
         <tbody>{rows.map(row => <tr key={rowKey(row)}>{shown.map(c => c.rowHeader
-          ? <th key={c.key} scope="row" data-column={c.key} data-align={c.align ?? 'left'}>{c.value(row)}</th>
-          : <td key={c.key} data-column={c.key} data-align={c.align ?? 'left'}>{c.value(row)}</td>)}</tr>)}{!rows.length && <tr><td colSpan={shown.length} className="ex-table-empty">{empty}</td></tr>}</tbody>
-      </table>
-    </div>
+          ? <th key={c.key} scope="row" data-pinned={c.key === 'name' || undefined} data-column={c.key} data-align={c.align ?? 'left'}>{c.value(row)}</th>
+          : <td key={c.key} data-pinned={c.key === 'name' || undefined} data-column={c.key} data-align={c.align ?? 'left'}>{c.value(row)}</td>)}</tr>)}{!rows.length && <tr><td colSpan={shown.length} data-empty>{empty}</td></tr>}</tbody>
+      </DataTable>
+    </TableRegion>
   </div>
 }

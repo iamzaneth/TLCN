@@ -55,7 +55,7 @@ test('one semantic table shares colgroup/header/body, row headers, visibility an
   const html = renderToStaticMarkup(React.createElement(ExpertDataTable, { caption: 'PM2.5 · µg/m³', columns, rows: [series], rowKey: r => r.location }))
   assert.equal((html.match(/<table /g) ?? []).length, 1)
   assert.equal((html.match(/<col /g) ?? []).length, 13)
-  assert.match(html, /scope="row" data-column="name" data-align="left"/)
+  assert.match(html, /scope="row"[^>]* data-column="name" data-align="left"/)
   assert.match(html, /scope="col" data-column="mean" data-align="right"/)
   assert.match(html, /<td data-column="mean" data-align="right">11,000<\/td>/)
   assert.match(html, /role="region" tabindex="0"/)

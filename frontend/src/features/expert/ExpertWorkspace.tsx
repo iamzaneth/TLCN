@@ -1,3 +1,6 @@
+import { chartMarkup } from '../../components/ui/chartExport'
+import { DataTable, TableRegion } from '../../components/ui/DataTable'
+import { PageHeader } from '../../components/ui/Workspace'
 import { useChatContext } from '../../services/chatContext'
 import { ExpertFilters } from './ExpertFilters'
 import { ExpertOverview } from './ExpertOverview'
@@ -109,7 +112,16 @@ export default function ExpertWorkspace() {
     finally { if (request.current === controller) setLoading(false) }
   }
   const csv = () => { if (!result) return; const rows: unknown[][] = [['metadata', JSON.stringify(result.metadata)], ['configuration', JSON.stringify(result.query)], ['limitations', result.limitations.join(' ')], ['location', 'name', 'metric', 'unit', 'month', 'value', 'rolling', 'eligible', 'timezone', 'source', 'timeline', 'method']]; for (const s of all) for (const p of s.points) rows.push([s.location, s.name, s.metric, s.unit, p.date, p.value, p.rolling, s.eligible, result.metadata.timezone, result.metadata.source, result.metadata.timeline, result.metadata.method]); download(`expert-${new Date().toISOString().replaceAll(':', '-')}.csv`, '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n'), 'text/csv;charset=utf-8') }
-  const svg = () => { const sources = Array.from(chart.current?.querySelectorAll('svg') ?? []); const source = sources.find(element => { const panel = element.closest('[hidden]'); return !panel || !chart.current?.contains(panel) }) ?? sources[0]; if (!source || !result) return; const clone = source.cloneNode(true) as SVGElement; clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); const metadata = document.createElementNS('http://www.w3.org/2000/svg', 'metadata'); metadata.textContent = JSON.stringify({ metadata: result.metadata, query: result.query, limitations: result.limitations }); clone.prepend(metadata); download(`expert-${module || 'workspace'}-${Date.now()}.svg`, new XMLSerializer().serializeToString(clone), 'image/svg+xml') }
+  const svg = () => {
+    const sources = Array.from(chart.current?.querySelectorAll('svg') ?? [])
+    const source = sources.find(element => {
+      const panel = element.closest('[hidden]')
+      return !panel || !chart.current?.contains(panel)
+    }) ?? sources[0]
+    if (!source || !result) return
+    const markup = chartMarkup(source, { metadata: result.metadata, query: result.query, limitations: result.limitations })
+    download(`expert-${module || 'workspace'}-${Date.now()}.svg`, markup, 'image/svg+xml')
+  }
   const records = useMemo(() => series.flatMap(s => s.points.map(p => ({ ...p, series: s }))).sort((a, b) => { const delta = sort === 'date' ? a.date.localeCompare(b.date) : sort === 'name' ? a.series.name.localeCompare(b.series.name, 'vi') : a.value === null ? b.value === null ? 0 : 1 : b.value === null ? -1 : a.value - b.value; return descending ? -delta : delta }), [series, sort, descending])
   if (!current) return <main className="ex-workspace">
     <h1>Không tìm thấy module chuyên gia</h1>
@@ -117,14 +129,7 @@ export default function ExpertWorkspace() {
   </main>
   return <ExpertShell active={module}>
     <main className="ex-analysis">
-      <div className="ex-title">
-        <div>
-          <p className="ex-eyebrow">EXPERT WORKSPACE / {module ? current[1].toLocaleUpperCase('vi-VN') : 'TỔNG QUAN'}</p>
-          <h1>{module ? current[1] : 'Tổng quan chuyên gia'}</h1>
-          <p>{current[3]}</p>
-        </div>
-        <button type="button" onClick={() => document.getElementById('expert-filters')?.scrollIntoView({ behavior: 'smooth' })}>Cấu hình phân tích ↓</button>
-      </div>
+      <PageHeader title={module ? current[1] : 'Tổng quan chuyên gia'} description={current[3]} />
       {!module && catalog && <>{result && <button className="ex-overview-toggle" type="button" aria-expanded={showOverview} aria-controls="expert-overview-context" onClick={() => setShowOverview(!showOverview)}>Danh mục & phân tích nhanh {showOverview ? '−' : '+'}</button>}<div id="expert-overview-context" hidden={!!result && !showOverview}><ExpertOverview catalog={catalog} /></div></>}
       {new URLSearchParams(search).get('from_history') === '1' && <p className="ex-notice">Đã chuyển bộ lọc lịch sử CAMS sang phân tích tháng. Khoảng tra cứu được mở rộng ra đầy đủ các tháng liên quan; đây là cấu hình chờ áp dụng, không phải kết quả giờ/ngày. Nếu tra cứu toàn quốc, hãy chọn 1–8 tỉnh để phân tích. Chọn thêm biến nếu cần và bấm “Phân tích dữ liệu”.</p>}
       {error && <div className="ex-error" role="alert">
@@ -143,24 +148,29 @@ export default function ExpertWorkspace() {
             <p className="ex-eyebrow">KẾT QUẢ ĐÃ ÁP DỤNG</p>
             <strong>{monthLabel(result.query.start.slice(0, 7))} – {monthLabel(result.query.end.slice(0, 7))} · {result.query.locations.length} tỉnh · {result.query.metrics.length} biến</strong>
           </div>
-          <div className="ex-actions">
+        </section>
+        {notice && <p className="ex-notice" role="status">{notice}</p>}
+        <div className="ex-result-tools">
+          <label>Biến hiển thị<select value={metric} onChange={e => { setDisplayMetric(e.target.value); setPage(0) }}>{result.query.metrics.map(m =>
+            <option key={m} value={m}>{label(m)} · {result.metadata.metrics[m].unit}</option>)}</select>
+          </label>
+          <details className="ex-export-group">
+            <summary>Xuất và chia sẻ</summary>
+            <div className="ex-actions">
             <button disabled={loading} onClick={csv}>CSV toàn bộ ({all.reduce((n, s) => n + s.points.length, 0)} dòng)</button>
             <button disabled={loading} onClick={() => download(`expert-config-${Date.now()}.json`, JSON.stringify({ query: result.query, metadata: result.metadata, limitations: result.limitations }, null, 2), 'application/json')}>Cấu hình JSON</button>
             <button onClick={() => { if (!navigator.clipboard) { setNotice('Trình duyệt không hỗ trợ sao chép. Có thể sao chép URL trên thanh địa chỉ.'); return } void navigator.clipboard.writeText(location.origin + location.pathname + configSearch(result.query)).then(() => setNotice('Đã sao chép liên kết cấu hình. Người nhận cần quyền Expert để xem.')).catch(() => setNotice('Không sao chép được. Hãy sao chép URL trên thanh địa chỉ.')) }}>Chia sẻ cấu hình</button>
-          </div>
-        </section>
-        {notice && <p className="ex-notice" role="status">{notice}</p>}
-        <div className="ex-kpis">{[['Chuỗi có dữ liệu', `${all.filter(s => s.statistics.n > 0).length} / ${all.length}`], ['Đạt điều kiện độ phủ', `${all.filter(s => s.eligible).length} / ${all.length}`], ['Mẫu tỉnh–tháng hợp lệ', all.reduce((n, s) => n + s.statistics.n, 0).toLocaleString('vi-VN')], ['Ngưỡng đã áp dụng', `${Math.round(result.query.min_coverage * 100)}%`]].map(([k, v]) =>
-          <article key={k}>
-            <p>{k}</p>
-            <strong>{v}</strong>
-          </article>)}</div>
-        <p className="ex-result-context">{result.metadata.source} · {result.metadata.cadence} · {result.metadata.timezone} · {series[0]?.unit} · <strong>{all.some(s => !s.eligible) ? 'Có chuỗi chưa đủ điều kiện độ phủ/mẫu. ' : ''}</strong>{result.limitations.join(' ')}</p>
-            <div className="ex-actions ex-result-tools">
-              <label>Biến hiển thị<select value={metric} onChange={e => { setDisplayMetric(e.target.value); setPage(0) }}>{result.query.metrics.map(m =>
-                <option key={m} value={m}>{label(m)} · {result.metadata.metrics[m].unit}</option>)}</select>
-              </label>{['', 'timeseries', 'distribution', 'correlation', 'spatial'].includes(module) && <button onClick={svg}>{module === 'distribution' ? 'SVG Box Plot' : 'Xuất SVG chính'}</button>}</div>
-        <ExpertTabs label="Kết quả phân tích" value={resultTab} onChange={setResultTab} items={[{ key: 'visual', label: 'Trực quan hóa', content: <section className="ex-panel">
+              {['', 'timeseries', 'distribution', 'correlation', 'spatial'].includes(module) && <button onClick={svg}>{module === 'distribution' ? 'SVG Box Plot' : 'Xuất SVG chính'}</button>}
+            </div>
+          </details>
+        </div>
+        <details className="ex-run-details">
+          <summary>Độ phủ và nguồn · {result.metadata.source} · {result.metadata.timezone}</summary>
+          <dl className="ex-run-summary">{[['Chuỗi có dữ liệu', `${all.filter(s => s.statistics.n > 0).length} / ${all.length}`], ['Đạt điều kiện độ phủ', `${all.filter(s => s.eligible).length} / ${all.length}`], ['Mẫu tỉnh–tháng hợp lệ', all.reduce((n, s) => n + s.statistics.n, 0).toLocaleString('vi-VN')], ['Ngưỡng đã áp dụng', `${Math.round(result.query.min_coverage * 100)}%`]].map(([k, v]) =>
+          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <p className="ex-result-context">{result.metadata.source} · {result.metadata.cadence} · {result.metadata.timezone} · {series[0]?.unit} · <strong>{all.some(s => !s.eligible) ? 'Có chuỗi chưa đủ điều kiện độ phủ/mẫu. ' : ''}</strong>{result.limitations.join(' ')}</p>
+        </details>
+        <ExpertTabs label="Kết quả phân tích" value={resultTab} onChange={setResultTab} items={[{ key: 'visual', label: 'Trực quan hóa', content: <section className="ex-panel ex-analysis-canvas" data-analysis={module || 'timeseries'}>
           <div className="ex-section-heading">
             <div>
               <h2>{module === 'correlation' ? 'Mối liên hệ trong các cặp tháng' : module === 'spatial' ? 'Biến động giữa hai năm' : module === 'availability' ? 'Khả dụng theo tỉnh và tháng' : module === 'seasonality' ? 'Chu kỳ theo tháng qua các năm' : module === 'distribution' ? 'Phân bố giá trị tổng hợp tháng' : 'Diễn biến theo thời gian'}</h2>
@@ -181,8 +191,8 @@ export default function ExpertWorkspace() {
               {correlationLoading && <p role="status" className="ex-notice">Đang tính tương quan cho các chuỗi đã áp dụng…</p>}
               {correlationError && <div role="alert" className="ex-error"><p>{correlationError}</p><button onClick={() => setCorrelationAttempt(n => n + 1)}>Thử tải tương quan lại</button></div>}
               <div className="ex-chart-toolbar"><label>Hệ số<select aria-label="Hệ số" value={method} onChange={e => setMethod(e.target.value as typeof method)}><option value="pearson">Pearson r</option><option value="spearman">Spearman ρ</option></select></label><span>Ngưỡng ≥ {result.query.min_pairs} cặp tháng hợp lệ</span></div><div className="ex-correlation-layout"><div><CorrelationMatrix result={result} onSelect={setSelectedPair} method={method} selected={pair ? `${pair.location}:${pair.x}:${pair.y}` : ''} />
-              <details className="ex-pair-details"><summary>Bảng hệ số & điều kiện · {pairs.length} cặp</summary><div className="ex-scroll" tabIndex={0} role="region" aria-label="Hệ số tương quan">
-                <table>
+              <details className="ex-pair-details"><summary>Bảng hệ số & điều kiện · {pairs.length} cặp</summary><TableRegion className="ex-scroll" label="Hệ số tương quan">
+                <DataTable>
                   <caption>Ma trận theo cặp biến, tách theo tỉnh · bấm một cặp để xem scatter</caption>
                   <thead>
                     <tr>
@@ -200,13 +210,13 @@ export default function ExpertWorkspace() {
                       <td data-align="left">
                         <button onClick={() => setSelectedPair(`${p.location}:${p.x}:${p.y}`)}>{label(p.x)} × {label(p.y)}</button>
                       </td>
-                      <td>{p.n}</td>
-                      <td>{statisticalNumber(p.pearson)}</td>
-                      <td>{statisticalNumber(p.spearman)}</td>
+                      <td data-align="right">{p.n}</td>
+                      <td data-align="right">{statisticalNumber(p.pearson)}</td>
+                      <td data-align="right">{statisticalNumber(p.spearman)}</td>
                       <td data-align="left">{p.reason ?? 'Đủ điều kiện'}</td>
                     </tr>)}</tbody>
-                </table>
-              </div></details></div><div>{!pairs.length && !correlationLoading && !correlationError && <p className="ex-empty">Chọn ít nhất hai biến để ghép cặp.</p>}
+                </DataTable>
+              </TableRegion></details></div><div>{!pairs.length && !correlationLoading && !correlationError && <p className="ex-empty">Chọn ít nhất hai biến để ghép cặp.</p>}
               {pair && <a className="ex-context-link" href={'/expert/timeseries' + configSearch({ ...result.query, locations: [pair.location], metrics: [pair.x, pair.y] })}>Chuỗi thời gian cặp biến này →</a>}{pair && <h3>{catalog?.locations.find(p => p.code === pair.location)?.name} · X: {label(pair.x)} ({result.metadata.metrics[pair.x].unit}) · Y: {label(pair.y)} ({result.metadata.metrics[pair.y].unit}) · n={pair.n}</h3>}<Scatter key={pair ? `${pair.location}:${pair.x}:${pair.y}` : 'empty'} pair={pair} units={result.metadata.metrics} />{pair && <p className="ex-note">{method === 'pearson' ? 'Pearson r' : 'Spearman ρ'}: {num(pair[method])} · n={pair.n} · {pair.reason ?? 'Đủ điều kiện'}</p>}
               </div></div><p className="ex-note">Ghép chính xác cùng tỉnh và tháng, loại cặp thiếu. Tương quan không chứng minh quan hệ nhân quả; mùa vụ có thể ảnh hưởng hệ số.</p>
             </>}</div>
@@ -248,8 +258,7 @@ export default function ExpertWorkspace() {
           </dl>{result.limitations.map(x =>
             <p key={x}>{x}</p>)}</section> }]} />
       </>}
-      <footer className="ex-footer">CLKK / Expert Analytics <span>Dữ liệu mô hình · Minh bạch nguồn · Có thể kiểm chứng</span>
-      </footer>
+
     </main>
   </ExpertShell>
 }

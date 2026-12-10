@@ -1,4 +1,4 @@
-import { AccountBar } from '../../auth/AccountBar'
+import { Brand, WorkspaceAccount } from '../../components/ui/Workspace'
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { expertNavigation } from './navigation'
 import { useWorkspaceSearch } from '../../services/workspaceActivity'
@@ -7,9 +7,9 @@ import './expert.css'
 import './expertNavigation.css'
 
 const groups = [
-  {label:'Dữ liệu',items:[{slug:'live',label:'Live / Streaming'},{slug:'history',label:'Lịch sử'}]},
-  {label:'Phân tích',items:[{slug:'timeseries',label:'Chuỗi thời gian'},{slug:'distribution',label:'Phân bố'},{slug:'seasonality',label:'Mùa vụ'},{slug:'correlation',label:'Tương quan'},{slug:'spatial',label:'Không gian'},{slug:'exceedances',label:'Vượt ngưỡng'}]},
-  {label:'Chất lượng & phương pháp',items:[{slug:'availability',label:'Độ phủ dữ liệu'},{slug:'standards',label:'Điều kiện QCVN'}]},
+  {label:'Tra cứu',items:[{slug:'live',label:'Live / Streaming'},{slug:'history',label:'Lịch sử'}]},
+  {label:'Phân tích',items:[{slug:'timeseries',label:'Chuỗi thời gian'},{slug:'distribution',label:'Phân bố'},{slug:'seasonality',label:'Mùa vụ'},{slug:'correlation',label:'Tương quan'},{slug:'spatial',label:'Không gian'}]},
+  {label:'Kiểm tra dữ liệu',items:[{slug:'availability',label:'Độ phủ dữ liệu'},{slug:'exceedances',label:'Vượt ngưỡng'},{slug:'standards',label:'Điều kiện QCVN'}]},
 ]
 export function ExpertShell({ active, children }: { active: string; children: ReactNode }) {
   const search = useWorkspaceSearch()
@@ -55,9 +55,9 @@ export function ExpertShell({ active, children }: { active: string; children: Re
   return <div className="ex-workspace" data-collapsed={collapsed}>
     <a className="ex-skip" href={`#${contentId}`}>Đến nội dung phân tích</a>
     <header className="ex-header" inert={open}>
-      <a href="/" className="ex-brand">CLKK<span>CHẤT LƯỢNG KHÔNG KHÍ VIỆT NAM</span></a>
-      <div className="ex-header-context"><button className="ex-collapse-sidebar" type="button" aria-controls={panelId} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'} aria-expanded={!collapsed} onClick={collapse}><ExpertNavIcon name="menu" /></button><span>Expert Analytics <b>/ {current}</b></span></div>
-      <AccountBar />
+      <Brand section="Chuyên gia" />
+      <div className="ex-header-context"><button className="ex-collapse-sidebar" type="button" aria-controls={panelId} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'} aria-expanded={!collapsed} onClick={collapse}><ExpertNavIcon name="menu" /></button><span>{group?.label ?? 'Chuyên gia'} <b>/ {current}</b></span></div>
+      <WorkspaceAccount />
     </header>
     <div className="ex-mobile-navigation" inert={open}>
       <button ref={trigger} type="button" aria-label="Mở menu chuyên gia" aria-controls={panelId} aria-expanded={open} onClick={()=>setOpen(true)}><ExpertNavIcon name="menu"/><span>Menu</span></button>
@@ -66,12 +66,12 @@ export function ExpertShell({ active, children }: { active: string; children: Re
     {open&&<div className="ex-navigation-backdrop" aria-hidden="true" onClick={()=>setOpen(false)}/>}
     <div className="ex-layout">
       <aside id={panelId} ref={panel} className="ex-sidebar" data-open={open} role={open?'dialog':undefined} aria-modal={open?true:undefined} aria-label="Điều hướng chuyên gia">
-        <div className="ex-navigation-heading"><div><p>KHÔNG GIAN CHUYÊN GIA</p><strong>Khám phá không khí</strong></div><button type="button" data-close-navigation aria-label="Đóng menu chuyên gia" onClick={()=>setOpen(false)}><ExpertNavIcon name="close"/></button></div>
+        <div className="ex-navigation-heading"><strong>Điều hướng phân tích</strong><button type="button" data-close-navigation aria-label="Đóng menu chuyên gia" onClick={()=>setOpen(false)}><ExpertNavIcon name="close"/></button></div>
         <nav aria-label="Chuyên gia">
           <a data-route-resume className="ex-nav-overview" href={expertNavigation('',search)} title="Tổng quan" aria-label="Tổng quan" aria-current={selected===''?'page':undefined} onClick={navigate}><ExpertNavIcon name="overview"/><span>Tổng quan</span></a>
-          {groups.map((group,index)=><section className="ex-nav-group" key={group.label} aria-labelledby={`${panelId}-group-${index}`}><h2 id={`${panelId}-group-${index}`}>{group.label}</h2><ul>{group.items.map(item=><li key={item.slug}><a data-route-resume href={expertNavigation(item.slug,search)} title={item.label} aria-label={item.label} aria-current={selected===item.slug?'page':undefined} onClick={navigate}><ExpertNavIcon name={item.slug}/><span>{item.label}</span>{selected===item.slug&&<i aria-hidden="true"/>}</a></li>)}</ul></section>)}
+          {groups.map((group,index)=><section className="ex-nav-group" key={group.label} aria-labelledby={`${panelId}-group-${index}`}><h2 id={`${panelId}-group-${index}`}>{group.label}</h2><ul>{group.items.map(item=><li key={item.slug}><a data-route-resume href={expertNavigation(item.slug,search)} title={item.label} aria-label={item.label} aria-current={selected===item.slug?'page':undefined} onClick={navigate}><ExpertNavIcon name={item.slug}/><span>{item.label}</span></a></li>)}</ul></section>)}
         </nav>
-        <div className="ex-navigation-footer"><ExpertNavIcon name="availability"/><p><strong>Phân tích có căn cứ</strong><span>Kiểm tra nguồn và độ phủ trước khi sử dụng kết quả.</span></p></div>
+
       </aside>
       <div id={contentId} className="ex-main" tabIndex={-1} inert={open}>{children}</div>
     </div>
