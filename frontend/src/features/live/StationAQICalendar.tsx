@@ -66,7 +66,7 @@ export function StationAQICalendar({ stationName, nativeStation, nativeReleaseId
           const date = `${selectedYear}-${String(month).padStart(2, '0')}-${String(index + 1).padStart(2, '0')}`
           const value = byDate.get(date)
           const level = aqiLevel(value)
-          return <span key={date} title={`${date} · AQI ${value ?? 'Chưa có dữ liệu'}`} className="flex min-h-8 items-center justify-center rounded border border-border text-xs tabular-nums" style={level ? { backgroundColor: level.color, color: level.foreground } : undefined}>{index + 1}</span>
+          return <span key={date} title={`${date} · AQI ${level ? `${value} · ${level.label}` : 'Chưa có dữ liệu'}`} className="flex min-h-8 items-center justify-center rounded border border-border text-xs tabular-nums" style={level ? { backgroundColor: level.color, color: level.foreground } : undefined}>{index + 1}</span>
         })}
       </div></div>
     })}</div>

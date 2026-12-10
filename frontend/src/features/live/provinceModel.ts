@@ -1,9 +1,9 @@
 import type { LiveLocation } from './types'
 import { markerPosition } from './model'
 import { currentFreshness, sourceInstant } from './relativeTime'
-import { liveAqiColor } from './aqiColors'
+import { liveAqiColor, MISSING_AQI_COLOR } from './aqiColors'
 
-export const PROXY_NO_DATA = '#e7ecea'
+export const PROXY_NO_DATA = MISSING_AQI_COLOR.background
 /** Shared display bands only; keep provider values and methodology unchanged. */
 export function proxyAqiColor(value: number | null | undefined): string {
   return liveAqiColor(value)?.background ?? PROXY_NO_DATA

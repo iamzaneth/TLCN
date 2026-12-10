@@ -109,9 +109,8 @@ export function ProvinceHistoryPanel({ province, locations }: { province: Explor
         {proxy ? <>
           <p className="mt-2 text-xs text-muted">{locationHeading(proxy)} · {sourceLabels[proxy.source]}</p>
           <div className="my-3 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
-            <p className="text-xs text-secondary"></p><strong className="rounded-lg px-4 py-2 text-2xl" style={{ backgroundColor: current.background, color: current.foreground }}>{displayValue(proxy.overall_aqi)}</strong>
+            <p className="text-xs text-secondary">AQI · {'label' in current ? current.label : 'Chưa có dữ liệu'}</p><strong className="rounded-lg px-4 py-2 text-2xl" style={{ backgroundColor: current.background, color: current.foreground }}>{displayValue(proxy.overall_aqi)}</strong>
           </div>
-          <p className="text-xs text-muted"></p>
           <div className="mt-2 text-xs text-secondary"><SourceAge location={proxy} quality /></div>
           <p className="mt-2 text-xs text-muted">Quan trắc: {localTime(proxy.observed_at_utc)} · cập nhật: {localTime(proxy.collected_at_utc)}</p>
           {proxy.dominant_pollutant && <p className="mt-2 text-xs text-secondary">Chất ô nhiễm chính theo nguồn: {proxy.dominant_pollutant.toUpperCase()}</p>}
