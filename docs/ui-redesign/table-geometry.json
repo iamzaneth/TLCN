@@ -1,0 +1,135 @@
+{
+  "widths": [
+    1920,
+    1440,
+    1366,
+    1280,
+    1024,
+    768,
+    390,
+    360
+  ],
+  "measurements": [
+    {
+      "region": "Bảng chất ô nhiễm",
+      "checks": 24,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bảng chất ô nhiễm",
+      "checks": 24,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bảng chất ô nhiễm",
+      "checks": 36,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bảng chất ô nhiễm",
+      "checks": 36,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Đơn vị và chất lượng chỉ số",
+      "checks": 114,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Số ngày vượt ngưỡng do nguồn cung cấp",
+      "checks": 6,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Xếp hạng tỉnh theo PM2.5",
+      "checks": 24,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Tỉnh chưa đủ điều kiện",
+      "checks": 8,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Địa điểm và chẩn đoán vị trí",
+      "checks": 910,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bảng trong câu trả lời",
+      "checks": 4,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bảng nguồn phát thải",
+      "checks": 200,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bảng nguồn phát thải",
+      "checks": 200,
+      "max_error": 0,
+      "scrollable": true
+    },
+    {
+      "region": "Bảng các đợt vượt ngưỡng",
+      "checks": 14,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bảng các đợt vượt ngưỡng",
+      "checks": 12,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bảng các đợt vượt ngưỡng",
+      "checks": 12,
+      "max_error": 0,
+      "scrollable": true
+    },
+    {
+      "region": "Bảng giới hạn QCVN",
+      "checks": 24,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bằng chứng nồng độ",
+      "checks": 20,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Bảng giới hạn QCVN",
+      "checks": 0,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Chi tiết dữ liệu theo tỉnh, thành phố",
+      "checks": 300,
+      "max_error": 0,
+      "scrollable": false
+    },
+    {
+      "region": "Chi tiết dữ liệu theo tỉnh, thành phố",
+      "checks": 300,
+      "max_error": 0,
+      "scrollable": true
+    }
+  ],
+  "page_errors": []
+}

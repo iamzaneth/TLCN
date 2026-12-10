@@ -1,0 +1,338 @@
+[
+  {
+    "width": 1920,
+    "module": "timeseries",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1920,
+    "module": "distribution",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1920,
+    "module": "seasonality",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1920,
+    "module": "correlation",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1920,
+    "module": "spatial",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1920,
+    "module": "availability",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1440,
+    "module": "timeseries",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1440,
+    "module": "distribution",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1440,
+    "module": "seasonality",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1440,
+    "module": "correlation",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1440,
+    "module": "spatial",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1440,
+    "module": "availability",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1366,
+    "module": "timeseries",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1366,
+    "module": "distribution",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1366,
+    "module": "seasonality",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1366,
+    "module": "correlation",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1366,
+    "module": "spatial",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1366,
+    "module": "availability",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1280,
+    "module": "timeseries",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1280,
+    "module": "distribution",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1280,
+    "module": "seasonality",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1280,
+    "module": "correlation",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1280,
+    "module": "spatial",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1280,
+    "module": "availability",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 1024,
+    "module": "timeseries",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1024,
+    "module": "distribution",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1024,
+    "module": "seasonality",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1024,
+    "module": "correlation",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1024,
+    "module": "spatial",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 1024,
+    "module": "availability",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 768,
+    "module": "timeseries",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 768,
+    "module": "distribution",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 768,
+    "module": "seasonality",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 768,
+    "module": "correlation",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 768,
+    "module": "spatial",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 768,
+    "module": "availability",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0.0
+  },
+  {
+    "width": 390,
+    "module": "timeseries",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 390,
+    "module": "distribution",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 390,
+    "module": "seasonality",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 390,
+    "module": "correlation",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 390,
+    "module": "spatial",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 390,
+    "module": "availability",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 360,
+    "module": "timeseries",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 360,
+    "module": "distribution",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 360,
+    "module": "seasonality",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 360,
+    "module": "correlation",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 360,
+    "module": "spatial",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  },
+  {
+    "width": 360,
+    "module": "availability",
+    "overflow": false,
+    "alignment": true,
+    "max_alignment_error_px": 0
+  }
+]

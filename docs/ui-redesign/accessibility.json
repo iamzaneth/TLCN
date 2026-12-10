@@ -1,0 +1,260 @@
+[
+  {
+    "page": "public-map",
+    "width": 1440,
+    "violations": [],
+    "incomplete": [
+      {
+        "rule": "color-contrast",
+        "nodes": [
+          [
+            ".monitor-map-heading > h2"
+          ],
+          [
+            "a[target=\"_blank\"]"
+          ],
+          [
+            ".live-source-legend > span:nth-child(1)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(2)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(3)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(4)"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "page": "public-map",
+    "width": 390,
+    "violations": [],
+    "incomplete": [
+      {
+        "rule": "color-contrast",
+        "nodes": [
+          [
+            ".monitor-map-heading > h2"
+          ],
+          [
+            "a[target=\"_blank\"]"
+          ],
+          [
+            ".live-source-legend > span:nth-child(1)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(2)"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "page": "login",
+    "width": 390,
+    "violations": [],
+    "incomplete": []
+  },
+  {
+    "page": "expert-timeseries",
+    "width": 1440,
+    "violations": [],
+    "incomplete": [
+      {
+        "rule": "color-contrast",
+        "nodes": [
+          [
+            "button[aria-label=\"Chọn tỉnh\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "button[aria-label=\"Chọn biến\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "text[y=\"34\"]"
+          ],
+          [
+            "text[y=\"93\"]"
+          ],
+          [
+            "text[y=\"152\"]"
+          ],
+          [
+            "text[y=\"211\"]"
+          ],
+          [
+            "text[y=\"270\"]"
+          ],
+          [
+            "text[text-anchor=\"start\"]"
+          ],
+          [
+            "text[x=\"280.7391304347826\"]"
+          ],
+          [
+            "text[x=\"454.1304347826087\"]"
+          ],
+          [
+            "text[x=\"670.8695652173914\"]"
+          ],
+          [
+            "text[x=\"844.2608695652174\"]"
+          ],
+          [
+            "text[x=\"1061\"]"
+          ],
+          [
+            "button[aria-label=\"Tháng trước\"]"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "page": "expert-statistics",
+    "width": 390,
+    "violations": [],
+    "incomplete": [
+      {
+        "rule": "color-contrast",
+        "nodes": [
+          [
+            "#_r_7_-caption"
+          ],
+          [
+            "div[aria-labelledby=\"_r_7_-caption\"] > table > thead > tr > th[data-column=\"count\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "th[data-column=\"coverage\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "div[aria-labelledby=\"_r_7_-caption\"] > table > thead > tr > th[data-column=\"mean\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "div[aria-labelledby=\"_r_7_-caption\"] > table > thead > tr > th[data-column=\"median\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "div[aria-labelledby=\"_r_7_-caption\"] > table > thead > tr > th[data-column=\"std\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "th[data-column=\"p25\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "th[data-column=\"p75\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "th[data-column=\"p90\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "th[data-column=\"p95\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "div[aria-labelledby=\"_r_7_-caption\"] > table > thead > tr > th[data-column=\"minimum\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ],
+          [
+            "div[aria-labelledby=\"_r_7_-caption\"] > table > thead > tr > th[data-column=\"maximum\"][scope=\"col\"] > .ex-column-help[type=\"button\"] > span[aria-hidden=\"true\"]"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "page": "admin-operations",
+    "width": 1440,
+    "violations": [],
+    "incomplete": [
+      {
+        "rule": "color-contrast",
+        "nodes": [
+          [
+            ".live-provider-ages > span:nth-child(1) > strong"
+          ],
+          [
+            "span:nth-child(1) > .live-source-age[data-status=\"fresh\"] > span"
+          ],
+          [
+            "span:nth-child(1) > .live-source-age[data-status=\"fresh\"] > span > time[datetime=\"2026-12-10T14:00:16.112000Z\"][title=\"21:00 10/12/2026\"]"
+          ],
+          [
+            "span:nth-child(2) > strong"
+          ],
+          [
+            "span:nth-child(2) > .live-source-age[data-status=\"fresh\"] > span"
+          ],
+          [
+            "span:nth-child(2) > .live-source-age[data-status=\"fresh\"] > span > time[datetime=\"2026-12-10T13:53:50Z\"][title=\"20:53 10/12/2026\"]"
+          ],
+          [
+            "a[target=\"_blank\"]"
+          ],
+          [
+            ".live-source-legend > span:nth-child(1)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(2)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(3)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(4)"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "page": "admin-operations",
+    "width": 390,
+    "violations": [],
+    "incomplete": [
+      {
+        "rule": "color-contrast",
+        "nodes": [
+          [
+            ".live-provider-ages > span:nth-child(1) > strong"
+          ],
+          [
+            "span:nth-child(1) > .live-source-age[data-status=\"fresh\"] > span"
+          ],
+          [
+            "span:nth-child(1) > .live-source-age[data-status=\"fresh\"] > span > time[datetime=\"2026-12-10T14:00:16.112000Z\"][title=\"21:00 10/12/2026\"]"
+          ],
+          [
+            "span:nth-child(2) > strong"
+          ],
+          [
+            "span:nth-child(2) > .live-source-age[data-status=\"fresh\"] > span"
+          ],
+          [
+            "span:nth-child(2) > .live-source-age[data-status=\"fresh\"] > span > time[datetime=\"2026-12-10T13:53:50Z\"][title=\"20:53 10/12/2026\"]"
+          ],
+          [
+            "a[target=\"_blank\"]"
+          ],
+          [
+            ".live-source-legend > span:nth-child(1)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(2)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(3)"
+          ],
+          [
+            ".live-source-legend > span:nth-child(4)"
+          ]
+        ]
+      }
+    ]
+  },
+  {
+    "page": "admin-qcvn",
+    "width": 390,
+    "violations": [],
+    "incomplete": []
+  }
+]
