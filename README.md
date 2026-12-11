@@ -10,6 +10,8 @@ Tài liệu dự án trong `docs/`:
 - [Luồng xử lý](docs/PIPELINE.md): hai DAG, publication và đường đọc dữ liệu.
 - [Chạy từ đầu](docs/RUN_FROM_SCRATCH.md): cấu hình, bootstrap và xử lý Landing/API.
 - [Chạy dashboard](docs/RUN_DASHBOARD.md): API, frontend, Auth/Live và kiểm tra kết nối.
+- [Migration bố cục Gold](scripts/README.md#migration-bố-cục-gold): kiểm tra và cập nhật Lakehouse đang chạy sau khi kéo nhánh mới.
+- [Kết quả tối ưu hiệu năng](docs/PERFORMANCE_OPTIMIZATION.md): benchmark, lần triển khai Gold và dữ liệu phục vụ rollback.
 
 Giữ nguồn Landing và các checkpoint/checksum vận hành còn lại trong `data/checkpoints/` khi reset Docker. Raw API
 WAQI/Ninjas không được giữ trong Landing; dữ liệu API nạp qua Supabase sau đó.

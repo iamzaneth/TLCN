@@ -147,9 +147,12 @@ def main():
     p.add_argument('--validate-only',action='store_true',help='Validate a complete staged build without activation')
     p.add_argument('--verify-current',action='store_true',help='Validate the active dimensional publication')
     p.add_argument('--optimize-metric-layout', action='store_true', help='Rewrite the three verified serving facts by calendar month and grain')
+    p.add_argument('--expected-publication', help='Abort metric maintenance if the active publication changed since preflight')
     args=p.parse_args();kinds=args.sources.split(',')
     if args.optimize_metric_layout and (args.build_id or args.activate_build or args.restore or args.verify_current or args.validate_only):
         p.error('Metric maintenance requires its own writer lease')
+    if args.expected_publication and not args.optimize_metric_layout:
+        p.error('--expected-publication requires --optimize-metric-layout')
     if args.legacy_silver and 'providers' in kinds and args.provider_source=='all':
         raise ValueError('Legacy provider requires one explicit source')
     if args.legacy_silver and not args.build_id:
@@ -180,7 +183,10 @@ def main():
         spark=spark_session()
         try:
             from core import staged
-            spark.sparkContext.setLogLevel('WARN');bootstrap(spark)
+            spark.sparkContext.setLogLevel('WARN')
+            if args.expected_publication and (current(spark) or {}).get('publication_id') != args.expected_publication:
+                raise ValueError('Active publication changed since migration preflight')
+            bootstrap(spark)
             if args.activate_build:
                 if len(args.activate_build)!=64 or any(c not in '0123456789abcdef' for c in args.activate_build):raise ValueError('Invalid build identity')
                 completed=spark.table(table('publication')).where("operation='activate:"+args.activate_build+"'").limit(1).collect()

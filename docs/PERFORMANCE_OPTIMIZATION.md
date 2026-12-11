@@ -223,7 +223,8 @@ Deploy the API and frontend using the regular services. Existing publications ke
 New pollutant measurement, environmental measurement and pollutant IAQI facts use the month-and-grain partition spec. On an existing installation, first rehearse under a disposable catalog. Check available object storage headroom for a second set of data files alongside the active and rollback snapshots. Run the following through the existing CLI writer lease in a maintenance window.
 
 ```sh
-python3 scripts/lakehouse_ops.py process -- --optimize-metric-layout
+python3 scripts/migrate_gold_layout.py --check
+python3 scripts/migrate_gold_layout.py --apply
 ```
 
 Record the previous publication ID. The job recovers the active working heads, evolves each serving fact partition spec, rewrites its data files and manifests, compares both ways with the old snapshot using `EXCEPT ALL`, and activates a new publication only on success. A failed or interrupted rewrite leaves the previous pointer readable. The regular writer recovery returns to the active pinned heads before another write. Keep files required by retained publications.
