@@ -13,6 +13,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    resolve: process.env.DASHBOARD_REACT_PROFILE === '1'
+      ? { alias: [{ find: /^react-dom\/client$/, replacement: 'react-dom/profiling' }] }
+      : undefined,
     server: { proxy },
     preview: { proxy },
     build: { outDir: 'dist/app' },
