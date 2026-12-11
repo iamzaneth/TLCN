@@ -61,7 +61,7 @@ Nghiệm thu với dịch vụ thật: hỏi AQI là gì; xem Hà Nội PM2.5 r�
 
 Backend: `app/services/chatbot.py`, `app/api/routes/chatbot.py`, `app/api/router.py`, `app/core/config.py`, `app/main.py`, `requirements.txt`, `pyproject.toml`, `tests/test_chatbot.py`.
 Frontend: `package.json`, `package-lock.json`, `src/App.tsx`, `src/components/Chatbot.tsx`, `src/components/chatbot.css`, `src/services/chatContext.ts`, `src/pages/user/UserDashboard.tsx`, `src/pages/admin/AdminDashboard.tsx`, `src/features/live/LiveDashboard.tsx`, `src/features/expert/ExpertWorkspace.tsx`.
-Tài liệu: `.env.example`, `README.md`, `backend/README.md`, `frontend/README.md`, `docs/CHATBOT.md`.
+Tài liệu và cấu hình: `.env.example`, `README.md` và [hướng dẫn chạy dashboard](RUN_DASHBOARD.md).
 
 ## Kết quả kiểm tra tại triển khai
 
