@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
 
-/** Controlled, keyboard accessible local navigation. Panels remain mounted. */
-export function ExpertTabs({ label, value, onChange, items }: { label: string; value: string; onChange: (key: string) => void; items: { key: string; label: string; content: ReactNode }[] }) {
+/** Keep panel IDs available to the tablist, and mount content when needed. */
+export function ExpertTabs({ label, value, onChange, items, keepMounted }: { label: string; value: string; onChange: (key: string) => void; items: { key: string; label: string; content: ReactNode }[]; keepMounted?: string }) {
   const id = useId()
   const selected = items.some(item => item.key === value) ? value : items[0]?.key
   return <div className="ex-tabs">
@@ -13,6 +13,6 @@ export function ExpertTabs({ label, value, onChange, items }: { label: string; v
       onChange(items[next].key)
       document.getElementById(`${id}-${items[next].key}-tab`)?.focus()
     }}>{items.map(item => <button key={item.key} type="button" id={`${id}-${item.key}-tab`} role="tab" aria-selected={item.key === selected} aria-controls={`${id}-${item.key}-panel`} tabIndex={item.key === selected ? 0 : -1} onClick={() => onChange(item.key)}>{item.label}</button>)}</div>
-    {items.map(item => <div key={item.key} id={`${id}-${item.key}-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${id}-${item.key}-tab`} hidden={item.key !== selected}>{item.content}</div>)}
+    {items.map(item => <div key={item.key} id={`${id}-${item.key}-panel`} role="tabpanel" tabIndex={0} aria-labelledby={`${id}-${item.key}-tab`} hidden={item.key !== selected}>{(item.key === selected || item.key === keepMounted) && item.content}</div>)}
   </div>
 }

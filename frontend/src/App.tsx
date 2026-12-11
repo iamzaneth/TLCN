@@ -1,7 +1,7 @@
 import { ChatAccessContext } from './services/chatAccess'
 import { AdminShell } from './pages/admin/AdminNavigation'
 import { Masthead, PageHeader, Panel } from './components/ui/Workspace'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useAuth } from './auth/AuthProvider'
 import { AuthPage } from './auth/AuthPages'
 import { PageLoading } from './components/ui/PageLoading'
@@ -10,12 +10,15 @@ import { RetainedRoutes } from './components/RetainedRoutes'
 import { subscribeWorkspaceRoute } from './services/workspaceActivity'
 
 const Chatbot = lazy(() => import('./components/Chatbot').then(module => ({ default: module.Chatbot })))
-const PublicMonitoring = lazy(() => import('./features/live/PublicMonitoring'))
+const loadPublic = () => import('./features/live/PublicMonitoring')
+const loadAdmin = () => import('./pages/admin/AdminWorkspace')
+const loadExpert = () => import('./features/expert/ExpertWorkspace')
+const PublicMonitoring = lazy(loadPublic)
 const ProvinceDetail = lazy(() => import('./pages/ProvinceDetail'))
 const StationDetail = lazy(() => import('./pages/StationDetail'))
-const AdminWorkspace = lazy(() => import('./pages/admin/AdminWorkspace'))
+const AdminWorkspace = lazy(loadAdmin)
 const ExpertBrowsing = lazy(() => import('./features/expert/ExpertBrowsing'))
-const ExpertWorkspace = lazy(() => import('./features/expert/ExpertWorkspace'))
+const ExpertWorkspace = lazy(loadExpert)
 const ExpertShell = lazy(() => import('./features/expert/ExpertShell').then(module => ({ default: module.ExpertShell })))
 
 const ExceedanceDashboard = lazy(() => import('./features/exceedances/ExceedanceDashboard'))
@@ -68,6 +71,24 @@ export default function App() {
   const pathname = route.split('?')[0]
   useEffect(() => installClientNavigation(), [])
   const auth = useAuth()
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (connection?.saveData || connection?.effectiveType?.endsWith('2g')) return
+    const preload = (event: Event) => {
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null
+      if (!link || link.origin !== location.origin || link.pathname === location.pathname) return
+      const loader = link.pathname === '/' ? loadPublic
+        : link.pathname === '/admin' && auth.role === 'admin' ? loadAdmin
+        : link.pathname === '/expert' && (auth.role === 'admin' || auth.role === 'expert') ? loadExpert : null
+      if (loader) void loader().catch(() => {})
+    }
+    document.addEventListener('pointerover', preload)
+    document.addEventListener('focusin', preload)
+    return () => {
+      document.removeEventListener('pointerover', preload)
+      document.removeEventListener('focusin', preload)
+    }
+  }, [auth.role])
   const path = pathname.replace(/\/+$/, '') || '/'
   if (path === '/login') return <AuthPage />
   const required = path === '/admin' || path.startsWith('/admin/') ? 'admin' : path === '/expert' || path.startsWith('/expert/') ? 'expert' : null
@@ -86,18 +107,22 @@ export default function App() {
 
 function ApplicationWorkspace({ identity, route, authenticated }: { identity: string; route: string; authenticated: boolean }) {
   const [chatOpen, setChatOpen] = useState(false)
+  const [chatVisited, setChatVisited] = useState(false)
   const chatTrigger = useRef<HTMLButtonElement>(null)
-  const toggleChat = (trigger: HTMLButtonElement) => {
+  const toggleChat = useCallback((trigger: HTMLButtonElement) => {
     chatTrigger.current = trigger
+    setChatVisited(true)
     setChatOpen(open => !open)
-  }
+  }, [])
   const closeChat = useCallback(() => {
     setChatOpen(false)
     const button = chatTrigger.current
     if (button?.isConnected && !button.closest('[hidden], [inert]')) button.focus({ preventScroll: true })
   }, [])
-  return <ChatAccessContext value={authenticated ? { open: chatOpen, toggle: toggleChat } : null}>
-    <RetainedRoutes route={route} render={url => dashboardForPath(url, identity)} />
-    {authenticated && <Suspense fallback={null}><Chatbot open={chatOpen} onClose={closeChat} /></Suspense>}
+  const renderRoute = useCallback((url: string) => dashboardForPath(url, identity), [identity])
+  const chatAccess = useMemo(() => authenticated ? { open: chatOpen, toggle: toggleChat } : null, [authenticated, chatOpen, toggleChat])
+  return <ChatAccessContext value={chatAccess}>
+    <RetainedRoutes route={route} render={renderRoute} />
+    {authenticated && chatVisited && <Suspense fallback={null}><Chatbot open={chatOpen} onClose={closeChat} /></Suspense>}
   </ChatAccessContext>
 }

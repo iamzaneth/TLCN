@@ -95,13 +95,14 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, onIns
     setHovered(null); setPinned(id); onSelect(id)
   }, [cancel, onSelect])
   useEffect(() => {
+    if (!active) return
     const changed = () => setZoom(map.getZoom())
     const track = (event: PointerEvent) => { if (['mouse', 'pen'].includes(event.pointerType)) latestPointer.current = { x: event.clientX, y: event.clientY } }
     map.getContainer().addEventListener('pointermove', track, { passive: true })
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') dismiss() }
     map.on('zoomend', changed); map.on('click', dismiss); window.addEventListener('keydown', escape)
     return () => { map.getContainer().removeEventListener('pointermove', track); cancel(); map.off('zoomend', changed); map.off('click', dismiss); window.removeEventListener('keydown', escape) }
-  }, [map, cancel, dismiss])
+  }, [map, cancel, dismiss, active])
   const stations = useMemo(() => locations.filter(l => l.source === 'waqi' && l.verification_status === 'verified'), [locations])
   const proxies = useMemo(() => provinceProxies(locations, new Set(geography?.features.filter(f => f.properties.regionKind !== 'archipelago').map(f => f.properties.code) ?? [])), [locations, geography])
   const provinces = useMemo(() => new Map<string, ProvinceSnapshot>(geography?.features.filter(f => f.properties.regionKind !== 'archipelago').map(f => [f.properties.code, { provinceCode: f.properties.code, provinceName: f.properties.name, aqi: proxies.get(f.properties.code)?.overall_aqi ?? null, status: null, pm25: null, pm10: null }]) ?? []), [geography, proxies])
@@ -111,7 +112,7 @@ function LiveMarkers({ controlsRef, active, locations, selected, onSelect, onIns
   const provinceCode = inspected?.startsWith('province:') ? inspected.slice(9) : null
   const provinceInfo = provinceCode ? provinces.get(provinceCode) : null
   const preview = provinceCode ? proxies.get(provinceCode) : locations.find(l => l.id === inspected && l.mapped)
-  useEffect(() => { onInspect(inspected ? { name: provinceInfo?.provinceName ?? preview?.display_name ?? '', aqi: preview?.overall_aqi ?? null } : null) }, [inspected, provinceInfo?.provinceName, preview?.display_name, preview?.overall_aqi, onInspect])
+  useEffect(() => { if (active) onInspect(inspected ? { name: provinceInfo?.provinceName ?? preview?.display_name ?? '', aqi: preview?.overall_aqi ?? null } : null) }, [active, inspected, provinceInfo?.provinceName, preview?.display_name, preview?.overall_aqi, onInspect])
   const provincePin = useCallback((code: string) => {
     if (province === code) {
       cancel(); setHovered(null); setPinned(null); setHoverAnchor(null); setPinnedAnchor(null)

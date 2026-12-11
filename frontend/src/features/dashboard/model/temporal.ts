@@ -2,11 +2,14 @@ import { DEFAULT_RESOLUTION } from './resolution'
 import type { DashboardData, DashboardFiltersValue, DashboardMetadata } from '../types'
 import { formatDate, formatDateTime } from '../../../utils/dates'
 
-export function temporalQuery(filters: Partial<DashboardFiltersValue>) {
+export function temporalQuery(filters: Partial<DashboardFiltersValue>, projection: 'detail' | 'snapshot' = 'detail', metric?: string) {
   const params = new URLSearchParams({ resolution: filters.resolution ?? DEFAULT_RESOLUTION })
   for (const [key, value] of Object.entries({source: filters.source, compatibility_id: filters.compatibilityId, timeline_id: filters.timelineId, method_version: filters.methodVersion, series_id: filters.seriesId})) if (value) params.set(key, value)
   if (filters.startDate) params.set('start', filters.startDate)
   if (filters.endDate) params.set('end', filters.endDate)
+  if (projection === 'snapshot') params.set('view', 'snapshot')
+  else if (filters.provinceCode && filters.provinceCode !== 'all') params.set('province_code', filters.provinceCode)
+  if (metric) params.set('metric', metric)
   return params.toString()
 }
 
@@ -92,19 +95,22 @@ export function comparisonFilters(filters: DashboardFiltersValue, year: number):
 }
 
 export async function withComparison<T extends DashboardData>(
-  data: T, load: (query: string) => Promise<T>, resolution: string, comparisonYear?: number,
+  data: T, load: (query: string) => Promise<T>, resolution: string, comparisonYear?: number, primaryQuery = '',
 ): Promise<T> {
   if (!data.metadata?.queryStart || !data.metadata.queryEnd) return data
   const year = comparisonYear ?? Number(data.metadata.queryEnd.slice(0, 4)) - 1
   if (year === Number(data.metadata.queryEnd.slice(0, 4))) return data
   const bounds = comparisonBounds(inputInstant(data.metadata.queryStart), inputInstant(data.metadata.queryEnd), year)
-  const sourceStart = resolution === 'monthly' ? data.metadata.start : data.metadata.observationStart
-  const sourceEnd = resolution === 'monthly' ? data.metadata.end : data.metadata.observationEnd
+  const sourceStart = data.metadata.observationStart ?? data.metadata.start
+  const sourceEnd = data.metadata.observationEnd ?? data.metadata.end
   if (sourceStart && bounds.end < sourceStart.slice(0, 16)
     || sourceEnd && bounds.start > sourceEnd.slice(0, 16)) {
     return { ...data, comparisonTrendRecords: [] }
   }
-  const params = new URLSearchParams({ resolution, ...bounds })
+  const params = new URLSearchParams(primaryQuery)
+  params.set('resolution', resolution)
+  params.set('start', bounds.start)
+  params.set('end', bounds.end)
   if (data.metadata.publishedTimelineId) params.set('timeline_id', data.metadata.publishedTimelineId)
   if (data.metadata.compatibilityId) params.set('compatibility_id', data.metadata.compatibilityId)
   if (data.metadata.source) params.set('source', data.metadata.source)

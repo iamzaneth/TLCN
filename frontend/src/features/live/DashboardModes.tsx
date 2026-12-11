@@ -27,7 +27,7 @@ export function AdminDashboardModes() {
         <Button variant="segment" aria-pressed={mode === 'live'} onClick={() => select('live')}>Theo dõi trực tiếp</Button>
       </SegmentedControl>
     </div>
-    <div hidden={mode !== 'live'}>{seenLive && <LiveDashboard admin active={active && mode === 'live'} />}</div>
+    <div hidden={mode !== 'live'}>{seenLive && <WorkspaceActivityContext value={active && mode === 'live'}><LiveDashboard admin active={active && mode === 'live'} /></WorkspaceActivityContext>}</div>
     <div hidden={mode !== 'historical'}>{seenHistory && <Suspense fallback={<PageLoading overlay message="Đang tải dữ liệu lịch sử…" />}>
       <WorkspaceActivityContext value={active && mode === 'historical'}>
         <AdminHistorical />

@@ -8,11 +8,18 @@ export function routeKey(route: string) {
   return path
 }
 
-/** Query changes update a screen in place; recently used screens stay mounted. */
-export function retainRoute(entries: RetainedRoute[], url: string, limit = 12): RetainedRoute[] {
+/** Keep only URLs here. mountedRoutes separately bounds the React trees. */
+export function retainRoute(entries: RetainedRoute[], url: string, limit = 32): RetainedRoute[] {
   const key = routeKey(url), last = entries.at(-1)
   if (last?.key === key && last.url === url) return entries
   return [...entries.filter(entry => entry.key !== key), { key, url }].slice(-limit)
+}
+
+const workspaces = new Set(['/', '/admin', '/expert/live', '/expert/history', 'expert-analysis'])
+
+export function mountedRoutes(entries: RetainedRoute[], current: string) {
+  const recentDetail = entries.findLast(entry => !workspaces.has(entry.key))
+  return entries.filter(entry => entry.key === current || workspaces.has(entry.key) || entry === recentDetail)
 }
 
 export function restoreRouteURL(target: URL, entries: RetainedRoute[], resume = false) {

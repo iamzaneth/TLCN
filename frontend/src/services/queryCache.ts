@@ -1,6 +1,7 @@
-export interface CachedValue<T> { data: T; etag?: string }
+export interface CachedValue<T> { data: T; etag?: string; bytes?: number }
 interface Entry { value: CachedValue<unknown>; expires: number; bytes: number }
 interface Flight { promise: Promise<CachedValue<unknown>>; controller: AbortController; subscribers: Set<symbol>; cancel?: ReturnType<typeof setTimeout> }
+const utf8 = new TextEncoder()
 export interface ReadOptions { signal?: AbortSignal; force?: boolean; ttl?: number; revalidate?: boolean }
 
 /** Shared read lifecycle; aborting one view must not cancel another subscriber. */
@@ -33,7 +34,7 @@ export class QueryCache {
       const previous = !options.force ? cached?.value as CachedValue<T> | undefined : undefined
       const promise = Promise.resolve().then(() => load(controller.signal, previous)).then(value => {
         if (controller.signal.aborted || epoch !== this.epoch) throw new DOMException('Yêu cầu đã bị hủy.', 'AbortError')
-        const bytes = new TextEncoder().encode(JSON.stringify(value.data)).byteLength * 2
+        const bytes = value === cached?.value ? cached.bytes : value.bytes ?? utf8.encode(JSON.stringify(value.data)).byteLength * 2
         const old = this.entries.get(key)
         if (old) { this.bytes -= old.bytes; this.entries.delete(key) }
         if (bytes <= this.maxBytes) {
@@ -45,7 +46,7 @@ export class QueryCache {
         }
         return value
       }).catch((error: unknown) => {
-        if (epoch === this.epoch) {
+        if (epoch === this.epoch && this.pending.get(key)?.controller === controller && !controller.signal.aborted) {
           const old = this.entries.get(key)
           if (old) { this.bytes -= old.bytes; this.entries.delete(key) }
         }

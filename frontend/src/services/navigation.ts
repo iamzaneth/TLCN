@@ -7,6 +7,7 @@ export function registerRouteRestore(resolve: (url: URL, resume: boolean) => URL
 export function navigateTo(href: string, replace = false) {
   const url = new URL(href, location.href)
   if (url.origin !== location.origin) return
+  if (location.pathname !== url.pathname) window.dispatchEvent(new Event('workspace:leaving'))
   history[replace ? 'replaceState' : 'pushState'](null, '', url.pathname + url.search + url.hash)
   window.dispatchEvent(new PopStateEvent('popstate'))
   window.scrollTo({ top: 0, behavior: 'instant' })

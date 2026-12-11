@@ -5,6 +5,7 @@ import { aggregationLabel } from '../../utils/labels'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { formatDateTime } from '../../utils/dates'
 import { AttributionControl, MapContainer, Pane, useMap, ZoomControl } from 'react-leaflet'
+import { useWorkspaceActive } from '../../services/workspaceActivity'
 import { DataState } from '../../components/ui/DataState'
 import { DashboardIcon } from '../../components/ui/DashboardIcon'
 import { Button } from '../../components/ui/Button'
@@ -52,10 +53,12 @@ const mapClasses = [
 // without a window resize. Keep Leaflet's viewport aligned with its container.
 export function MapSizeSync() {
   const map = useMap()
+  const active = useWorkspaceActive()
+  const overview = useRef(true)
 
   useEffect(() => {
+    if (!active) return
     let frame = 0
-    let overview = true
     let syncing = false
     const fitOverview = () => {
       syncing = true
@@ -63,18 +66,18 @@ export function MapSizeSync() {
       map.fitBounds(VIETNAM_MAP_BOUNDS, { padding: [16, 16], animate: false, maxZoom: map.getMinZoom() })
       syncing = false
     }
-    const preserveUserView = () => { if (!syncing) overview = false }
+    const preserveUserView = () => { if (!syncing) overview.current = false }
     const constrainOverview = () => {
       if (syncing) return
       if (map.getZoom() <= map.getMinZoom() + .001) {
-        overview = true
+        overview.current = true
         fitOverview()
       }
     }
     const syncSize = () => {
       const container = map.getContainer()
       if (!container.clientWidth || !container.clientHeight) return
-      const wasOverview = overview
+      const wasOverview = overview.current
       const zoom = map.getZoom()
       syncing = true
       map.invalidateSize({ animate: false, pan: true })
@@ -87,7 +90,7 @@ export function MapSizeSync() {
       map.setMinZoom(floor)
       if (wasOverview || zoom < floor) {
         map.fitBounds(VIETNAM_MAP_BOUNDS, { padding: [16, 16], animate: false, maxZoom: floor })
-        overview = true
+        overview.current = true
       }
       syncing = false
     }
@@ -105,7 +108,7 @@ export function MapSizeSync() {
       map.off('dragstart zoomstart', preserveUserView)
       map.off('zoomend moveend', constrainOverview)
     }
-  }, [map])
+  }, [map, active])
 
   return null
 }
@@ -124,6 +127,7 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
   onClearProvince,
   onLayerVisibilityChange,
 }: VietnamProvinceMapProps) {
+  const active = useWorkspaceActive()
   const [geoJson, setGeoJson] = useState<ProvinceFeatureCollection | null>(null)
   const [error, setError] = useState<string | null>(null)
   const metricsByProvince = useMemo(() => new Map<string, ProvinceSnapshot>(provinceSnapshots.map((item) => [item.provinceCode, item])), [provinceSnapshots])
@@ -148,10 +152,11 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
   const hovered = hover ? metricsByProvince.get(hover.code) : undefined
   const pointerAnchor = useMemo(() => hover ? { x: hover.x, y: hover.y } : null, [hover])
   useEffect(() => {
+    if (!active) return
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') closeHover() }
     window.addEventListener('keydown', escape)
     return () => { clearTimeout(closing.current); window.removeEventListener('keydown', escape) }
-  }, [closeHover])
+  }, [active, closeHover])
   const concentrationScale = metric === 'aqi' ? undefined : metricMetadata?.[metric]?.mapScale
   const colorScale = useMemo(() => getMapColorScale(metric, concentrationScale), [metric, concentrationScale])
   const unit = metric === 'aqi' ? '' : metricMetadata?.[metric]?.unit ?? METRIC_META[metric].unit
@@ -197,7 +202,7 @@ export const VietnamProvinceMap = memo(function VietnamProvinceMap({
               metricsByProvince={metricsByProvince}
               onProvinceSelect={onProvinceSelect}
             />
-            {hover && hovered && <MapHoverCard elementRef={popoverRef} role="region" label="Thông tin tỉnh trên bản đồ"
+            {active && hover && hovered && <MapHoverCard elementRef={popoverRef} role="region" label="Thông tin tỉnh trên bản đồ"
               width={296} className="province-map-popover" pointerAnchor={pointerAnchor} followPointer
               onEnter={keepHover} onLeave={leaveProvince} onEscape={closeHover}>
               <button className="absolute right-3 top-2 z-10 min-h-8 px-2 text-muted" aria-label="Đóng thông tin trên bản đồ" onClick={closeHover}>×</button>

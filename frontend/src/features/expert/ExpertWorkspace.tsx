@@ -122,7 +122,15 @@ export default function ExpertWorkspace() {
     const markup = chartMarkup(source, { metadata: result.metadata, query: result.query, limitations: result.limitations })
     download(`expert-${module || 'workspace'}-${Date.now()}.svg`, markup, 'image/svg+xml')
   }
-  const records = useMemo(() => series.flatMap(s => s.points.map(p => ({ ...p, series: s }))).sort((a, b) => { const delta = sort === 'date' ? a.date.localeCompare(b.date) : sort === 'name' ? a.series.name.localeCompare(b.series.name, 'vi') : a.value === null ? b.value === null ? 0 : 1 : b.value === null ? -1 : a.value - b.value; return descending ? -delta : delta }), [series, sort, descending])
+  const records = useMemo(() => {
+    if (resultTab !== 'monthly') return []
+    return series.flatMap(s => s.points.map(point => ({ ...point, series: s }))).sort((a, b) => {
+      const delta = sort === 'date' ? a.date.localeCompare(b.date)
+        : sort === 'name' ? a.series.name.localeCompare(b.series.name, 'vi')
+        : a.value === null ? b.value === null ? 0 : 1 : b.value === null ? -1 : a.value - b.value
+      return descending ? -delta : delta
+    })
+  }, [resultTab, series, sort, descending])
   if (!current) return <main className="ex-workspace">
     <h1>Không tìm thấy module chuyên gia</h1>
     <a href="/expert">Về workspace</a>
@@ -170,7 +178,7 @@ export default function ExpertWorkspace() {
           <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           <p className="ex-result-context">{result.metadata.source} · {result.metadata.cadence} · {result.metadata.timezone} · {series[0]?.unit} · <strong>{all.some(s => !s.eligible) ? 'Có chuỗi chưa đủ điều kiện độ phủ/mẫu. ' : ''}</strong>{result.limitations.join(' ')}</p>
         </details>
-        <ExpertTabs label="Kết quả phân tích" value={resultTab} onChange={setResultTab} items={[{ key: 'visual', label: 'Trực quan hóa', content: <section className="ex-panel ex-analysis-canvas" data-analysis={module || 'timeseries'}>
+        <ExpertTabs label="Kết quả phân tích" value={resultTab} onChange={setResultTab} keepMounted="visual" items={[{ key: 'visual', label: 'Trực quan hóa', content: <section className="ex-panel ex-analysis-canvas" data-analysis={module || 'timeseries'}>
           <div className="ex-section-heading">
             <div>
               <h2>{module === 'correlation' ? 'Mối liên hệ trong các cặp tháng' : module === 'spatial' ? 'Biến động giữa hai năm' : module === 'availability' ? 'Khả dụng theo tỉnh và tháng' : module === 'seasonality' ? 'Chu kỳ theo tháng qua các năm' : module === 'distribution' ? 'Phân bố giá trị tổng hợp tháng' : 'Diễn biến theo thời gian'}</h2>

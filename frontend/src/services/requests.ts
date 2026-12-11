@@ -17,7 +17,7 @@ export async function readJSON<T>(path: string, options: ReadOptions & { protect
   const secured = options.protected ?? /^\/api\/(admin\/|expert\/|exceedances\/|standards\/|gold\/admin\/|gold\/native\/emissions)/.test(canonical)
   const scope = secured ? protectedDataScope() : 'public'
   const cache = secured ? protectedReads : publicReads
-  const pinned = ['timeline_id', 'publication_id', 'release_id'].some(key => Boolean(url.searchParams.get(key)))
+  const published = /^\/api\/(dashboard(?:\/|\?|$)|history\/|gold\/|admin\/dashboard)/.test(canonical)
   return cache.read<T>(`${scope}:${canonical}`, async (signal, previous) => {
     const response = await (secured ? authenticatedFetch : fetch)(canonical, {
       signal: AbortSignal.any([signal, AbortSignal.timeout(options.timeout ?? 120_000)]),
@@ -29,7 +29,11 @@ export async function readJSON<T>(path: string, options: ReadOptions & { protect
       const body = await response.json().catch(() => null)
       throw new ApiReadError(response.status, response.status === 422 ? queryErrorMessage(body?.detail) : typeof body?.detail === 'string' ? body.detail : 'Chưa tải được dữ liệu. Vui lòng thử lại.')
     }
-    const raw: unknown = await response.json()
-    return { data: options.validate ? options.validate(raw) : raw as T, etag: response.headers.get('ETag') ?? undefined }
-  }, { ...options, ttl: options.ttl ?? (pinned ? 15 * 60_000 : 15_000), revalidate: secured || options.revalidate })
+    const body = await response.text()
+    const raw: unknown = JSON.parse(body)
+    if (secured && protectedDataScope() !== scope) throw new DOMException('Phiên đã thay đổi.', 'AbortError')
+    // Estimate retained object size without traversing and encoding it again.
+    return { data: options.validate ? options.validate(raw) : raw as T, bytes: body.length * 4,
+      etag: response.headers.get('ETag') ?? undefined }
+  }, { ...options, ttl: options.ttl ?? (published ? 5_000 : 15_000), revalidate: secured || options.revalidate })
 }

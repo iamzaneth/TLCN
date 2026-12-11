@@ -1,7 +1,7 @@
-import { DEFAULT_RESOLUTION } from '../model/resolution'
+import type { DashboardFiltersValue } from '../types'
 import { loadAdminDashboardData } from '../api/adminDashboardApi'
-import { useTemporalData } from './useTemporalData'
+import { useScopedDashboard } from './useScopedDashboard'
 
-export function useAdminDashboardData(query = `resolution=${DEFAULT_RESOLUTION}`) {
-  return useTemporalData(loadAdminDashboardData, query)
+export function useAdminDashboardData(selection: Partial<DashboardFiltersValue> = {}) {
+  return useScopedDashboard(loadAdminDashboardData, selection, true)
 }

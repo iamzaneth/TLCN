@@ -18,7 +18,7 @@ import { aqiLevel } from '../../features/geography/mapColorScale'
 import { useAdminDashboardData } from '../../features/dashboard/hooks/useAdminDashboardData'
 import { buildAdminDashboardView } from '../../features/dashboard/model/adminDashboardModel'
 import { DEFAULT_FILTERS, metricOptions, periodLabel } from '../../features/dashboard/model/dashboardSelectors'
-import { periodDefaults, periodYears, temporalQuery, trendDescription } from '../../features/dashboard/model/temporal'
+import { periodDefaults, periodYears, trendDescription } from '../../features/dashboard/model/temporal'
 import { expandTrendPeriod, mergeFilterSelection } from '../../features/dashboard/model/filterPeriods'
 import type { DashboardFiltersValue, Pollutant, ProvinceSnapshot } from '../../features/dashboard/types'
 import { formatDecimal } from '../../utils/formatters'
@@ -28,8 +28,7 @@ import { GoldAnalyticsPanel } from '../../features/dashboard/components/GoldAnal
 export function AdminDashboard() {
   const search = useWorkspaceSearch()
   const [selection, setFilters] = useState<Partial<DashboardFiltersValue>>(() => scopeFromURL(search))
-  const query = temporalQuery(selection)
-  const { data, loading, error, retry, comparisonLoading, comparisonError } = useAdminDashboardData(query)
+  const { data, loading, error, retry, comparisonLoading, comparisonError, mapData, mapError } = useAdminDashboardData(selection)
   const dataReady = Boolean(data) && !loading && !error
   const visibleData = dataReady ? data : null
   const [mapLayerVisible, setMapLayerVisible] = useState(true)
@@ -40,7 +39,9 @@ export function AdminDashboard() {
     return { ...DEFAULT_FILTERS, ...selection, resolution,
       startDate: selection.startDate || defaults.startDate, endDate: selection.endDate || defaults.endDate }
   }, [data, selection])
-  const options = useMemo(() => metricOptions(data), [data])
+  const options = useMemo(() => mapData && !data
+    ? metricOptions({ ...mapData, dashboardTrendRecords: [], emissionRecords: [], emissionSectors: [] })
+    : metricOptions(data), [data, mapData])
   const pollutant = options.some((option) => option.value === scope.pollutant) ? scope.pollutant : options[0]?.value ?? 'pm25'
   const filters = useMemo(() => ({ ...scope, pollutant }), [scope, pollutant])
   useChatContext(filters, useWorkspaceActive())
@@ -61,9 +62,9 @@ export function AdminDashboard() {
     <InitialPageLoading loading={loading} />
     <PageHeader title="Chất lượng không khí lịch sử" description="Khám phá dữ liệu CAMS theo khu vực, thời gian và chỉ số." actions={<SourceDetails metadata={data?.metadata} metric={selectedPollutant} />} />
     <DashboardBreadcrumb items={[{ id: 'country', label: 'Việt Nam', onSelect: filters.provinceCode === 'all' ? undefined : () => selectProvinceCode('all') }, ...(filters.provinceCode === 'all' ? [] : [{ id: 'province', label: scopeLabel }]), { id: 'period', label: period }]} />
-    {error && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-danger/25 bg-danger-soft p-4 text-sm text-danger" role="alert"><span>{error}</span><Button onClick={retry}>Thử lại</Button></div>}
+    {(error || mapError) && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-card border border-danger/25 bg-danger-soft p-4 text-sm text-danger" role="alert"><span>{error || mapError}</span><Button onClick={retry}>Thử lại</Button></div>}
     {loading && <p role="status" className="mb-3 text-xs text-muted">Đang tải dữ liệu quản lý…</p>}
-    <DashboardFilters variant="admin" value={filters} years={years} pollutantOptions={options} dataReady={dataReady} loading={loading} metadata={data?.metadata} provinces={data?.provinceSnapshots ?? []} sectors={data?.emissionSectors ?? []} onChange={selectFilters} onReset={() => setFilters({})} onRetry={retry} />
+    <DashboardFilters variant="admin" value={filters} years={years} pollutantOptions={options} dataReady={dataReady} loading={loading} metadata={data?.metadata} provinces={mapData?.provinceSnapshots ?? []} sectors={data?.emissionSectors ?? []} onChange={selectFilters} onReset={() => setFilters({})} onRetry={retry} />
     {comparisonError && <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-danger"><span>Đã tải dữ liệu đang xem. Chưa tải được dữ liệu so sánh: {comparisonError}</span><Button onClick={retry}>Thử lại</Button></div>}
     <div className="mb-4"><MetricSummary label="Các chỉ số tổng quan" busy={loading} metrics={[
       { label: `${metric.label} trung bình`, value: formatDecimal(monitoring.metrics[selectedPollutant], metric.unit), detail: data?.metadata?.publishedTimelineId ? `${scopeLabel} · trọng số số mẫu hợp lệ` : scopeLabel },
@@ -79,11 +80,11 @@ export function AdminDashboard() {
         <TrendChart dataReady={dataReady} loading={loading} title={`${metric.label} · ${scopeLabel}`} description={trendDescription(filters.resolution)} points={view.chartPoints} resolution={filters.resolution} observationContext={monitoring.observationContext} onExpandPeriod={expandedPeriod ? () => selectFilters(expandedPeriod) : undefined} metricLabel={metric.label} unit={metric.unit} fileName={`xu-huong-${selectedPollutant}-${filters.provinceCode}`} />
         <HorizontalBarChart compact dataReady={dataReady} loading={loading} eyebrow="So sánh khu vực" title={`Các tỉnh có giá trị cao nhất theo ${metric.label}`} description="Trung bình kỳ chọn" points={monitoring.ranking.slice(0, 5)} unit={metric.unit} fileName={`xep-hang-tinh-${selectedPollutant}`} selectedId={filters.provinceCode} onSelect={(point) => selectProvinceCode(point.id)} />
       </div>
-      <VietnamProvinceMap metadata={dataReady ? data?.metadata : null} variant="admin" provinceSnapshots={visibleData?.provinceSnapshots ?? []} metricMetadata={data?.metadata?.metrics} selectedProvinceCode={filters.provinceCode} metric="aqi" snapshotDate={visibleData?.metadata?.snapshotDate} periodLabel={period} layerVisible={mapLayerVisible} onLayerVisibilityChange={setMapLayerVisible} onProvinceSelect={selectProvince} onClearProvince={clearProvince} />
+      <VietnamProvinceMap metadata={mapData?.metadata} variant="admin" provinceSnapshots={mapData?.provinceSnapshots ?? []} metricMetadata={mapData?.metadata?.metrics} selectedProvinceCode={filters.provinceCode} metric="aqi" snapshotDate={mapData?.metadata?.snapshotDate} periodLabel={period} layerVisible={mapLayerVisible} onLayerVisibilityChange={setMapLayerVisible} onProvinceSelect={selectProvince} onClearProvince={clearProvince} />
     </section>
     {dataReady && data?.provinceSnapshots.filter(p => p.provinceCode === filters.provinceCode).map(p => <div key={p.provinceCode} className="selected-province-panel"><button className="mb-2 min-h-10 text-xs text-accent underline" onClick={() => setFilters(current => ({ ...current, provinceCode: 'all' }))}>Đóng thông tin tỉnh</button><ProvinceInformation province={p} metadata={data.metadata} detailHref={`/admin/province/${p.provinceCode}?${new URLSearchParams({source: data.metadata?.source ?? '', timeline_id: data.metadata?.publishedTimelineId ?? '', compatibility_id: data.metadata?.compatibilityId ?? ''})}`} /></div>)}
     {dataReady && filters.provinceCode !== 'all' && data?.metadata && <ProvinceCalendarPreview code={filters.provinceCode} metadata={data.metadata} onDaySelect={date => setFilters(current => ({ ...current, resolution: 'daily', startDate: date, endDate: date, year: 'all', month: 'all', timelineId: data.metadata?.publishedTimelineId ?? undefined, compatibilityId: data.metadata?.compatibilityId ?? undefined, source: data.metadata?.source }))} />}
     <GoldAnalyticsPanel metadata={visibleData?.metadata} pollutant={selectedPollutant} provinceCode={filters.provinceCode} />
-    <AdminAnalytics data={visibleData} filters={filters} view={view} loading={loading} tab={tab} onTabChange={setTab} onPollutantSelect={selectPollutant} onExpandPeriod={expandedPeriod ? () => selectFilters(expandedPeriod) : undefined} />
+    <AdminAnalytics provinces={mapData?.provinceSnapshots} data={visibleData} filters={filters} view={view} loading={loading} tab={tab} onTabChange={setTab} onPollutantSelect={selectPollutant} onExpandPeriod={expandedPeriod ? () => selectFilters(expandedPeriod) : undefined} />
   </main>
 }
