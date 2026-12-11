@@ -156,15 +156,15 @@ TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 
 CREATE TABLE IF NOT EXISTS nessie.aq_gold.fact_pollutant_measurement (
  series_id STRING NOT NULL, metric_id STRING NOT NULL, metric STRING NOT NULL, granularity STRING NOT NULL, period_start_utc TIMESTAMP NOT NULL, period_end_utc TIMESTAMP NOT NULL, value DOUBLE, unit STRING NOT NULL, sum_value DOUBLE, valid_samples INT NOT NULL, expected_samples INT NOT NULL, minimum DOUBLE, maximum DOUBLE, quality_status STRING NOT NULL, aggregation_policy STRING NOT NULL, temporal_support STRING NOT NULL, native_value DOUBLE, native_unit STRING, unit_verification_status STRING NOT NULL, lineage_json STRING NOT NULL
-) USING iceberg PARTITIONED BY (months(period_start_utc)) LOCATION 's3a://lakehouse/gold/fact_pollutant_measurement'
+) USING iceberg PARTITIONED BY (months(period_start_utc),granularity) LOCATION 's3a://lakehouse/gold/fact_pollutant_measurement'
 TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 
 CREATE TABLE IF NOT EXISTS nessie.aq_gold.fact_environmental_measurement (
  series_id STRING NOT NULL, metric_id STRING NOT NULL, metric STRING NOT NULL, granularity STRING NOT NULL, period_start_utc TIMESTAMP NOT NULL, period_end_utc TIMESTAMP NOT NULL, value DOUBLE, unit STRING NOT NULL, sum_value DOUBLE, valid_samples INT NOT NULL, expected_samples INT NOT NULL, minimum DOUBLE, maximum DOUBLE, quality_status STRING NOT NULL, aggregation_policy STRING NOT NULL, temporal_support STRING NOT NULL, native_value DOUBLE, native_unit STRING, unit_verification_status STRING NOT NULL, lineage_json STRING NOT NULL
-) USING iceberg PARTITIONED BY (months(period_start_utc)) LOCATION 's3a://lakehouse/gold/fact_environmental_measurement'
+) USING iceberg PARTITIONED BY (months(period_start_utc),granularity) LOCATION 's3a://lakehouse/gold/fact_environmental_measurement'
 TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');
 
 CREATE TABLE IF NOT EXISTS nessie.aq_gold.fact_pollutant_iaqi (
  series_id STRING NOT NULL, metric_id STRING NOT NULL, metric STRING NOT NULL, granularity STRING NOT NULL, period_start_utc TIMESTAMP NOT NULL, period_end_utc TIMESTAMP NOT NULL, value DOUBLE, unit STRING NOT NULL, sum_value DOUBLE, valid_samples INT NOT NULL, expected_samples INT NOT NULL, minimum DOUBLE, maximum DOUBLE, quality_status STRING NOT NULL, aggregation_policy STRING NOT NULL, temporal_support STRING NOT NULL, native_value DOUBLE, native_unit STRING, unit_verification_status STRING NOT NULL, lineage_json STRING NOT NULL
-) USING iceberg PARTITIONED BY (months(period_start_utc)) LOCATION 's3a://lakehouse/gold/fact_pollutant_iaqi'
+) USING iceberg PARTITIONED BY (months(period_start_utc),granularity) LOCATION 's3a://lakehouse/gold/fact_pollutant_iaqi'
 TBLPROPERTIES ('format-version'='2','write.parquet.compression-codec'='zstd');

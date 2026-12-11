@@ -223,6 +223,52 @@ def recover(spark,head=None):
     return head
 
 
+def dashboard_bounds(spark, pins, previous=None):
+    """Exact province-series availability for the immutable publication."""
+    from pyspark.sql import functions as F
+
+    def read(name):
+        qualified = table(name)
+        return spark.read.option('snapshot-id', str(pins[qualified])).table(qualified)
+
+    names = ('dim_series', 'dim_source', 'dim_aqi_method', 'dim_location')
+    dimensions = {name: pins[table(name)] for name in names}
+    series = (read('dim_series').where(F.col('location_grain') == 'province')
+              .join(read('dim_source').select('source_id', 'source_system'), 'source_id')
+              .join(read('dim_aqi_method').select('method_id', 'method_version'), 'method_id'))
+    locations = read('dim_location').select('location_id', 'province_id')
+    products = [
+        ('aqi_hourly', 'hour_start_utc', ['hourly']),
+        ('aqi_daily', 'local_date', ['daily']),
+        ('aqi_period', 'period_start', ['monthly', 'yearly']),
+    ]
+    result = {'dimensions': dimensions, 'series': {row.series_id: [row.source_system, row.method_version, row.applicability_profile, row.province_id]
+                         for row in series.join(locations, 'location_id').select(
+                             'series_id', 'source_system', 'method_version', 'applicability_profile', 'province_id').collect()}}
+    for name, column, grains in products:
+        # Reuse only when both fact and series snapshots match.
+        signature = [pins[table(name)], *(dimensions[dimension] for dimension in names)]
+        old = (previous or {}).get(name, {})
+        if old.get('snapshots') == signature:
+            result[name] = old
+            continue
+        data = read(name).join(F.broadcast(series.select('series_id')), 'series_id', 'left_semi')
+        group = ['series_id'] + (['period_grain'] if len(grains) > 1 else [])
+        fields = [F.min(column).alias('lo'), F.max(column).alias('hi')]
+        if len(grains) > 1:
+            fields.append(F.max('period_end').alias('period_end'))
+        rows = {grain: {} for grain in grains}
+        for entry in data.groupBy(*group).agg(*fields).collect():
+            bounds = entry.asDict()
+            grain = bounds.pop('period_grain', grains[0])
+            for key in ('lo', 'hi'):
+                if isinstance(bounds[key], datetime):
+                    bounds[key] = bounds[key].replace(tzinfo=timezone.utc)
+            rows[grain][bounds.pop('series_id')] = bounds
+        result[name] = {'snapshots': signature, 'rows': rows}
+    return result
+
+
 def publication(spark,inputs,policies,validation,operation='build',fail_before_pointer=False,activate=True):
     head=current(spark)
     pins={table(n):snapshot(spark,table(n)) for n in SILVER+GOLD}
@@ -233,6 +279,18 @@ def publication(spark,inputs,policies,validation,operation='build',fail_before_p
         validation_json=encoded(dict(validation,_activation_eligible=activate and not fail_before_pointer)),published_at=datetime.now(timezone.utc))
     found=spark.table(table('publication')).where("publication_id='"+record['publication_id']+"'").collect()
     if not found:
+        if activate and not fail_before_pointer:
+            previous = {}
+            if parent:
+                parent_record = spark.table(table('publication')).where(f"publication_id='{parent}'").first()
+                if parent_record:
+                    previous = json.loads(parent_record.validation_json).get('dashboard_bounds_v1', {})
+            availability = [dict(scope=scope, **entry['source_availability']) for scope, entry in sorted(inputs.items())
+                            if isinstance(entry, dict) and isinstance(entry.get('source_availability'), dict)]
+            record['validation_json'] = encoded(dict(
+                validation, _activation_eligible=True, dashboard_bounds_v1=dashboard_bounds(spark, pins, previous),
+                source_availability_v1=availability,
+            ))
         frame(spark,'publication',[record]).writeTo(table('publication')).append()
     else:record=found[0].asDict()
     if fail_before_pointer:raise RuntimeError('Injected before Lakehouse pointer activation')

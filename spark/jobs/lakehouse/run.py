@@ -58,6 +58,52 @@ def validate(spark):
     return counts
 
 
+def rewrite_metric_layout(spark, qualified, original):
+    """Evolve and verify one metric mart while its publication remains pinned."""
+    from core import snapshot
+
+    catalog, namespace, name = qualified.split('.')
+    iceberg = spark._jvm.org.apache.iceberg.spark.Spark3Util.loadIcebergTable(spark._jsparkSession, qualified)
+    if not any(field.name() == 'granularity' for field in iceberg.spec().fields()):
+        spark.sql(f'ALTER TABLE {qualified} ADD PARTITION FIELD granularity').collect()
+        iceberg.refresh()
+    spec_id = iceberg.spec().specId()
+    old_data_files = f'content = 0 AND spec_id <> {spec_id}'
+    if not spark.table(qualified + '.files').where(old_data_files).limit(1).count():
+        return original
+    spark.sql(f"""CALL {catalog}.system.rewrite_data_files(
+        table => '{namespace}.{name}',
+        options => map('rewrite-all', 'true', 'target-file-size-bytes', '134217728')
+    )""").collect()
+    spark.sql(f"CALL {catalog}.system.rewrite_manifests(table => '{namespace}.{name}')").collect()
+    candidate = snapshot(spark, qualified)
+    if spark.table(qualified + '.files').where(old_data_files).limit(1).count():
+        raise ValueError('Metric partition rewrite left files on the previous spec')
+    old = spark.read.option('snapshot-id', str(original)).table(qualified)
+    new = spark.read.option('snapshot-id', str(candidate)).table(qualified)
+    if old.exceptAll(new).limit(1).count() or new.exceptAll(old).limit(1).count():
+        raise ValueError('Metric partition rewrite changed published observations')
+    return candidate
+
+
+def optimize_metric_layout(spark, head):
+    """Publish an exact physical rewrite under the normal exclusive writer lease."""
+    pins = json.loads(head['snapshots_json'])
+    rewritten = {}
+    for name in ('fact_pollutant_measurement', 'fact_environmental_measurement', 'fact_pollutant_iaqi'):
+        qualified = table(name)
+        original = pins[qualified]
+        rewritten[name] = {'before': original, 'after': rewrite_metric_layout(spark, qualified, original)}
+    validation = json.loads(head['validation_json'])
+    if all(item['before'] == item['after'] for item in rewritten.values()) and (
+        'dashboard_bounds_v1' in validation and 'source_availability_v1' in validation
+    ):
+        return head
+    validation['metric_layout_equivalence'] = rewritten
+    return publication(spark, json.loads(head['inputs_json']), json.loads(head['policies_json']), validation,
+                       operation='maintenance:metric-granularity-partition')
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--sources',default='geography,waqi,emissions')
@@ -78,7 +124,10 @@ def main():
     p.add_argument('--cams-phase',choices=('combined','bronze','silver','gold'),default='combined')
     p.add_argument('--validate-only',action='store_true',help='Validate a complete staged build without activation')
     p.add_argument('--verify-current',action='store_true',help='Validate the active dimensional publication')
+    p.add_argument('--optimize-metric-layout', action='store_true', help='Rewrite the three verified serving facts by calendar month and grain')
     args=p.parse_args();kinds=args.sources.split(',')
+    if args.optimize_metric_layout and (args.build_id or args.activate_build or args.restore or args.verify_current or args.validate_only):
+        p.error('Metric maintenance requires its own writer lease')
     if args.legacy_silver and 'providers' in kinds and args.provider_source=='all':
         raise ValueError('Legacy provider requires one explicit source')
     if args.legacy_silver and not args.build_id:
@@ -125,6 +174,15 @@ def main():
                 if not isinstance(candidate_contract,dict):raise ValueError('Staged build contract missing')
                 bind_build_definition(candidate_contract,candidate_inputs,code)
             head=recover(spark,candidate)
+            if args.optimize_metric_layout:
+                if head is None:
+                    raise ValueError('No active dimensional publication')
+                # recover() returns the pointer. Retain the scientific contract
+                # and validation attached to the registered publication.
+                old = spark.table(table('publication')).where(f"publication_id='{head['publication_id']}'").first()
+                record = optimize_metric_layout(spark, old.asDict())
+                print('AQ_METRIC_LAYOUT_PUBLISHED ' + record['publication_id'], flush=True)
+                return
             if args.verify_current:
                 if head is None:raise ValueError('No active dimensional publication')
                 from dimensional import validate_relationships
