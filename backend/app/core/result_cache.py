@@ -14,7 +14,7 @@ class ResultCache:
         self.lock = Lock()
         self.bytes = self.hits = self.misses = self.coalesced = self.epoch = 0
 
-    def get(self, key, load, ttl=3600, copy_result=True):
+    def get(self, key, load, ttl=3600, copy_result=True, size_of=None):
         with self.lock:
             entry = self.entries.get(key)
             if entry and entry[0] > self.clock():
@@ -44,8 +44,11 @@ class ResultCache:
             # A conservative serialized byte budget, plus an entry cap, bounds
             # large row sets. Do not spend time sizing in-flight-only results.
             if ttl > 0:
-                encoded = value if isinstance(value,bytes) else (value.model_dump_json() if hasattr(value, 'model_dump_json') else json.dumps(value, default=str, separators=(',', ':'))).encode()
-                size = len(encoded) * 2
+                if size_of is not None:
+                    size = size_of(value)
+                else:
+                    encoded = value if isinstance(value,bytes) else (value.model_dump_json() if hasattr(value, 'model_dump_json') else json.dumps(value, default=str, separators=(',', ':'))).encode()
+                    size = len(encoded) * 2
                 with self.lock:
                     if epoch == self.epoch and size <= self.max_bytes:
                         self.entries[key] = (self.clock() + ttl, value, size)
@@ -68,6 +71,16 @@ class ResultCache:
             self.epoch += 1
             self.entries.clear()
             self.bytes = 0
+
+    def peek(self, key):
+        """Read an immutable cached value without creating a new producer."""
+        with self.lock:
+            entry = self.entries.get(key)
+            if entry and entry[0] > self.clock():
+                self.entries.move_to_end(key)
+                self.hits += 1
+                return entry[1]
+        return None
 
     def diagnostics(self):
         with self.lock:

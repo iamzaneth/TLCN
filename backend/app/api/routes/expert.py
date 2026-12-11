@@ -4,7 +4,7 @@ from app.api.auth import require_expert
 from app.api.dependencies import get_dashboard_service
 from app.repositories.base import DataSourceUnavailable
 from app.services.expert import ExpertQuery, VERSION
-from app.core.http_cache import conditional_model
+from app.core.http_cache import accepts_gzip, conditional_model
 
 router = APIRouter(prefix='/expert', tags=['expert'], dependencies=[Depends(require_expert)])
 
@@ -24,7 +24,7 @@ def analysis(query: ExpertQuery, request: Request, view: Literal['full', 'series
     if request.app.state.dashboard_data_source != 'gold':
         raise HTTPException(503, 'Expert requires published Gold data; no demo fallback')
     try:
-        compress = 'gzip' in request.headers.get('accept-encoding', '').lower()
+        compress = accepts_gzip(request.headers)
         payload = request.app.state.expert_analysis.payload(query, (profile['id'], profile['role']), view, compress=compress)
         headers = {'Cache-Control': 'no-store', 'Vary': 'Accept-Encoding'}
         if compress: headers['Content-Encoding'] = 'gzip'

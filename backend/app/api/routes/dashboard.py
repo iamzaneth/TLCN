@@ -4,11 +4,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Query
 
 from app.api.auth import require_admin
 from app.api.dependencies import get_dashboard_service
+from app.repositories.dashboard import DASHBOARD_METRICS
 from app.schemas.dashboard import AdminDashboardData, DashboardData
 from app.schemas.priorities import PrioritiesResponse
 from app.services.dashboard import DashboardService
 from app.services.temporal import DashboardQuery, InvalidDashboardQuery, Resolution, utc_bound
-from app.core.http_cache import conditional_model
 
 router = APIRouter(tags=["dashboard"])
 
@@ -23,12 +23,19 @@ def admin_priorities(request: Request, year: Annotated[int | None, Query(ge=1900
 def dashboard_query(request: Request, resolution: Resolution | None = None, start: str | None = None, end: str | None = None,
                     source: str | None = None,series_id: str | None = None,method_version: str | None = None,
                     applicability_profile: str | None = None,compatibility_id: str | None = None,timeline_id: str | None = None,
-                    province_code: Annotated[str | None, Query(pattern=r'^\d{2}$')] = None):
+                    province_code: Annotated[str | None, Query(pattern=r'^\d{2}$')] = None,
+                    metric: Annotated[list[str] | None, Query(max_length=24)] = None,
+                    view: Annotated[str | None, Query(pattern='^snapshot$')] = None):
     selected = resolution or "hourly"
     filters=dict(source=source,series_id=series_id,method_version=method_version,applicability_profile=applicability_profile,compatibility_id=compatibility_id,timeline_id=timeline_id)
     if request.app.state.dashboard_data_source!='gold' and any(filters.values()):
         raise HTTPException(422,'Source/semantic selection requires Gold mode')
-    query = DashboardQuery(selected, start, end,**filters,province_codes=(province_code,) if province_code else ())
+    if any(name not in DASHBOARD_METRICS for name in metric or ()):
+        raise HTTPException(422, 'Unknown dashboard metric')
+    if view and (source or 'cams') != 'cams':
+        raise HTTPException(422, 'Snapshot projection requires CAMS')
+    query = DashboardQuery(selected, start, end,**filters,province_codes=(province_code,) if province_code else (),
+                           metrics=tuple(DASHBOARD_METRICS[name] for name in metric or ()), snapshot_only=bool(view))
     try:
         for value in (start, end):
             if value:
@@ -52,7 +59,11 @@ def get_dashboard(
     query: Annotated[DashboardQuery, Depends(dashboard_query)],
 ) -> DashboardData:
     try:
-        return conditional_model(request,service.get_dashboard_payload(query))
+        from time import perf_counter
+        start = perf_counter()
+        response = request.app.state.dashboard_http.response(request, service.get_dashboard_payload(query))
+        response.headers['Server-Timing'] = f'dashboard;dur={(perf_counter() - start) * 1000:.1f}'
+        return response
     except (InvalidDashboardQuery, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -70,7 +81,11 @@ def get_admin_dashboard(
     query: Annotated[DashboardQuery, Depends(dashboard_query)],
 ) -> AdminDashboardData:
     try:
-        return conditional_model(request,service.get_dashboard_payload(query,admin=True))
+        from time import perf_counter
+        start = perf_counter()
+        response = request.app.state.dashboard_http.response(request, service.get_dashboard_payload(query,admin=True))
+        response.headers['Server-Timing'] = f'dashboard;dur={(perf_counter() - start) * 1000:.1f}'
+        return response
     except (InvalidDashboardQuery, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
 

@@ -13,6 +13,22 @@ from pydantic.alias_generators import to_camel
 from dataclasses import replace
 from app.core.result_cache import ResultCache
 
+
+def metric_names():
+    names = {}
+    for name, field in DashboardTrendRecord.model_fields.items():
+        if name in ('province_code', 'date', 'metric_sample_counts', 'metric_quality_reasons'):
+            continue
+        names[name] = name
+        wire = field.serialization_alias or field.alias
+        if wire:
+            names[wire] = name
+    return names
+
+
+DASHBOARD_METRICS = metric_names()
+DASHBOARD_DIMENSIONS = ('dim_series', 'dim_source', 'dim_aqi_method', 'dim_location')
+
 class DashboardRepository:
     def __init__(self,client):
         self.history=HistoryRepository(client)
@@ -45,8 +61,11 @@ class DashboardRepository:
 
     def _selection(self,query):
         query=query or DashboardQuery();h=self.history;c=h.resolve(query.timeline_id)
+        if any(name not in DASHBOARD_METRICS for name in query.metrics):
+            raise ValueError('Unknown dashboard metric')
         query=replace(query,timeline_id=c['publication_id'],source=query.source or 'cams',
-                      province_codes=tuple(sorted(set(query.province_codes))),metrics=tuple(sorted(set(query.metrics))))
+                      province_codes=tuple(sorted(set(query.province_codes))),
+                      metrics=tuple(sorted({DASHBOARD_METRICS[name] for name in query.metrics})))
         return query,c
 
     def get_dashboard(self,query=None):
@@ -188,12 +207,50 @@ class DashboardRepository:
             # Serialization and the admin projection only read this DTO. Other
             # consumers retain copy isolation; avoid cloning thousands of models
             # just to encode them into an immutable cached response.
-            data=self.cache.get(query,lambda:self._build_dashboard(query,c),copy_result=False)
+            data = None
+            if query.snapshot_only:
+                full = self.cache.peek(replace(query, snapshot_only=False))
+                if full is not None:
+                    data = full.model_copy(update={'dashboard_trend_records': []})
+            if data is None:
+                data=self.cache.get(query,lambda:self._build_dashboard(query,c),copy_result=False)
             if admin:
                 from app.services.admin_projection import project_admin_dashboard
                 data=project_admin_dashboard(data)
             return data.model_dump_json(by_alias=True,exclude_unset=True).encode()
-        return self.payloads.get((admin,query),render)
+        return self.payloads.get((admin,query),render,copy_result=False)
+
+    def _bounds(self, c, query, product, grain, at, conditions):
+        h = self.history
+        materialized = c.get('dashboard_bounds')
+        if materialized:
+            physical = {'aqi_hourly': 'fact_aqi_hourly', 'aqi_daily': 'fact_aqi_daily',
+                        'aqi_period': 'fact_aqi_period'}[product]
+            pins = c['snapshots']
+            entry = materialized.get(product, {})
+            dimensions = {name: pins['nessie.aq_gold.' + name] for name in DASHBOARD_DIMENSIONS}
+            if entry.get('snapshots') == [pins['nessie.aq_gold.' + physical], *dimensions.values()]:
+                selected = [
+                    series_id for series_id, (source, method, profile, province) in materialized['series'].items()
+                    if source == query.source and (not query.series_id or query.series_id == series_id)
+                    and (not query.method_version or query.method_version == method)
+                    and (not query.applicability_profile or query.applicability_profile == profile)
+                    and (not query.province_codes or province in query.province_codes)
+                ]
+                by_series = entry['rows'][grain]
+                rows = [by_series[series_id] for series_id in selected if series_id in by_series]
+                if not rows:
+                    return {'lo': None, 'hi': None}
+                hi = max(row['hi'] for row in rows)
+                return {'lo': min(row['lo'] for row in rows), 'hi': max(row['hi'] for row in rows),
+                        'period_end': max((row['period_end'] for row in rows if 'period_end' in row), default=None),
+                        'shared_latest_slot': len(rows) == len(selected) and all(row['hi'] == hi for row in rows)}
+        # Older publications remain readable during deployment and rollback.
+        period_end = ',max(f.period_end) period_end' if product == 'aqi_period' else ''
+        rows = h.client.query(
+            f'SELECT min(f.{at}) lo,max(f.{at}) hi{period_end} FROM {h.pinned(c, product)} f '
+            f"JOIN {h.pinned(c, 'series')} s ON f.series_id=s.series_id WHERE " + ' AND '.join(conditions))
+        return rows[0] if rows else {'lo': None, 'hi': None}
 
     def _build_dashboard(self,query,c):
         h=self.history
@@ -208,22 +265,27 @@ class DashboardRepository:
         if grain=='hourly':product='aqi_hourly';at='hour_start_utc'
         elif grain=='daily':product='aqi_daily';at='local_date'
         else:product='aqi_period';at='period_start';conditions.append('f.period_grain='+self.literal(grain))
-        period_end=',max(f.period_end) period_end' if product=='aqi_period' else ''
-        bounds=h.client.query('SELECT min(f.'+at+') lo,max(f.'+at+') hi'+period_end+' FROM '+h.pinned(c,product)+' f JOIN '+h.pinned(c,'series')+' s ON f.series_id=s.series_id WHERE '+' AND '.join(conditions))
-        if not bounds or bounds[0]['hi'] is None:
+        bounds=self._bounds(c,query,product,grain,at,conditions)
+        if bounds['hi'] is None:
             return DashboardData(province_snapshots=[],dashboard_trend_records=[],emission_records=[],emission_sectors=[])
         def instant(value):
             text=str(value).replace('Z','+00:00');at=datetime.fromisoformat(text)
             return at.replace(tzinfo=VN if len(text)==10 else timezone.utc) if at.tzinfo is None else at
-        latest_instant=instant(bounds[0]['hi']);latest=latest_instant.astimezone(VN).date().isoformat()
+        latest_instant=instant(bounds['hi']);latest=latest_instant.astimezone(VN).date().isoformat()
         if grain=='hourly':
             lo,hi=query.bounds(latest_instant.isoformat());hi+=timedelta(microseconds=1)
             start,end=lo.isoformat(),hi.isoformat()
         else:
             start=instant(query.start).astimezone(VN).date().isoformat() if query.start else (date.fromisoformat(latest)-timedelta(days=365)).isoformat()
             end=(instant(query.end).astimezone(VN).date()+timedelta(days=1)).isoformat() if query.end else (date.fromisoformat(latest)+timedelta(days=1)).isoformat()
-        result=h.history('aqi',grain,start,end,'province',source_system=source,series_id=query.series_id,
-            method_version=query.method_version,publication_id=c['publication_id'],limit=25000,applicability_profile=query.applicability_profile,context=c,province_ids=query.province_codes)
+        # If every matching CAMS series has an AQI row at the default latest
+        # hour, no earlier timestamp can contribute to its snapshot. Rows with
+        # a null AQI still count as present and keep their published quality.
+        one_snapshot_slot = (query.snapshot_only and source == 'cams' and query.resolution == 'hourly'
+                             and not query.start and not query.end and bounds.get('shared_latest_slot'))
+        scan_start = latest_instant.isoformat() if one_snapshot_slot else start
+        result=h.history('aqi',grain,scan_start,end,'province',source_system=source,series_id=query.series_id,
+            method_version=query.method_version,publication_id=c['publication_id'],limit=25000,applicability_profile=query.applicability_profile,context=c,province_ids=query.province_codes,dashboard_projection=True,latest_only=query.snapshot_only and not one_snapshot_slot,three_hourly=query.resolution=='3h')
         if result['next_cursor']:raise DataSourceUnavailable('Dashboard scope exceeds bounded result; narrow filters')
         points={};names={};identities={};unmapped=set();multiple_points={};point_catalog={}
         for row in result['rows']:
@@ -240,18 +302,28 @@ class DashboardRepository:
             identities[code]=row
         filters=["f.granularity="+self.literal(grain),'s.source_system='+self.literal(source),"s.location_grain='province'"]
         if grain=='hourly':
-            filters += ['f.period_start_utc>=TIMESTAMP '+self.literal(lo.astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M:%S.%f')+' UTC'),'f.period_start_utc<TIMESTAMP '+self.literal(hi.astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M:%S.%f')+' UTC')]
+            scan_lo = latest_instant if one_snapshot_slot else lo
+            filters += ['f.period_start_utc>=TIMESTAMP '+self.literal(scan_lo.astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M:%S.%f')+' UTC'),'f.period_start_utc<TIMESTAMP '+self.literal(hi.astimezone(timezone.utc).strftime('%Y-%m-%d %H:%M:%S.%f')+' UTC')]
         else:
             filters += ['f.period_start_utc>=TIMESTAMP '+self.literal(start+' 00:00:00 Asia/Ho_Chi_Minh'),'f.period_start_utc<TIMESTAMP '+self.literal(end+' 00:00:00 Asia/Ho_Chi_Minh')]
         if query.series_id:filters.append('s.series_id='+self.literal(query.series_id))
         if query.method_version:filters.append('s.method_version='+self.literal(query.method_version))
         if query.applicability_profile:filters.append('s.applicability_profile='+self.literal(query.applicability_profile))
         if query.province_codes:filters.append('l.province_id IN ('+','.join(self.literal(code) for code in query.province_codes)+')')
+        if query.resolution=='3h':filters.append('mod(hour(f.period_start_utc), 3) = 0')
         if query.metrics:
-            allowed=set(DashboardTrendRecord.model_fields)-{'province_code','date'}
-            if any(metric not in allowed for metric in query.metrics):raise ValueError('Unknown dashboard metric')
             filters.append('f.metric IN ('+','.join(self.literal(metric) for metric in query.metrics)+')')
-        metrics=h.client.query('SELECT l.province_id,l.name,s.series_id,f.period_start_utc,map_agg(f.metric,f.value) metric_values,map_agg(f.metric,f.unit) metric_units,map_agg(f.metric,f.valid_samples) metric_counts FROM '+h.pinned(c,'metric_period')+' f JOIN '+h.pinned(c,'series')+' s ON f.series_id=s.series_id JOIN '+h.pinned(c,'location')+' l ON s.location_id=l.location_id WHERE '+' AND '.join(filters)+' GROUP BY l.province_id,l.name,s.series_id,f.period_start_utc ORDER BY f.period_start_utc LIMIT 25001')
+        metric_sql = ('SELECT l.province_id,l.name,s.series_id,f.period_start_utc,map_agg(f.metric,f.value) metric_values,'
+                      'map_agg(f.metric,f.unit) metric_units,map_agg(f.metric,f.valid_samples) metric_counts FROM '
+                      + h.pinned(c,'metric_period')+' f JOIN '+h.pinned(c,'series')+' s ON f.series_id=s.series_id JOIN '
+                      + h.pinned(c,'location')+' l ON s.location_id=l.location_id WHERE '+' AND '.join(filters)
+                      +' GROUP BY l.province_id,l.name,s.series_id,f.period_start_utc')
+        if query.snapshot_only and not one_snapshot_slot:
+            metric_sql = ('SELECT * FROM (' + metric_sql + ') ORDER BY row_number() OVER '
+                          '(PARTITION BY series_id ORDER BY period_start_utc DESC) FETCH FIRST ROW WITH TIES')
+        else:
+            metric_sql += ' ORDER BY f.period_start_utc LIMIT 25001'
+        metrics = [] if query.metrics == ('aqi',) else h.client.query(metric_sql)
         if len(metrics)>25000:raise DataSourceUnavailable('Dashboard scope exceeds bounded response; narrow filters')
         units={}
         def wire_metric(name):
@@ -305,10 +377,10 @@ class DashboardRepository:
             source_provenance=[point_catalog[sid] for sid in sorted(point_catalog)],
             support_sources=c.get('source_availability',[]),
             sampling_note='Provider request-point snapshots; province association does not establish province-wide coverage. Select one series when points overlap.' if source=='api_ninjas' else None,
-            observation_start=instant(bounds[0]['lo']).isoformat(),observation_end=(instant(bounds[0]['period_end']).isoformat() if bounds[0].get('period_end') else (latest_instant+timedelta(hours=1) if grain=='hourly' else latest_instant+timedelta(days=1)).isoformat()),available_years=list(range(int(str(bounds[0]['lo'])[:4]),int(latest[:4])+1)),query_start=query.start,query_end=query.end,
+            observation_start=instant(bounds['lo']).isoformat(),observation_end=(instant(bounds['period_end']).isoformat() if bounds.get('period_end') else (latest_instant+timedelta(hours=1) if grain=='hourly' else latest_instant+timedelta(days=1)).isoformat()),available_years=list(range(int(str(bounds['lo'])[:4]),int(latest[:4])+1)),query_start=query.start,query_end=query.end,
             timezone='Asia/Ho_Chi_Minh',minimum_spatial_coverage=None,minimum_monthly_coverage=None,
             note='Clean Lakehouse. Month/year AQI is the arithmetic mean of eligible daily AQI. Unknown units remain unavailable.')
-        return DashboardData(province_snapshots=snapshots,dashboard_trend_records=trends,emission_records=[],emission_sectors=[],metadata=metadata)
+        return DashboardData(province_snapshots=snapshots,dashboard_trend_records=[] if query.snapshot_only else trends,emission_records=[],emission_sectors=[],metadata=metadata)
 
     @staticmethod
     def literal(value):

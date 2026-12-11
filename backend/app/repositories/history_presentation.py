@@ -36,26 +36,53 @@ class HistoryPresentation:
                 if isinstance(value,datetime) or value is not None and 'T' in str(value):
                     parsed=value if isinstance(value,datetime) else datetime.fromisoformat(str(value).replace('Z','+00:00'))
                     if parsed.tzinfo is None or parsed.astimezone(VN).time()!=time():raise ValueError('Calendar bounds require Vietnam local midnight or date values')
-        h=self.history;c=h.resolve(timeline_id)
+        h=self.history
+        fallback_prefix = f'overall.{pollutant}.'
+        overall_cursor = cursor.removeprefix(fallback_prefix) if cursor and cursor.startswith(fallback_prefix) else None
+        if overall_cursor is not None and (not provider or not overall_cursor):
+            raise ValueError('Invalid provider cursor')
+        c=h.resolve(timeline_id) if timeline_id or not cursor else None
         if compatibility_id and compatibility_id not in (source,series_id):raise ValueError('Selected compatibility does not match source/series')
         metric=('aqi' if pollutant=='aqi' else 'iaqi_'+pollutant) if native or provider else pollutant
         bound=lambda v:v.isoformat() if resolution=='hourly' and isinstance(v,datetime) else local_bound(v)
-        options=dict(granularity=resolution,start=bound(start),end=bound(end),province_id=admin_code,source_system=source,series_id=series_id,method_version=method_version,publication_id=c['publication_id'],limit=limit,cursor=cursor,applicability_profile=applicability_profile,dataset_ids=['waqi/historical'] if native else ['waqi/live','api_ninjas/province_air_quality'] if provider else None,context=c)
-        values=h.history(metric=metric,**options)
-        overall=values if metric=='aqi' else h.history(metric='aqi',**dict(options,cursor=None,limit=25000))
+        options=dict(granularity=resolution,start=bound(start),end=bound(end),province_id=admin_code,source_system=source,series_id=series_id,method_version=method_version,publication_id=c['publication_id'] if c else None,limit=limit,cursor=cursor,applicability_profile=applicability_profile,dataset_ids=['waqi/historical'] if native else ['waqi/live','api_ninjas/province_air_quality'] if provider else None,context=c)
+        values=h.history(metric='aqi' if overall_cursor else metric,
+                         **(options | {'cursor': overall_cursor or cursor}))
+        if c is None:
+            c = h.resolve(values['publication_id'])
+        overall = values
+        component_missing = bool(overall_cursor) or (provider and metric != 'aqi' and not values['rows'] and not cursor)
+        if metric != 'aqi' and not overall_cursor:
+            base = options | {'cursor': None, 'publication_id': c['publication_id'], 'context': c}
+            if values['rows']:
+                rows = values['rows']
+                first = rows[0]['period_start']
+                last = rows[-1]['period_start']
+                if resolution == 'hourly':
+                    after = (datetime.fromisoformat(last.replace('Z', '+00:00')) + timedelta(hours=1)).isoformat()
+                else:
+                    first = local_bound(first)
+                    after = (date.fromisoformat(local_bound(last)) + timedelta(days=1)).isoformat()
+                # The published AQI join is only needed at timestamps on this
+                # component page. Resolve it on the cursor's publication.
+                overall = h.history(metric='aqi', **(base | {'start': first, 'end': after, 'limit': 25000}))
+            elif component_missing:
+                overall = h.history(metric='aqi', **base)
         lookup={(r['series_id'],str(r['period_start'])):r for r in overall['rows']}
         rows=[]
         # Overall rows anchor provider missing/component-absent states, without
         # copying overall six times into a stored fact.
-        points=values['rows'];component_missing=provider and not points
-        if component_missing:points=overall['rows']
+        points=overall['rows'] if component_missing else values['rows']
         for r in points:
             at=str(r['period_start']);aqi=lookup.get((r['series_id'],at),r if metric=='aqi' else {})
             when=at if 'T' in at or ' ' in at else at+'T00:00:00+07:00'
             day=local_bound(when)
             observation_time=(aqi.get('observed_at_utc') if provider else when if resolution=='hourly' and not native else None)
             rows.append(dict(r,value=None if component_missing else r['value'],published_release_id=c['publication_id'],release_id=c['publication_id'],source=r['source_system'],admin_code=r.get('province_id'),observation_time=observation_time,hour_start_utc=when if resolution=='hourly' else None,aqi_date_local=day,observation_date=day,resolution=resolution,pollutant=pollutant,aqi=aqi.get('value'),provider_aqi=r['value'] if native else aqi.get('value') if provider else None,sub_index=r['value'] if metric!='aqi' and (native or provider) and not component_missing else None,aqi_origin=r['aqi_origin'],aqi_scheme='provider_native' if native or provider else 'model',provider_aqi_scheme='provider_reported',aqi_method_version=r['method_version'],coverage=r.get('coverage_ratio')))
-        return dict(published_release_id=c['publication_id'],release_id=c['publication_id'],published_timeline_id=c['publication_id'],published_release_ids=[c['publication_id']],resolution=resolution,rows=rows,next_cursor=values['next_cursor'],missing_scopes=[],source_availability=c.get('source_availability',[]))
+        next_cursor = values['next_cursor']
+        if component_missing:
+            next_cursor = fallback_prefix + overall['next_cursor'] if overall['next_cursor'] else None
+        return dict(published_release_id=c['publication_id'],release_id=c['publication_id'],published_timeline_id=c['publication_id'],published_release_ids=[c['publication_id']],resolution=resolution,rows=rows,next_cursor=next_cursor,missing_scopes=[],source_availability=c.get('source_availability',[]))
 
     def calendar(self,code,months=12,end=None,source='cams',series_id=None,method_version=None,timeline_id=None):
         h=self.history;c=h.resolve(timeline_id)

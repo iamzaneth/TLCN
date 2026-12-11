@@ -33,6 +33,7 @@ class DashboardQuery:
     timeline_id: str | None = None
     province_codes: tuple[str, ...] = ()
     metrics: tuple[str, ...] = ()
+    snapshot_only: bool = False
 
     def bounds(self, latest: str) -> tuple[datetime, datetime]:
         end = utc_bound(self.end, end=True) if self.end else utc_bound(latest)

@@ -11,10 +11,11 @@ from app.core.result_cache import ResultCache
 
 
 class TrinoClient:
-    def __init__(self,uri,user='gold_api',timeout=30):
+    def __init__(self,uri,user='gold_api',timeout=30,source='dashboard-api'):
         self.uri=uri.rstrip('/')
         self.user=user
         self.timeout=timeout
+        self.source=source
         self.cache=ResultCache()
         self._local=local()
 
@@ -47,22 +48,36 @@ class TrinoClient:
         return rows
 
     def _execute(self,sql):
+        result = []
+        with self.stream(sql) as rows:
+            for row in rows:
+                result.append(row)
+                if len(result) > 200000:
+                    raise DataSourceUnavailable('Gold query exceeded bounded result size')
+        return result
+
+    def stream(self, sql):
+        from contextlib import closing
+        return closing(self._rows(sql))
+
+    def _rows(self, sql):
         self.last_stats={}
         self.last_query_id=None
         deadline=time.monotonic()+self.timeout
         url=self.uri+'/v1/statement'
         data=sql.encode()
         columns=None
-        result=[]
+        cancel_uri = None
         try:
             while url:
                 if time.monotonic()>=deadline:
                     raise DataSourceUnavailable('Trino query deadline exceeded')
                 if urlsplit(url).netloc!=urlsplit(self.uri).netloc:
                     raise DataSourceUnavailable('Unexpected Trino nextUri host')
-                request=Request(url,data=data,headers={'X-Trino-User':self.user,'X-Trino-Time-Zone':'UTC'})
+                request=Request(url,data=data,headers={'X-Trino-User':self.user,'X-Trino-Time-Zone':'UTC','X-Trino-Source':self.source})
                 with urlopen(request,timeout=max(0.1,min(10,deadline-time.monotonic()))) as response:
                     page=json.load(response)
+                url = cancel_uri = page.get('nextUri')
                 self.last_stats=page.get('stats',self.last_stats)
                 self.last_query_id=page.get('id',self.last_query_id)
                 if page.get('error'):
@@ -71,11 +86,15 @@ class TrinoClient:
                 if page.get('columns'):
                     columns=[c['name'] for c in page['columns']]
                 if page.get('data'):
-                    result.extend(dict(zip(columns,[v.replace(' UTC','Z').replace(' ','T',1) if isinstance(v,str) and v.endswith(' UTC') else v for v in row])) for row in page['data'])
-                    if len(result)>200000:
-                        raise DataSourceUnavailable('Gold query exceeded bounded result size')
-                url=page.get('nextUri')
+                    for row in page['data']:
+                        yield dict(zip(columns, (v.replace(' UTC','Z').replace(' ','T',1) if isinstance(v,str) and v.endswith(' UTC') else v for v in row)))
                 data=None
-            return result
         except (URLError,HTTPError,OSError,ValueError) as exc:
             raise DataSourceUnavailable('Gold Trino service unavailable') from exc
+        finally:
+            if cancel_uri and urlsplit(cancel_uri).netloc == urlsplit(self.uri).netloc:
+                try:
+                    with urlopen(Request(cancel_uri, method='DELETE', headers={'X-Trino-User': self.user}), timeout=1):
+                        pass
+                except OSError:
+                    pass

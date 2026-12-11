@@ -4,7 +4,6 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from starlette.middleware.gzip import GZipMiddleware
 
 from app.api.router import api_router
 from app.core.config import Settings
@@ -69,6 +68,8 @@ def create_app(
     application.state.auth_settings = settings
     import httpx
     from app.core.result_cache import ResultCache
+    from app.core.http_cache import ConditionalJSON, NegotiatedGZipMiddleware
+    application.state.dashboard_http = ConditionalJSON()
     application.state.auth_http = httpx.Client(timeout=8, limits=httpx.Limits(max_connections=16,max_keepalive_connections=8,keepalive_expiry=60))
     # Only simultaneous identity checks share work; completed authorization
     # decisions are never retained between requests.
@@ -80,7 +81,7 @@ def create_app(
     application.state.gold_repository = HistoryRepository(history.client if history is not None else TrinoClient(settings.gold_trino_uri, settings.gold_trino_user))
     from app.services.expert_cache import ExpertAnalysisService
     application.state.expert_analysis = ExpertAnalysisService(application.state.dashboard_service, application.state.gold_repository)
-    application.add_middleware(GZipMiddleware, minimum_size=1000)
+    application.add_middleware(NegotiatedGZipMiddleware, minimum_size=1000)
     application.include_router(api_router)
 
     @application.exception_handler(LiveUnavailable)
