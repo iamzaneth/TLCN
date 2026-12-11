@@ -4,6 +4,7 @@ Usage: spark-submit .../lakehouse/run.py --sources geography,waqi,emissions
        spark-submit .../lakehouse/run.py --sources cams --start 2003-01-02 --end 2003-01-03
 """
 import argparse
+from contextlib import contextmanager
 from datetime import date,datetime,timezone,timedelta
 import fcntl
 import json
@@ -58,6 +59,22 @@ def validate(spark):
     return counts
 
 
+@contextmanager
+def metric_layout_phase(phase, qualified=None):
+    start = time.monotonic()
+    try:
+        yield
+    except BaseException:
+        completed = False
+        raise
+    else:
+        completed = True
+    finally:
+        print('AQ_METRIC_LAYOUT_PHASE ' + encoded(dict(
+            phase=phase, table=qualified, completed=completed, elapsed_seconds=round(time.monotonic()-start, 3),
+        )), flush=True)
+
+
 def rewrite_metric_layout(spark, qualified, original):
     """Evolve and verify one metric mart while its publication remains pinned."""
     from core import snapshot
@@ -65,24 +82,28 @@ def rewrite_metric_layout(spark, qualified, original):
     catalog, namespace, name = qualified.split('.')
     iceberg = spark._jvm.org.apache.iceberg.spark.Spark3Util.loadIcebergTable(spark._jsparkSession, qualified)
     if not any(field.name() == 'granularity' for field in iceberg.spec().fields()):
-        spark.sql(f'ALTER TABLE {qualified} ADD PARTITION FIELD granularity').collect()
-        iceberg.refresh()
+        with metric_layout_phase('partition_evolution', qualified):
+            spark.sql(f'ALTER TABLE {qualified} ADD PARTITION FIELD granularity').collect()
+            iceberg.refresh()
     spec_id = iceberg.spec().specId()
     old_data_files = f'content = 0 AND spec_id <> {spec_id}'
     if not spark.table(qualified + '.files').where(old_data_files).limit(1).count():
         return original
-    spark.sql(f"""CALL {catalog}.system.rewrite_data_files(
-        table => '{namespace}.{name}',
-        options => map('rewrite-all', 'true', 'target-file-size-bytes', '134217728')
-    )""").collect()
-    spark.sql(f"CALL {catalog}.system.rewrite_manifests(table => '{namespace}.{name}')").collect()
-    candidate = snapshot(spark, qualified)
-    if spark.table(qualified + '.files').where(old_data_files).limit(1).count():
-        raise ValueError('Metric partition rewrite left files on the previous spec')
-    old = spark.read.option('snapshot-id', str(original)).table(qualified)
-    new = spark.read.option('snapshot-id', str(candidate)).table(qualified)
-    if old.exceptAll(new).limit(1).count() or new.exceptAll(old).limit(1).count():
-        raise ValueError('Metric partition rewrite changed published observations')
+    with metric_layout_phase('rewrite_files', qualified):
+        spark.sql(f"""CALL {catalog}.system.rewrite_data_files(
+            table => '{namespace}.{name}',
+            options => map('rewrite-all', 'true', 'target-file-size-bytes', '134217728')
+        )""").collect()
+    with metric_layout_phase('rewrite_manifests', qualified):
+        spark.sql(f"CALL {catalog}.system.rewrite_manifests(table => '{namespace}.{name}')").collect()
+    with metric_layout_phase('exact_equivalence', qualified):
+        candidate = snapshot(spark, qualified)
+        if spark.table(qualified + '.files').where(old_data_files).limit(1).count():
+            raise ValueError('Metric partition rewrite left files on the previous spec')
+        old = spark.read.option('snapshot-id', str(original)).table(qualified)
+        new = spark.read.option('snapshot-id', str(candidate)).table(qualified)
+        if old.exceptAll(new).limit(1).count() or new.exceptAll(old).limit(1).count():
+            raise ValueError('Metric partition rewrite changed published observations')
     return candidate
 
 
@@ -100,8 +121,9 @@ def optimize_metric_layout(spark, head):
     ):
         return head
     validation['metric_layout_equivalence'] = rewritten
-    return publication(spark, json.loads(head['inputs_json']), json.loads(head['policies_json']), validation,
-                       operation='maintenance:metric-granularity-partition')
+    with metric_layout_phase('publish_metadata_and_activate'):
+        return publication(spark, json.loads(head['inputs_json']), json.loads(head['policies_json']), validation,
+                           operation='maintenance:metric-granularity-partition')
 
 
 def main():
