@@ -234,7 +234,70 @@ For rollback use the existing fenced restore command with the preceding ID. Olde
 python3 scripts/lakehouse_ops.py process -- --restore PRIOR_PUBLICATION_ID
 ```
 
-The production partition spec, persisted facts and active publication were unchanged during benchmarks. The Spark availability audit was read-only. The grain layout experiment wrote only private benchmark tables. The private Spark publication rehearsal rewrote 6,000 pollutant, 6,000 environmental, and 48 IAQI rows with exact multiset equality. It verified an idempotent second invocation, the parent-pointer rollback, unchanged dashboard bounds and availability metadata, and recovery after an injected failure before pointer activation. A separate process test against a private writer-lock directory rejected competing claim, revoke and acquire operations and refused the stale owner after handover. A full production-volume migration has yet to run.
+The production partition spec, persisted facts and active publication were unchanged during benchmarks. The Spark availability audit was read-only. The grain layout experiment wrote only private benchmark tables. The private Spark publication rehearsal rewrote 6,000 pollutant, 6,000 environmental, and 48 IAQI rows with exact multiset equality. It verified an idempotent second invocation, the parent-pointer rollback, unchanged dashboard bounds and availability metadata, and recovery after an injected failure before pointer activation. A separate process test against a private writer-lock directory rejected competing claim, revoke and acquire operations and refused the stale owner after handover. The subsequent running-system migration is recorded below.
+
+### Running Lakehouse deployment on 2026-12-11
+
+The active publication moved from `95bfcb42596de9e01ac686c33e974f50415a80f2580f7ab76062d0f9802275b3` to `26430b7b75ac0c7c006a079b3aa8e3045b2c61dfd958e8a30ec74afe5b63d911`. The recorded preflight and baseline window started at 2026-12-11T11:34:22Z. The fenced migration started at 2026-12-11T11:41:59Z and completed at 2026-12-11T11:48:35Z, taking **6 minutes 36 seconds**. Preflight and baseline took 7 minutes 37 seconds from their recorded start.
+
+Preflight confirmed that all 28 registered pins matched their working heads. The Airflow writer pool had one slot, no lease was active, and there were no pending writer runs or running Spark writers. The landing DAG was enabled and had no schedule. The daily Supabase DAG was already paused. Both settings were unchanged after deployment, and the CLI released its lease.
+
+| Affected fact | Prior pin | Active pin | Rows before and after | Active files before → after | Active file bytes before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `fact_pollutant_measurement` | 7600413704762275652 | 5298129886728793003 | 7,466,808 | 77 → 76 | 302,857,948 → 302,110,202 |
+| `fact_environmental_measurement` | 5084083934087829232 | 1273819369287893096 | 6,222,340 | 77 → 76 | 253,232,489 → 252,440,516 |
+| `fact_pollutant_iaqi` | 7137617682724937845 | 7226100079086122985 | 176,358 | 154 → 154 | 2,715,033 → 2,715,033 |
+
+All 306 active files use spec 1, `months(period_start_utc), granularity`. Prior files used spec 0, `months(period_start_utc)`. The old-spec manifests in the active snapshots contain only deletion entries. Each fact has one live manifest under spec 1. Available storage on the MinIO backing filesystem was approximately 53.58 GB before and 52.99 GB immediately after. The previous snapshots and their files were retained.
+
+| Phase (seconds) | Pollutant measurement | Environmental measurement | Pollutant IAQI |
+| --- | ---: | ---: | ---: |
+| Partition evolution | 0.120 | 0.027 | 0.022 |
+| Data-file rewrite | 37.051 | 28.513 | 3.242 |
+| Manifest rewrite | 0.042 | 0.015 | 0.015 |
+| Bidirectional exact row comparison | 158.465 | 137.163 | 5.732 |
+
+Publication metadata generation and activation took 5.885 seconds together. Iceberg recorded the registry commit at 11:48:29.575 UTC and the active-pointer commit at 11:48:30.199 UTC, 0.624 seconds later. The remaining command time includes lease acquisition and release, Spark startup, schema and ownership checks, and recovery checks. Sampled HTTP readiness, public dashboard requests and Trino remained available during the migration.
+
+Spark verified both directions of `EXCEPT ALL` for each fact before activation. Post-deployment checks confirmed unchanged columns and types, row counts and 25 unaffected pins, including all Silver and AQI fact pins. No Bronze processing ran. Trino independently matched the bounds for all 34 CAMS province series at hourly, daily, monthly and yearly resolution. The new source availability key contains the same empty list as the legacy resolution of this publication. Old and new pins returned equal observation and national map values for the four tested scopes. Keyset paging matched across the pins, and 59 gzip-streamed CSV rows matched the paginated values, units, quality and chronological order.
+
+### Running-system performance
+
+The live HTTP check ran 13 requests per operation, using the first observation separately and the next 12 for warm p95. An already-cached baseline map responded in 13 ms on that first observation. The controlled cold check ran ten paired rounds against the retained and active canonical pins using the same current FastAPI code, with result caches cleared for each pair. Trino and storage caches remained warm. Cold p95 is the maximum in ten samples. The live HTTP path additionally includes the loopback network and running worker.
+
+| Workload | Controlled cold p95 before → after (ms) | Live first hit before → after (ms) | Live warm p95 before → after (ms) | Decoded bytes before → after |
+| --- | ---: | ---: | ---: | ---: |
+| National snapshot | 1166.3 → 367.8 | 13.0 → 459.9 | 12.4 → 3.1 | 37,193 → 37,193 |
+| Selected province | 584.7 → 354.6 | 523.1 → 315.2 | 11.2 → 3.1 | 26,351 → 26,351 |
+| Selected PM2.5 | 542.4 → 357.6 | 172.9 → 181.7 | 15.3 → 1.6 | 7,333 → 7,333 |
+| One-year monthly | 551.4 → 398.4 | 475.4 → 396.1 | 12.7 → 3.3 | 351,667 → 351,667 |
+| National yearly | 508.0 → 329.7 | 373.2 → 271.5 | 13.3 → 2.3 | 61,943 → 61,943 |
+| First history page | 244.5 → 197.1 | 159.0 → 131.5 | 15.5 → 6.8 | 45,822 → 45,822 |
+| Next history page | — | 209.6 → 195.2 | 21.4 → 4.3 | 45,804 → 45,804 |
+
+For one-year monthly data, wire size was 110,237 → 110,026 bytes with gzip. Dashboard validators returned an empty 304, and gzip refusal returned identity. In the controlled map test the exact bounds index removed a statement that had read 39.60 MB and processed 1,193,032 rows on the prior publication. The current map still issues its pinned observation queries.
+
+Direct SQL ran ten times per scope per publication through Trino with the canonical verified metric union and dimension joins. The processed rows below are Trino operator counters. They can exceed fact records. The two-year Expert input is a read-only metric input query. Authenticated Expert end-to-end timings require a real authorized session.
+
+| SQL workload | Physical bytes before → after | Processed rows before → after | Planning p50 before → after (ms) | Trino elapsed p50 before → after (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| Selected province | 16,266,747 → 1,831,858 | 647,789 → 67,341 | 88 → 109 | 158 → 182 |
+| Selected PM2.5 | 7,421,280 → 997,669 | 341,689 → 25,081 | 89 → 98 | 149 → 167 |
+| One-year monthly | 39,534,626 → 618,227 | 1,511,850 → 18,094 | 88 → 86 | 175 → 167 |
+| National yearly | 1,868,306 → 77,536 | 45,770 → 1,638 | 86 → 86 | 147 → 144 |
+| Two-year Expert PM2.5 input SQL | 41,102,023 → 640,573 | 1,639,400 → 10,665 | 120 → 88 | 237 → 149 |
+
+The monthly and yearly scans dropped substantially on the active tables. Isolated Trino execution for the province and metric requests was slower in this sample despite fewer bytes. The controlled HTTP requests were faster because both those requests also avoided a historical date-bounds query.
+
+### Application cutover and remaining verification
+
+The backend was restarted on port 8000 with its previous command and environment and reached historical readiness after 0.81 seconds. The documented Vite service on port 5173 was already serving current workspace code. Its proxy, live frontend and current production build were verified. MinIO, Nessie, PostgreSQL, Airflow, Trino and Spark stayed running.
+
+Chromium through the live frontend verified the national map and selection of Hà Nội in 42.6 ms, an initial scoped province chart in 886.3 ms, and cached province resolution changes in 49.9–66.7 ms. These cached changes made no additional province data requests after the initial hourly and daily loads. Both anonymous Expert and Admin routes redirected to sign-in. Chromium reported no page errors.
+
+The post-deployment run passed 34 backend tests, 15 frontend tests, type checking, ESLint, and the production build. No authorized Expert or Admin session was available for this run. Authenticated role switching, comparison screens, analytical tabs and regulatory screens on the live deployment remain unverified. The earlier isolated UI and scalability results remain separate evidence.
+
+To roll back through the existing fenced operation, use `python3 scripts/lakehouse_ops.py process -- --restore 95bfcb42596de9e01ac686c33e974f50415a80f2580f7ab76062d0f9802275b3`. The previous publication is still independently readable. Deployment logs, exact pins, HTTP and SQL samples, and the execution checkpoint are under `reports/gold-layout-deployment/`.
 
 ### Reproduce
 
@@ -274,9 +337,8 @@ References for the layout and retention design. [Trino Iceberg connector](https:
 - The selected-province request continued to exceed the 20% relative p95 growth target in controlled runs, even though its absolute latency stayed under the 800 ms target and its physical scans stayed constant. The national yearly overview crossed the relative target depending on the manifest layout and test run. The fixed-scope target was therefore not uniformly achieved.
 - Legacy publications without bounds still take the original availability path. The selected full national response remains a compatibility payload of about 4.04 MB decoded. Province details and snapshot maps are available without that full payload.
 - Cold workspace paint includes lazy module loading and is around 0.8 seconds on this host. Warm role budgets were exercised with fixture authorization and the actual historical payloads. Production Supabase latency has yet to be measured.
-- Rollout still needs the fenced Gold migration where historical files use the previous partition spec. The active Gold publication has stayed unchanged during validation.
 - Visualization keeps explicit calendar resolution controls and existing hourly and daily request limits. Monthly and yearly views support long scopes. Automatic resolution and display downsampling were deferred to preserve the existing resolution, peak and missing-data behavior. The full exact CSV is an API workflow and the existing dashboard CSV action continues to export the displayed data.
 
 ## Durable checkpoint
 
-The saved checkpoints are `reports/dashboard-performance/checkpoints.json` and `grain-checkpoints.json`. Native and grain API samples, paired runs, exact-row verification, Spark private publication rehearsal, full export measurements and browser logs live beside them. The native data can be reused with `--checkpoints` and API cases with `--resume`. The grain copy emits each committed snapshot to `grain-build.log`. Records from an interrupted run are separate from a completed result. The final read-only registry check matched the original canonical publication ID.
+The saved checkpoints are `reports/dashboard-performance/checkpoints.json` and `grain-checkpoints.json`. Native and grain API samples, paired runs, exact-row verification, Spark private publication rehearsal, full export measurements and browser logs live beside them. The native data can be reused with `--checkpoints` and API cases with `--resume`. The grain copy emits each committed snapshot to `grain-build.log`. Records from an interrupted run are separate from a completed result. The final read-only registry check of the isolated benchmark matched the original canonical publication ID. The later running-system deployment uses a new publication, recorded in the deployment section.
