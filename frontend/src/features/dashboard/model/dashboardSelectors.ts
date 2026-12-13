@@ -37,16 +37,7 @@ export function weightedMetricMean(rows: AdminTrendRecord[], metric: Pollutant) 
   }
   return count ? total / count : null
 }
-export const hasPeriodFilter = (filters: DashboardFiltersValue) => filters.year !== 'all' || filters.month !== 'all' || Boolean(filters.startDate || filters.endDate)
-
 export const hasDateRange = (filters: DashboardFiltersValue) => Boolean(filters.startDate || filters.endDate)
-
-export function updateDashboardFilter<K extends keyof DashboardFiltersValue>(filters: DashboardFiltersValue, key: K, value: DashboardFiltersValue[K]): DashboardFiltersValue {
-  const next = { ...filters, [key]: value }
-  if (key === 'startDate' || key === 'endDate') { next.year = 'all'; next.month = 'all' }
-  if (key === 'year' || key === 'month') { next.startDate = ''; next.endDate = '' }
-  return next
-}
 
 export function validDateRange(filters: DashboardFiltersValue) {
   const valid = (value: string) => !value || isIsoDate(value.slice(0, 10))

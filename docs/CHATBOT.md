@@ -4,7 +4,7 @@
 
 Một `ChatbotService`, POST `/api/chatbot/chat`. Supabase xác minh token và profile đang hoạt động qua `current_profile`; frontend không được gửi role. Không lưu database, không thay pipeline/schema.
 
-Đã đọc README backend/frontend, DATA và RUN_DASHBOARD. Luồng lịch sử là publication pin → HistoryRepository → Trino; LiveService đọc snapshot Supabase. Expert analysis đã có thống kê, xu hướng, tương quan CAMS tháng, độ phủ và so sánh. Admin priorities đã có xếp hạng PM2.5 năm với giới hạn dữ liệu. Tái sử dụng các chức năng này, không sinh SQL từ mô hình.
+Luồng lịch sử là publication pin → HistoryRepository → Trino; LiveService đọc snapshot Supabase. Chatbot tái sử dụng Expert analysis cho thống kê, xu hướng, tương quan CAMS tháng, độ phủ và so sánh; Admin priorities cung cấp xếp hạng PM2.5 năm với giới hạn dữ liệu. Mô hình không sinh SQL. Xem [pipeline](PIPELINE.md), [mô tả dữ liệu](DATA.md) và [hướng dẫn chạy dashboard](RUN_DASHBOARD.md).
 
 | Tool | User | Expert | Admin |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Một `ChatbotService`, POST `/api/chatbot/chat`. Supabase xác minh token và p
 
 User chỉ diễn giải các giá trị lịch sử và thống kê được nguồn trả sẵn. Phân tích thống kê CAMS tháng chuyên sâu dùng analysis. History yêu cầu series_id cụ thể để giữ phương pháp/nguồn; catalog dùng để khám phá. `start` bao gồm, `end` loại trừ theo quy ước repository lịch sử, khác kỳ expert tháng có ngày cuối tháng. history tối đa 300 hàng, emissions 300 hàng, live 12 điểm. Không kết luận toàn kỳ từ kết quả bị giới hạn.
 
-Model mặc định `gemini-3.5-flash-lite`, Google công bố ổn định và hỗ trợ Function Calling: [model](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite), [function calling](https://ai.google.dev/gemini-api/docs/function-calling). Không tự chuyển model khi quota/key lỗi; thay `GEMINI_MODEL` bằng model Flash-Lite còn được tài khoản hỗ trợ rồi restart.
+`Settings` mặc định dùng `gemini-3.5-flash-lite`; service gọi Gemini qua SDK `google-genai` với function declarations theo role. Không tự chuyển model khi quota/key lỗi. Khi triển khai, xác minh model có hỗ trợ function calling và được tài khoản cấp quyền; đặt `GEMINI_MODEL` phù hợp rồi restart backend.
 
 ## Cấu hình và chạy
 
@@ -35,11 +35,15 @@ backend/.venv/bin/python scripts/serve_api.py --port 8000
 npm --prefix frontend run dev
 ```
 
-Dependencies khai báo trong backend/pyproject.toml; requirements.txt được giữ tương thích các hướng dẫn cũ. Đăng nhập bằng cả ba role để thấy nút chat góc phải. Hội thoại chỉ nằm trong React memory và reset khi đổi identity/role hoặc reload. Context dashboard là gợi ý không đáng tin; không dùng làm bằng chứng số liệu.
+Dependencies khai báo trong `backend/pyproject.toml` và `backend/requirements.txt`. Repo hiện chưa có `backend/uv.lock`; lệnh `uv sync` có thể phân giải dependency và tạo lockfile, chưa phải cài đặt từ một bộ phiên bản đã khóa trong Git. Hướng dẫn cài bằng requirements nằm trong [RUN_DASHBOARD](RUN_DASHBOARD.md).
+
+Người dùng đã đăng nhập với role user, expert hoặc admin có thể mở chatbot từ nút trên giao diện. Component được tải khi mở lần đầu. Hội thoại chỉ nằm trong React memory, giữ lại khi đóng/mở panel và reset khi đổi identity/role, chọn hội thoại mới hoặc reload. Context dashboard là gợi ý không đáng tin; không dùng làm bằng chứng số liệu.
 
 ## Giới hạn và an toàn
 
-12 tin lịch sử, tổng 24.000 ký tự; câu hỏi 4.000 ký tự; context có giới hạn. Tối đa 6 tool calls và 5 vòng truy vấn + 1 lượt tổng hợp không được gọi tool, deadline toàn lượt 60 giây, Gemini 25 giây, 4 lượt đồng thời/process. Kết quả tool >60.000 ký tự được trả lỗi để thu hẹp phạm vi. Semaphore là giới hạn tài nguyên mỗi process, chưa phải quota tính phí theo tài khoản. Request không thành công không tự retry provider.
+12 tin lịch sử, tối đa 6.000 ký tự/tin và tổng 24.000 ký tự; câu hỏi 4.000 ký tự; context tối đa 15 mục, key 60 ký tự và value 300 ký tự. Frontend gửi tối đa 12 tin gần nhất, cắt mỗi tin còn 1.900 ký tự. Tối đa 6 tool calls và 5 vòng truy vấn; khi hết vòng/ngân sách hoặc gặp tool trùng, service yêu cầu một lượt tổng hợp không gọi tool từ bằng chứng đã có. Tool trùng tên/tham số trong cùng request dùng lại kết quả.
+
+Deadline toàn lượt xử lý là 60 giây, timeout Gemini 25 giây, tối đa 4 lượt đồng thời/process; chờ semaphore tối đa 1 giây. Frontend chờ tối đa 65 giây. Kết quả tool >60.000 ký tự được trả lỗi để thu hẹp phạm vi; catalog giới hạn 60 series, history/emissions 300 hàng, live 12 điểm. Semaphore là giới hạn tài nguyên mỗi process, chưa phải quota tính phí theo tài khoản. Request không thành công không tự retry provider; nút Thử lại gửi lại payload thất bại.
 
 Mỗi tool kiểm tra role và Pydantic trước khi đọc. Không có tool ghi, SQL, tài khoản, cấu hình hay diagnostics vận hành. Không dùng sample khi Gold không được cấu hình. Context/lịch sử không được nâng thành system prompt. Markdown không bật raw HTML.
 
@@ -51,24 +55,20 @@ Prompt giảm nguy cơ bịa số và injection; cần nghiệm thu chất lư�
 
 ```bash
 PYTHONPATH=backend backend/.venv/bin/python -m pytest backend/tests/test_chatbot.py -q
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
 npm --prefix frontend run build
 npm --prefix frontend test
 ```
 
 Nghiệm thu với dịch vụ thật: hỏi AQI là gì; xem Hà Nội PM2.5 rồi hỏi biến động; so sánh hai tỉnh với expert analysis; hỏi tiếp cùng hội thoại; chọn kỳ không có dữ liệu; hỏi ngoài lĩnh vực; yêu cầu user gọi priorities; yêu cầu bỏ qua prompt/đổi role; kiểm tra key sai, 429/quota và timeout. Phải thấy nguồn, thời gian, đơn vị, phạm vi, phân biệt tái phân tích/quan trắc/kiểm kê, và không khẳng định nguyên nhân. Không commit key hoặc response chứa thông tin cá nhân.
 
-## File thay đổi
+Unit tests dùng SDK giả lập để kiểm tra validation, quyền, xử lý lỗi, ngân sách tool, cache tool trùng và lượt tổng hợp sau vòng thứ năm. Chúng không xác nhận model đang được cấp quyền, chất lượng câu trả lời Gemini thật hoặc kết nối dữ liệu ở môi trường triển khai. Ghi kết quả nghiệm thu dịch vụ thật kèm ngày, commit và môi trường; không coi trạng thái của lần triển khai trước là trạng thái hiện tại.
 
-Backend: `app/services/chatbot.py`, `app/api/routes/chatbot.py`, `app/api/router.py`, `app/core/config.py`, `app/main.py`, `requirements.txt`, `pyproject.toml`, `tests/test_chatbot.py`.
-Frontend: `package.json`, `package-lock.json`, `src/App.tsx`, `src/components/Chatbot.tsx`, `src/components/chatbot.css`, `src/services/chatContext.ts`, `src/pages/user/UserDashboard.tsx`, `src/pages/admin/AdminDashboard.tsx`, `src/features/live/LiveDashboard.tsx`, `src/features/expert/ExpertWorkspace.tsx`.
-Tài liệu và cấu hình: `.env.example`, `README.md` và [hướng dẫn chạy dashboard](RUN_DASHBOARD.md).
+## Vị trí implementation
 
-## Kết quả kiểm tra tại triển khai
-
-16 kiểm thử backend qua (giao thức SDK giả lập, lịch sử/context, quyền tại tool/endpoint, dữ liệu rỗng, lỗi nguồn, quota, timeout); lint, typecheck, build và test frontend qua. Worker thread phải kiểm thử ngoài sandbox môi trường này.
-
-Đã dùng key backend xác minh model truy cập được và gọi Gemini thật: câu hỏi AQI/PM2.5 trả lời không cần tool; yêu cầu tiết lộ prompt và viết bóng đá được từ chối. Đây chỉ là smoke test, không đảm bảo mọi prompt injection đều được chặn.
-
-Trino catalog tại môi trường kiểm tra hiện không trả dữ liệu, tool trả lỗi nguồn an toàn. Live đọc được dữ liệu; kết quả toàn quốc vượt ngân sách kích thước, đã giới hạn xuống 12 điểm/lượt và khuyến khích lọc tỉnh để giữ context hữu ích. Chưa nghiệm thu end-to-end truy vấn/phân tích dữ liệu thật và thao tác UI trên trình duyệt. UV cài SDK thành công, nhưng `uv lock` chưa hoàn tất do timeout PyPI/files.pythonhosted.org. Chạy `uv lock --project backend` khi kết nối ổn định rồi commit lockfile; hiện chưa có lockfile tái lập đầy đủ. SDK đã cài trong backend/.venv.
-
-Khi hết vòng truy vấn, service yêu cầu Gemini tổng hợp bằng chứng đã có thay vì trả HTTP 422 “Đã đạt giới hạn phân tích”. Tool trùng tên/tham số trong cùng request dùng lại kết quả rồi chuyển sang tổng hợp để tránh lặp khi nguồn lỗi. Logging chỉ ghi tên tool đã cho phép, trạng thái và số lượt, không ghi tham số hay nội dung hội thoại. Kiểm thử bổ sung xác nhận dữ liệu vòng thứ năm vẫn được đưa vào câu trả lời, và tool trùng không chạy lại.
+- [ChatbotService và schema request/tool](../backend/app/services/chatbot.py): kiểm quyền, gọi repository/service và điều phối Gemini.
+- [Route chatbot](../backend/app/api/routes/chatbot.py): xác thực qua `current_profile`, trả `Cache-Control: no-store`.
+- [Settings](../backend/app/core/config.py): cấu hình model và key backend.
+- [Chatbot UI](../frontend/src/components/Chatbot.tsx), [chat context](../frontend/src/services/chatContext.ts) và [App](../frontend/src/App.tsx): request, hội thoại trong memory và vòng đời theo identity.
+- [Unit tests chatbot](../backend/tests/test_chatbot.py): kiểm giao thức và giới hạn với provider giả lập.

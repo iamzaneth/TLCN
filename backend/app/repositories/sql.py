@@ -1,12 +1,5 @@
-"""Validated SQL identifiers, literals and aware UTC timestamps."""
-import re
+"""SQL literals and aware UTC timestamps."""
 from datetime import datetime,timezone
-
-
-def ident(value):
-    if not re.fullmatch('[a-z][a-z0-9_]*',value):
-        raise ValueError('Invalid Gold SQL identifier')
-    return value
 
 
 def literal(value):

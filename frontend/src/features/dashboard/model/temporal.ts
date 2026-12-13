@@ -30,19 +30,6 @@ export function periodDefaults(metadata?: DashboardMetadata | null, resolution: 
   return { startDate: metadata?.queryStart?.slice(0, size) ?? '', endDate: metadata?.queryEnd?.slice(0, size) ?? '' }
 }
 
-export function calendarPeriod(filters: DashboardFiltersValue, years: number[], year: number | 'all', month: number | 'all'): DashboardFiltersValue {
-  if (year === 'all' && month === 'all') return { ...filters, year, month, startDate: '', endDate: '' }
-  const selectedYear = year === 'all' ? Number(filters.endDate.slice(0, 4)) || years[0] : year
-  if (!selectedYear) return filters
-  const selectedMonth = month === 'all' ? ((filters.resolution === '3h' || filters.resolution === 'hourly') ? Number(filters.endDate.slice(5, 7)) || 1 : 1) : month
-  const endMonth = month === 'all' && (filters.resolution !== '3h' && filters.resolution !== 'hourly') ? 12 : selectedMonth
-  const start = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`
-  const end = `${selectedYear}-${String(endMonth).padStart(2, '0')}-${new Date(Date.UTC(selectedYear, endMonth, 0)).getUTCDate()}`
-  return { ...filters, year: selectedYear, month,
-    startDate: (filters.resolution === '3h' || filters.resolution === 'hourly') ? `${start}T00:00` : start,
-    endDate: (filters.resolution === '3h' || filters.resolution === 'hourly') ? `${end}T${filters.resolution === 'hourly' ? '23' : '21'}:00` : end }
-}
-
 export function trendDescription(resolution: DashboardFiltersValue['resolution']) {
   if (resolution === 'yearly') return 'AQI năm là trung bình AQI ngày hợp lệ, trọng số theo số ngày hợp lệ; đây là thống kê AQI, không phải một AQI pháp quy mới. Kỳ thiếu dữ liệu chỉ phản ánh các tháng có dữ liệu trong khoảng chọn.'
   if (resolution === 'monthly') return 'Nồng độ trung bình tháng; AQI tháng là trung bình các AQI ngày hợp lệ trong khoảng chọn.'
@@ -84,14 +71,6 @@ export function alignYear(value: string, year: number) {
 export function comparisonBounds(start: string, end: string, year: number) {
   const referenceYear = Number(end.slice(0, 4))
   return { start: alignYear(start, Number(start.slice(0, 4)) + year - referenceYear), end: alignYear(end, year) }
-}
-
-export function comparisonFilters(filters: DashboardFiltersValue, year: number): DashboardFiltersValue {
-  if (filters.startDate && filters.endDate) {
-    const bounds = comparisonBounds(filters.startDate, filters.endDate, year)
-    return { ...filters, year: 'all', startDate: bounds.start, endDate: bounds.end }
-  }
-  return { ...filters, year, startDate: alignYear(filters.startDate, year), endDate: alignYear(filters.endDate, year) }
 }
 
 export async function withComparison<T extends DashboardData>(

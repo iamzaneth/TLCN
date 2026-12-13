@@ -61,8 +61,6 @@ export interface AnnualProvinceSummary {
   exceedanceDays: number | null
 }
 
-export type DashboardProvince = ProvinceCode | 'all'
-
 export interface DashboardFiltersValue {
   source?: string
   compatibilityId?: string

@@ -66,6 +66,9 @@ coverage/
 htmlcov/
 .nyc_output/
 
+# Generated browser test results
+/frontend/test-results/
+
 # Temporary files and caches
 .cache/
 *.tmp
