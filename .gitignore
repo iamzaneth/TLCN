@@ -111,3 +111,6 @@ Desktop.ini
 
 # Resolved clean-room Compose configurations contain credentials.
 .local/cleanroom*/
+
+# Local Codex scheduled runs
+/.codex-scheduled/
